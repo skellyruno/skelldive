@@ -83,7 +83,7 @@ async function send(confirm,snapshot){
    }
  }
  }
- else if(a.hits){if(!a.hits.length)card('No matching guide','Try another keyword or add a section to personal.md.');for(const [title,text] of a.hits)card(title,text)}
+ else if(a.hits){if(kind==='guides')rememberRequest('Guides',input);if(!a.hits.length)card('No matching guide','Try another keyword or add a section to personal.md.');for(const [title,text] of a.hits)card(title,text)}
  else if(a.controls)showLabels(a,q,id)
  else card(a.review?'Confirm within 20 seconds':tab===2?'Practice':'SkellDive',a.text)
  if(a.review){
@@ -524,7 +524,66 @@ async function updateNotes(kind,app,line){
 $('app-notes').ontoggle=()=>{if($('app-notes').open)updateNotes('notes-list');else closeNotes()}
 $('notes-add').onclick=()=>updateNotes('notes-add',$('notes-name').value,$('notes-line').value)
 
+const recent=[]
+function renderRecent(){
+ const filter=$('task-filter').value.normalize('NFKC').trim().toLowerCase()
+ const list=$('task-list')
+ list.replaceChildren()
+ for(const {tool,text,time} of recent){
+   if(!text.normalize('NFKC').toLowerCase().includes(filter))continue
+   const row=document.createElement('div')
+   row.className='row window-row'
+   const label=document.createElement('span')
+   label.textContent=time+' · '+tool+' · '+text
+   row.append(label)
+   btn('Restore draft',()=>{
+     const task=$('flow-task')
+     if(task.value.trim()&&!window.confirm('Replace your current draft?'))return
+     task.value=text
+     clearFlowSuggestion()
+     task.focus()
+   },row)
+   list.append(row)
+ }
+ if(!list.childElementCount)list.textContent='No matching requests.'
+}
+function rememberRequest(tool,text){
+ recent.unshift({tool,text,time:new Date().toLocaleTimeString()})
+ recent.splice(20)
+ renderRecent()
+}
+function clearRecent(){
+ recent.length=0
+ $('task-filter').value=''
+ renderRecent()
+}
+$('task-forget').onclick=clearRecent
+$('task-filter').oninput=renderRecent
+$('recent-tasks').ontoggle=renderRecent
+if(window.skellWorkspace?.shortcut){
+ const panel=$('quick-settings'),record=$('key-record')
+ panel.hidden=false
+ async function shortcut(value){
+   try{
+     const result=await window.skellWorkspace.shortcut(value)
+     $('current-shortcut').textContent=result.key||'Unavailable — use tray'
+     if(result.message)$('key-status').textContent=result.message
+   }catch{$('key-status').textContent='Shortcut settings unavailable.'}
+ }
+ panel.ontoggle=()=>{if(panel.open)shortcut()}
+ record.onkeydown=e=>{
+   if(e.key==='Tab'||e.key==='Escape')return
+   e.preventDefault()
+   const modifiers=[e.ctrlKey&&'Control',e.altKey&&'Alt',e.shiftKey&&'Shift'].filter(Boolean)
+   const key=e.code.replace(/^(Key|Digit)/,'')
+   record.value=!e.metaKey&&modifiers.length===2&&/^(Space|[A-Z0-9]|F([1-9]|1[0-2]))$/.test(key)?[...modifiers,key].join('+'):''
+ }
+ $('key-apply').onclick=()=>shortcut(record.value)
+ $('key-reset').onclick=()=>{record.value='';shortcut('Control+Shift+Space')}
+}
+
 function forgetChat(){
+ clearRecent()
  stopRequest()
  window.skellWorkspace?.clearLocal?.()
  $('flow-conversation').hidden=true
@@ -598,6 +657,7 @@ if(window.skellWorkspace?.chat){
      if(id!==generation||!localChat)return
      answer.textContent=result.text||result.error
      if(result.text){
+       rememberRequest('Chat',q)
        copy.hidden=reuse.hidden=false
        read.hidden=!window.speechSynthesis
        window.speechSynthesis?.getVoices()

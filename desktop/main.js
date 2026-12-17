@@ -5,7 +5,7 @@ const {pathToFileURL}=require('node:url')
 const {revealBar}=require('./bar-visibility')
 const {BarBounds}=require('./bar-bounds')
 const {startBackend,localPost}=require('./backend')
-const KEY='Control+Shift+Space'
+const {defaultKey,shortcutManager}=require('./hotkey')
 const BAR=pathToFileURL(path.join(__dirname,'bar.html')).href
 const runtime=app.isPackaged?path.join(path.dirname(process.execPath),'runtime'):path.dirname(__dirname)
 const python=!app.isPackaged&&process.env.SKELLDIVE_DEV_PYTHON ||
@@ -207,11 +207,30 @@ else{
     for(const name of ['display-added','display-removed','display-metrics-changed'])screen.on(name,refreshTray)
     tray.on('click',reveal)
   }catch{tray=null}
-  try{keyReady=globalShortcut.register(KEY,()=>bar.isVisible()?hideBar():reveal())}catch{}
+  const keys=shortcutManager(globalShortcut,()=>bar.isVisible()?hideBar():reveal())
+  const preference=path.join(app.getPath('userData'),'floating-shortcut.txt')
+  let saved
+  try{saved=(await fs.readFile(preference,'utf8')).trim()}catch{}
+  keyReady=keys.change(saved)||keys.change(defaultKey)
+  let changingKey=false
+  ipcMain.handle('workspace:shortcut',async(e,value)=>{
+    if(!workspaceMain(e))return null
+    if(value===undefined)return {key:keys.current}
+    if(!workspace.isFocused()||changingKey||!keys.change(value))
+      return {key:keys.current,message:'Shortcut unavailable. Try another combination.'}
+    changingKey=keyReady=true
+    bar.webContents.send('bar:key',keys.current)
+    try{
+      await fs.writeFile(preference+'.tmp',keys.current,'utf8')
+      await fs.rename(preference+'.tmp',preference)
+      return {key:keys.current,message:'Shortcut saved on this computer.'}
+    }catch{return {key:keys.current,message:'Shortcut active for this session only.'}}
+    finally{changingKey=false}
+  })
   for(const name of ['display-added','display-removed','display-metrics-changed']){
     screen.on(name,()=>{dismissMark();if(bar&&!bar.isDestroyed()){const b=bar.getBounds();fit(b.width,b.height)}})
   }
-  ipcMain.handle('bar:options',e=>trusted(e)?{keyReady,canHide:!!tray||keyReady,emblem:'data:image/png;base64,'+emblem}:null)
+  ipcMain.handle('bar:options',e=>trusted(e)?{keyReady,key:keys.current,canHide:!!tray||keyReady,emblem:'data:image/png;base64,'+emblem}:null)
   ipcMain.handle('bar:ask',async(e,q)=>{
     if(!trusted(e)||typeof q!=='string'||!q.trim()||q.length>2000||requesting)return null
     requesting=true

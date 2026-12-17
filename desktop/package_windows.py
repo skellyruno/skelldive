@@ -14,7 +14,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 ELECTRON_SHA = "79952d052efe63056a11e868b1261585222a2bad42591d92ee90e7c0e10d1178"
-DESKTOP_FILES = ("package.json", "main.js", "offline.js", "engines.json", "backend.js", "preload.js", "workspace-preload.js", "bar.html",
+DESKTOP_FILES = ("package.json", "main.js", "offline.js", "hotkey.js", "engines.json", "backend.js", "preload.js", "workspace-preload.js", "bar.html",
                  "bar.js", "bar.css", "bar-bounds.js", "bar-visibility.js", "tokens.css", "skell.css",
                  "draft-imports.json")
 RUNTIME_FILES = ("app.py", "core.py", "index.html", "ui.js", "practice.js", "practice_verify.js",

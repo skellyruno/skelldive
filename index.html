@@ -17,6 +17,17 @@
 <div class="row"><button id="flow-stop" hidden>Stop reply</button><select id="flow-voice" aria-label="Installed local voice" hidden></select><button id="flow-read" hidden>Read aloud</button><button id="flow-reuse" hidden>Use reply as draft</button><button id="flow-copy" hidden>Copy answer</button><button id="flow-forget">Clear chat</button></div>
 </div>
 <div id="flow-tools" class="flow-tools"></div>
+<details id="quick-settings" hidden><summary>Floating bar shortcut and setup</summary>
+<p>Use the tray to show the bar or move it to another display. Ctrl+Enter starts a local chat. Escape closes the reply. Hiding the bar clears the bar draft and chat context.</p>
+<p>Current shortcut · <strong id="current-shortcut"></strong></p>
+<div class="row"><input readonly id="key-record" aria-label="Record shortcut" placeholder="Press a key combination">
+<button id="key-apply">Apply shortcut</button><button id="key-reset">Restore default</button></div>
+<p id="key-status" role="status">Hold two of Ctrl, Alt and Shift with Space, a letter, a digit or F1–F12.</p>
+</details>
+<details id="recent-tasks"><summary>Recent requests in this window</summary>
+<p>Only local chats and guide searches from this Workspace are listed. Selecting a request restores editable text. Clear removes the list.</p>
+<div class="row"><input id="task-filter" aria-label="Filter recent requests" type="search"><button id="task-forget">Forget recent requests</button></div>
+<div id="task-list"></div></details>
 <details id="app-notes">
 <summary>Notes for an app or project</summary>
 <p>Saved locally as plain text. Choose a note to add it to your draft. Nothing goes to chat automatically.</p>

@@ -96,10 +96,15 @@ $('quit').onclick=()=>api.quit()
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeResult();setChatMode(false)}})
 if(api){
   api.onHide?.(()=>{closeResult();setChatMode(false);input.value=''})
+  function showKey(key){
+    $('mode').textContent=key?'LOCAL · '+key.replace('Control','Ctrl').toUpperCase():'LOCAL · SKELLDIVE'
+    if(key)$('hide').hidden=false
+  }
+  api.onKey?.(showKey)
   api.options().then(opts=>{
     if(!opts)return
     $('emblem').src=opts.emblem;$('hide').hidden=!opts.canHide
-    $('mode').textContent=opts.keyReady?'LOCAL · CTRL+SHIFT+SPACE':'LOCAL · SKELLDIVE'
+    showKey(opts.keyReady?(opts.key||'Control+Shift+Space'):null)
     fit()
   }).catch(()=>{})
 }

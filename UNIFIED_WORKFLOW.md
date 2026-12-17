@@ -86,3 +86,9 @@ See [draft compatibility](DRAFT_COMPATIBILITY.md), [privacy checks](SCREENSHOT_P
 | LocalDive src/localdive/voice/commands.py | speech_intent.js and Practice transcript review | test_speech_intent.js covers whole-phrase recognition. Preview accepts stop, clear, new conversation, yes, no and follow-up vocabulary across 14 languages. Never approves an action. Acoustic echo cancellation remains outside this interaction. |
 | Freefall src/freefall/app_notes.py | Authenticated notes routes in app.py and Workflow notes panel in ui.js | test_preview.py covers local add, duplicate refusal, search isolation and removal. Choose Add to draft for explicit inclusion. No automatic foreground monitoring. Notes are local plaintext. |
 | OpenSkydive Sources/OpenSkydive/Session.swift, Altitude Sources/AltitudeCore/Context.swift | desktop/bar.js and desktop/offline.js | Ctrl+Enter enters chat directly. A chat reply keeps the bar in conversation mode for follow-ups. Escape or Leave chat restores command routing. Hiding the bar clears the model context. |
+
+### Preferences and task recall
+
+Opensky app/hotkey.js and Freefall app/Sources/FreefallApp/ShortcutRecorder.swift inform desktop/hotkey.js and the Workspace shortcut recorder. Record and apply a two-modifier key. A failed replacement retains the previous registration. desktop/test_hotkey.js checks registration fallback. Physical shortcut delivery and collisions still need Windows validation.
+
+Freefall app/Sources/FreefallApp/HistoryView.swift informs recent requests in ui.js. The list is searchable, keeps 20 Workspace chat and guide prompts in memory and restores text only. Clear or closing Workspace removes history. The model sees its own shorter two-turn context. The optional notes store remains separate.

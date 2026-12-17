@@ -6,16 +6,24 @@ const boardPatterns = Object.entries(boardSyntax.steps).map(([kind,pattern])=>[k
 function compileBoard(input) {
   if (typeof input !== 'string' || input.length > boardSyntax.maxSource) throw Error('Use no more than 1,900 characters.')
   const commands = input.split(';').map(x=>x.trim())
-  if (!commands.length || commands.length > boardSyntax.maxSteps) throw Error('Use 1–12 steps.')
+  if (!commands.length || commands.length > boardSyntax.maxSteps) throw Error('Use 1–40 steps.')
   return commands.map((s,i)=>{
     for(const [kind,pattern] of boardPatterns){
       const match=pattern.exec(s)
+      if(match&&kind==='target')return {kind,verb:match[1].toLowerCase(),field:match[2]}
       if(match)return kind==='type'?{kind,field:match[1]}:{kind,key:match[1].toLowerCase()}
     }
     throw Error('Step '+(i+1)+': use click Title/Star/Color, type {{field}}, or expect Starred/Unstarred/Green/Purple.')
   })
 }
 function applyBoard(state, step, inputs={}) {
+  if(step.kind==='target'){
+    const value=Object.hasOwn(inputs,step.field)?inputs[step.field]:undefined
+    const key=typeof value==='string'?value.trim().toLowerCase():''
+    const allowed=step.verb==='click'?['title','star','color']:['title','star','color','starred','unstarred','purple','green']
+    if(!allowed.includes(key))throw Error('Choose '+allowed.join(', ')+' for '+step.field+'.')
+    step={kind:step.verb==='click'?'click':step.verb==='expect'?'expect':'waitFor',key}
+  }
   const s={...state}
   if(step.kind==='click'){
     s.selected=step.key==='title'

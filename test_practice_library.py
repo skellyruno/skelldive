@@ -23,7 +23,7 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual([e["name"] for e in library.list()], ["Another board"])
 
     def test_does_not_save_literal_text_or_desktop_commands(self):
-        for source in ("click Title; type private text", "open calculator", "click Star; ", "expect Purple;" * 13):
+        for source in ("click Title; type private text", "open calculator", "click Star; ", ";".join(["expect Purple"] * 41)):
             with self.subTest(source=source), self.assertRaises(TemplateError):
                 self.library.save("Should not be saved", source)
         self.assertFalse(list(self.path.iterdir()))

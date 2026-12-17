@@ -35,7 +35,7 @@ def normalize_template(name, source):
     steps = [part.strip() for part in source.split(";")]
     spec, command = practice_syntax()
     if len(source) > spec['maxSource'] or not 1 <= len(steps) <= spec['maxSteps']:
-        raise TemplateError("Use 1–12 board steps.")
+        raise TemplateError("Use 1–40 board steps.")
     for i, step in enumerate(steps, 1):
         if not command.fullmatch(step):
             raise TemplateError(f"Step {i} is not a board template command. Use named fields, not literal text.")

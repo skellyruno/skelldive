@@ -23,8 +23,8 @@ function reviewLegacyPractice(value, compile, {allowDuplicateNames=false}={}){
     const key=name.toLowerCase()
     if(seen.has(key)&&!allowDuplicateNames){state.issue='Duplicate workflow name';continue}
     seen.add(key)
-    if(!Array.isArray(lines)||!lines.length||lines.length>12){
-      state.issue='Practice needs 1–12 steps';continue
+    if(!Array.isArray(lines)||!lines.length||lines.length>40){
+      state.issue='Practice needs 1–40 steps';continue
     }
     const invalid=lines.findIndex(x=>typeof x!=='string'||x.length>350||/[;\p{Cc}\p{Cf}]/u.test(x))
     if(invalid>=0){state.issue='Step '+(invalid+1)+' needs review';continue}

@@ -1,6 +1,27 @@
 const $=id=>document.getElementById(id)
 const bar=$('bar'), input=$('prompt'), sheet=$('sheet'), reply=$('reply'), api=window.skellBar
-let chatting=false
+let chatting=false,chatOnly=false
+function setChatMode(enabled){
+  chatOnly=Boolean(enabled&&api?.chat)
+  $('chat-mode').setAttribute('aria-pressed',String(chatOnly))
+  $('chat-mode').textContent=chatOnly?'Leave chat':'Chat only'
+  input.placeholder=chatOnly?'Chat locally…':'Ask SkellDive…'
+  $('go').textContent=chatOnly?'Chat':'Ask'
+}
+$('chat-mode').hidden=!api?.chat
+$('chat-mode').onclick=()=>{
+  if(busy)return
+  setChatMode(!chatOnly)
+  clearReview(chatOnly?'Chat only. Desktop commands stay text.':'Guides and reviewed commands enabled.')
+  input.select()
+}
+input.addEventListener('keydown',e=>{
+  if(e.ctrlKey&&e.key==='Enter'&&api?.chat&&!busy){
+    e.preventDefault()
+    setChatMode(true)
+    $('command').requestSubmit()
+  }
+})
 api?.onReply?.(text=>{if(chatting)announce(text)})
 let review=null, busy=false, serial=0, reviewTimer=null
 const fit=()=>{if(api)api.fit(432,Math.ceil(bar.getBoundingClientRect().height)+1)}
@@ -47,10 +68,11 @@ async function send(work){
   finally{busy=false;$('go').disabled=false;$('approve').disabled=false;fit()}
 }
 $('command').onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(q)send(async()=>{await clearReview();const current=serial
-  const result=await api.ask(q)
+  const result=chatOnly?{hits:[]}:await api.ask(q)
   if(current!==serial)return result
   if(!api.chat||result?.hits?.length!==0||sheet.hidden)return result
   chatting=true
+  setChatMode(true)
   announce('Thinking locally…')
   try{
     const answer=await api.chat(q)
@@ -71,9 +93,9 @@ $('workspace').onclick=async()=>{
 }
 $('hide').onclick=()=>{closeResult();api.hide()}
 $('quit').onclick=()=>api.quit()
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeResult()}})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeResult();setChatMode(false)}})
 if(api){
-  api.onHide?.(()=>{closeResult();input.value=''})
+  api.onHide?.(()=>{closeResult();setChatMode(false);input.value=''})
   api.options().then(opts=>{
     if(!opts)return
     $('emblem').src=opts.emblem;$('hide').hidden=!opts.canHide

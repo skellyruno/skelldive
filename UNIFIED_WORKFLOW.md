@@ -76,3 +76,13 @@ The supplied archive contained the original inner ZIP with SHA-256 e3c4a79b24aa2
 Electron owns the native windows, permission prompts, tray, hotkey and shutdown. The isolated Workspace and bar renderers own the task, approval and result UI. The Workspace preload carries task intake, the audio-only permission request, local transcription/chat, and temporary highlight requests. Python owns authenticated loopback routing, guide retrieval, template validation/storage and the optional Ollama stream. Windows UI Automation runs in a time-bounded read-only child process. A dedicated Studio worker reads local files, and leaving Studio or canceling terminates that worker.
 
 See [draft compatibility](DRAFT_COMPATIBILITY.md), [privacy checks](SCREENSHOT_PRIVACY.md) and [desktop qualification](DESKTOP.md).
+
+## Combined Windows ports after 5d5751c
+
+| Draft source | Active path | Verification target and limitation |
+| --- | --- | --- |
+| Opensky app/workflows.js and Opendive src/core/workflows.ts | practice_syntax.json, practice.js, legacy_practice.js and practice_library.py | test_practice.js and test_practice_library.py cover 40 board steps, dynamic target fields and invalid values. Click, wait for and expect resolve only synthetic labels. The separate general simulator retains its 12-step limit. |
+| OpenSkydive Sources/OpenSkydive/ControlRoles.swift, ExactLabel.swift and Overlay.swift, Altitude Sources/AltitudeApp/Annotations.swift | controls.js, inspect.ps1, desktop/main.js and ui.js | The inspection list recognizes associated field labels without reading field values. Box, circle, arrow and point use the same fresh UIA identity check. Mixed DPI, occlusion and protected providers need physical verification. |
+| LocalDive src/localdive/voice/commands.py | speech_intent.js and Practice transcript review | test_speech_intent.js covers whole-phrase recognition. Preview accepts stop, clear, new conversation, yes, no and follow-up vocabulary across 14 languages. Never approves an action. Acoustic echo cancellation remains outside this interaction. |
+| Freefall src/freefall/app_notes.py | Authenticated notes routes in app.py and Workflow notes panel in ui.js | test_preview.py covers local add, duplicate refusal, search isolation and removal. Choose Add to draft for explicit inclusion. No automatic foreground monitoring. Notes are local plaintext. |
+| OpenSkydive Sources/OpenSkydive/Session.swift, Altitude Sources/AltitudeCore/Context.swift | desktop/bar.js and desktop/offline.js | Ctrl+Enter enters chat directly. A chat reply keeps the bar in conversation mode for follow-ups. Escape or Leave chat restores command routing. Hiding the bar clears the model context. |

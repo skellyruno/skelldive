@@ -6,7 +6,7 @@ const clearVoice=voiceCapture()
 let tab=5, generation=0, request, currentReview, reviewTimer, studioJob, generationJob
 const tabs=[
  ['SKELL KNOWLEDGE','What are you working on?','Search the bundled Skelly guides and your local notes. Choose Local AI for a generated answer.','Search','Try “Skell Master crackling”',['Skell Master crackling','Skell Preset','SkellForge','Windows VST3 release','reload']],
- ['DESKTOP AGENT','Inspect your workspace','List windows, then choose Inspect or Review focus. Typed commands still work. Screen modes send frames to your local Ollama vision model. Voice also needs local Whisper. Live runs require console approval.','Review','Enter a command or screen task',['windows','open VST3','open notepad','open calculator','shortcuts','support report']],
+ ['DESKTOP AGENT','Inspect your workspace','List windows, then choose Inspect or Review focus. Typed commands still work. Screen modes send frames to your local Ollama vision model. Voice also needs local Whisper. Live runs require console approval.','Review','Enter a command or screen task',['windows','apps','open VST3','open notepad','open calculator','shortcuts','support report']],
  ['SIMULATOR','Rehearse a workflow','Separate steps with semicolons. Practice shows planned commands on a simulated display. No input is sent.','Simulate','scroll down; click; type hello',['scroll down; click; type hello','press control+s','open notepad; type Skelly','zoom in']],
  ['STUDIO TOOLS','Check a file locally','Measure WAV peak, RMS, DC offset, crest factor and stereo balance or inspect a Windows VST3 binary and calculate its SHA-256. Inside a bundle, select the binary in Contents / x86_64-win. Files stay in this tab.','','',[]],
  ['LOCAL INFERENCE','Ask SkellDive','Use a locally installed Ollama model. Relevant notes and recent turns go to the local server. Choose an offline model. Generated text cannot operate your PC.','Ask','Ask about a Skelly project…',['How do I test Skellay tails?','Plan a SkellNative CPU benchmark']],
@@ -46,7 +46,7 @@ window.addEventListener('pagehide',()=>{clearReview();stopRequest()})
 function choose(i){
  if(tab===5&&i!==5)clearVoice()
  if(tab===3&&i!==3){window.clearSkellImagePrivacy?.();clearSupportText()}
- if(tab===2&&i!==2){clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value=''}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
+ if(tab===2&&i!==2){discardSteps();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value=''}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
  for(let [id,v] of Object.entries({tag:t,heading:h,desc:d,go:g}))$(id).textContent=v
  document.querySelectorAll('nav button').forEach((b,j)=>{const active=(j===0?5:j-1)===i;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})
  $('unified-workflow').hidden=i!==5;$('flow-return').hidden=i===5
@@ -101,10 +101,10 @@ async function send(confirm,snapshot){
  finally{if(id===generation){$('go').disabled=false;$('request-cancel').hidden=true;generationJob=null;if(!currentReview)$('status').textContent='● LOCAL'}}
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
-$('clear').onclick=()=>{forgetChat();$('flow-task').value='';clearFlowSuggestion();clearSupportText();clearVoice();contextWindow.clear();window.clearSkellImagePrivacy?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
+$('clear').onclick=()=>{discardSteps();forgetChat();$('flow-task').value='';clearFlowSuggestion();clearSupportText();clearVoice();contextWindow.clear();window.clearSkellImagePrivacy?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
 $('quit').onclick=async()=>{reset();clearInterval(heartbeat);await post({kind:'quit'});document.querySelector('main').textContent='SkellDive closed. Separate agent consoles remain independent.'}
 $('request-cancel').onclick=dismiss
-document.onkeydown=e=>{if(e.key==='Escape'){clearVoice();dismiss()}}
+document.onkeydown=e=>{if(e.key==='Escape'){discardSteps();clearVoice();dismiss()}}
 const heartbeat=window.skellWorkspace?null:setInterval(()=>post({kind:'ping'}).catch(()=>$('status').textContent='OFFLINE'),30000)
 choose(5)
 let boardState=freshBoard(), preparedBoard=null, showHint=false
@@ -131,9 +131,53 @@ $('boardShowHint').onclick=()=>{
  $('boardShowHint').textContent=showHint?'Hide coach hint':'Show coach hint';renderHint()
 }
 new ResizeObserver(renderHint).observe($('boardCanvas'))
-for(const k of ['Title','Star','Color'])$('board'+(k==='Title'?'Select':k)).onclick=()=>{boardState=applyBoard(boardState,{kind:'click',key:k.toLowerCase()});displayBoard()}
+// A recorder confined to Practice. Never hooks system input or stores values.
+let recordingSteps=null
+function updateRecording(){
+ const active=recordingSteps!==null
+ $('boardRecord').textContent=active?'Finish recording':'Record board clicks'
+ $('boardRecord').setAttribute('aria-pressed',String(active))
+ $('boardCheck').hidden=$('boardUndo').hidden=!active
+ $('boardRecording').textContent=active?'Recording board only · '+recordingSteps.length+'/12 · '+recordingSteps.join('; '):''
+}
+function discardSteps(){recordingSteps=null;updateRecording()}
+$('boardRecord').onclick=()=>{
+ if(!recordingSteps){
+   recordingSteps=[]
+   boardState=freshBoard()
+   clearBoardPlan()
+   displayBoard()
+ }else{
+   if(recordingSteps.length){
+     if(field.value.trim()&&!window.confirm('Replace the current Practice draft with these steps?'))return
+     field.value=recordingSteps.join('; ')
+     clearBoardPlan()
+     field.focus()
+   }
+   recordingSteps=null
+ }
+ updateRecording()
+}
+$('boardCheck').onclick=()=>{
+ if(recordingSteps.length>10){$('boardStatus').textContent='Two free steps needed.';return}
+ recordingSteps.push(boardState.starred?'expect starred':'expect unstarred',boardState.accent?'expect purple':'expect green')
+ updateRecording()
+}
+$('boardUndo').onclick=()=>{
+ recordingSteps.pop()
+ boardState=recordingSteps.length?runBoard(compileBoard(recordingSteps.join('; ')),{}):freshBoard()
+ displayBoard()
+ updateRecording()
+}
+for(const k of ['Title','Star','Color'])$('board'+(k==='Title'?'Select':k)).onclick=()=>{
+ if(recordingSteps){
+   if(recordingSteps.length>=12){$('boardStatus').textContent='Finish or undo a step first.';return}
+   recordingSteps.push('click '+k)
+   updateRecording()
+ }
+ boardState=applyBoard(boardState,{kind:'click',key:k.toLowerCase()});displayBoard()}
 function clearBoardPlan(){preparedBoard=null;$('boardRun').hidden=true;$('boardFields').replaceChildren();$('boardStatus').textContent=''}
-$('boardReset').onclick=()=>{boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
+$('boardReset').onclick=()=>{discardSteps();boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
 $('boardDemo').onclick=()=>{field.value=demoWorkflow;clearBoardPlan();field.focus()}
 field.addEventListener('input',clearBoardPlan)
 $('boardPrepare').onclick=()=>{
@@ -151,12 +195,16 @@ $('boardRun').onclick=()=>{
  if(!preparedBoard||field.value!==preparedBoard.source){clearBoardPlan();$('boardStatus').textContent='Prepare again after editing the steps.';return}
  const inputs=Object.fromEntries([...$('boardFields').querySelectorAll('input')].map(i=>[i.dataset.field,i.value]))
  try{
-  const plan=preparedBoard.plan;boardState=runBoard(plan,inputs);displayBoard()
-  const result=verifyPractice(freshBoard(),boardState,{assertions:plan.filter(s=>s.kind==='expect').length,mutating:plan.some(s=>s.kind!=='expect')})
+  if(recordingSteps)throw Error('Finish recording first.')
+  const plan=preparedBoard.plan
+  let elapsed=0
+  boardState=runBoard(plan,inputs,step=>{if(step.kind==='wait')elapsed+=400})
+  displayBoard()
+  const result=verifyPractice(freshBoard(),boardState,{assertions:plan.filter(s=>['expect','waitFor'].includes(s.kind)).length,mutating:plan.some(s=>s.kind!=='expect')})
   const message=result.status==='assertions-passed'
     ? result.assertions+' board check(s) passed.'
     : result.status==='changed'?'Verified board changes: '+result.changed.join(', ')+'.':'No board change verified.'
-  $('boardStatus').textContent=message+' No desktop action taken.'
+  $('boardStatus').textContent=message+(elapsed?' Simulated wait '+elapsed+' ms.':'')+' No desktop action taken.'
  }
  catch(e){$('boardStatus').textContent=e.message+' No desktop action taken.'}
 }
@@ -433,12 +481,38 @@ if(window.skellWorkspace?.chat){
  chat.hidden=false
  host.onReply(text=>{if(localChat)answer.textContent=text})
  $('flow-forget').onclick=forgetChat
+ const reuse=$('flow-reuse'),copy=$('flow-copy')
+ reuse.onclick=()=>{
+   if(task.value.trim()&&!window.confirm('Replace your current draft?'))return
+   if(answer.textContent.length>task.maxLength){$('flow-route').textContent='Answer too long. Copy the part you need.';return}
+   task.value=answer.textContent
+   clearFlowSuggestion()
+   task.focus()
+ }
+ copy.onclick=async()=>{
+   try{
+     await navigator.clipboard.writeText(answer.textContent)
+     $('flow-route').textContent='Answer copied to the clipboard.'
+   }catch{$('flow-route').textContent='Select the answer and press Ctrl+C to copy.'}
+ }
  stop.onclick=stopRequest
+ const voices=$('flow-voice')
+ function refreshVoices(){
+   const selected=voices.value
+   voices.replaceChildren()
+   for(const v of window.speechSynthesis?.getVoices()||[]){
+     if(v.localService)voices.add(new Option(v.name+' · '+v.lang,v.voiceURI))
+   }
+   if([...voices.options].some(v=>v.value===selected))voices.value=selected
+   voices.hidden=!voices.length
+ }
+ window.speechSynthesis?.addEventListener('voiceschanged',refreshVoices)
+ refreshVoices()
  read.onclick=()=>{
    const synth=window.speechSynthesis
    if(synth.speaking){synth.cancel();return}
-   const voice=synth.getVoices().find(v=>v.localService&&v.lang.startsWith('en'))
-   if(!voice){$('flow-route').textContent='No local English voice available.';return}
+   const voice=synth.getVoices().find(v=>v.localService&&v.voiceURI===voices.value)
+   if(!voice){$('flow-route').textContent='No local voice available.';return}
    const utterance=new SpeechSynthesisUtterance(answer.textContent)
    utterance.voice=voice
    utterance.onstart=()=>read.textContent='Stop reading'
@@ -457,7 +531,7 @@ if(window.skellWorkspace?.chat){
    line.textContent='You · '+q
    turns.append(line)
    while(turns.childElementCount>3)turns.firstChild.remove()
-   localChat=chat.disabled=read.hidden=true
+   localChat=chat.disabled=read.hidden=copy.hidden=reuse.hidden=true
    $('flow-conversation').hidden=stop.hidden=false
    task.value=''
    clearFlowSuggestion()
@@ -468,6 +542,7 @@ if(window.skellWorkspace?.chat){
      if(id!==generation||!localChat)return
      answer.textContent=result.text||result.error
      if(result.text){
+       copy.hidden=reuse.hidden=false
        read.hidden=!window.speechSynthesis
        window.speechSynthesis?.getVoices()
        const reply=document.createElement('p')

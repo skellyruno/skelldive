@@ -4,11 +4,41 @@ function voiceCapture() {
   const host = window.skellWorkspace
   if (!host || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return () => {}
   const start = document.getElementById('voice-start')
+  const device = document.getElementById('voice-device')
+  async function refreshInputs(){
+    try {
+      const saved = device.value
+      const devices = await navigator.mediaDevices.enumerateDevices()
+      device.replaceChildren(new Option('Default microphone',''))
+      for (const d of devices) {
+        if (d.kind==='audioinput' && d.deviceId && d.deviceId!=='default')
+          device.add(new Option(d.label || 'Input '+device.length, d.deviceId))
+      }
+      if ([...device.options].some(o=>o.value===saved)) device.value=saved
+    } catch {} // Device names may stay private until the first explicit start.
+  }
+  panel.addEventListener('toggle',()=>{if(panel.open)refreshInputs()})
   const stop = document.getElementById('voice-stop')
   const clear = document.getElementById('voice-clear')
   const status = document.getElementById('voice-status')
   const playback = document.getElementById('voice-playback')
   const save = document.getElementById('voice-save')
+  const inputFile=document.getElementById('voice-import')
+  inputFile.onchange=()=>{
+    const file=inputFile.files[0]
+    inputFile.value=''
+    if(!file||active||decoding)return
+    if(!/\.(wav|webm)$/i.test(file.name)||!file.size||file.size>4194304){
+      status.textContent='Choose a WAV or WebM up to 4 MiB.'
+      return
+    }
+    forgetAudio()
+    recording=file
+    url=URL.createObjectURL(file)
+    playback.src=url
+    playback.hidden=transcribe.hidden=false
+    status.textContent='Local file selected. Listen or transcribe offline.'
+  }
   const transcribe = document.getElementById('voice-transcribe')
   let active, url, decoding, recording
   transcribe.onclick = async () => {
@@ -22,6 +52,7 @@ function voiceCapture() {
       const context = new OfflineAudioContext(1, 1, 16000)
       const audio = await context.decodeAudioData(bytes)
       if (url !== source) return
+      if(audio.length>352000){status.textContent='Choose a clip up to 20 seconds.';return}
       const pcm = Int16Array.from(audio.getChannelData(0), x => Math.max(-32768, Math.min(32767, Math.round(x * 32768))))
       const result = await host.transcribe(pcm)
       if (url !== source) return
@@ -61,7 +92,30 @@ function voiceCapture() {
     playback.hidden = save.hidden = true
     save.removeAttribute('href')
   }
+  // OpenSkydive VoiceMeter. Display only, never used as an automatic start trigger.
+  const level=document.getElementById('voice-level')
+  function monitor(job){
+    if(!window.AudioContext)return
+    const ctx=job.context=new AudioContext()
+    const analyser=ctx.createAnalyser()
+    analyser.fftSize=1024
+    ctx.createMediaStreamSource(job.stream).connect(analyser)
+    const buffer=new Float32Array(analyser.fftSize)
+    level.hidden=false
+    job.meter=setInterval(()=>{
+      analyser.getFloatTimeDomainData(buffer)
+      const rms=Math.sqrt(buffer.reduce((sum,v)=>sum+v*v,0)/buffer.length)
+      level.value=Math.max(0,Math.min(1,(20*Math.log10(Math.max(rms,.0001))+56)/46))
+    },50)
+  }
   function release(job) {
+    clearInterval(job.meter)
+    if(job.context){
+      job.context.close().catch(()=>{})
+      job.context=null
+      level.hidden=true
+      level.value=0
+    }
     clearTimeout(job.timer)
     job.stream?.getTracks().forEach(track => track.stop())
     if (job.recorder?.state === 'recording') job.recorder.stop()
@@ -71,7 +125,7 @@ function voiceCapture() {
     active = null
     if (job) release(job)
     forgetAudio()
-    start.disabled = false
+    device.disabled = start.disabled = false
     stop.disabled = true
     status.textContent = message
   }
@@ -88,15 +142,17 @@ function voiceCapture() {
     forgetAudio()
     const job = { chunks: [] }
     active = job
-    start.disabled = true
+    device.disabled = start.disabled = true
     stop.disabled = false
     status.textContent = 'Requesting microphone access…'
     job.timer = setTimeout(() => clearCapture('Microphone request expired.'), 15000)
     try {
       if (!await host.requestMicrophone()) throw new DOMException('Permission denied', 'NotAllowedError')
       if (active !== job) return
-      job.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+      job.stream = await navigator.mediaDevices.getUserMedia({ audio: device.value ? {deviceId:{exact:device.value}} : true, video: false })
       if (active !== job) { release(job); return }
+      if(!document.hasFocus()){clearCapture('Return to Workspace before recording.');return}
+      refreshInputs()
       const recorder = new MediaRecorder(job.stream, { mimeType: 'audio/webm;codecs=opus' })
       job.recorder = recorder
       recorder.ondataavailable = ({ data }) => { if (active === job && data.size) job.chunks.push(data) }
@@ -104,7 +160,7 @@ function voiceCapture() {
         if (active !== job) return
         active = null
         release(job)
-        start.disabled = false
+        device.disabled = start.disabled = false
         if (!job.chunks.length) { status.textContent = 'Nothing was recorded.'; return }
         recording = new Blob(job.chunks, { type: 'audio/webm' })
         url = URL.createObjectURL(recording)
@@ -119,6 +175,7 @@ function voiceCapture() {
       }
       clearTimeout(job.timer)
       recorder.start()
+      try{monitor(job)}catch{}
       job.timer = setTimeout(finish, 20000)
       status.textContent = 'Recording locally. Stops automatically after 20 seconds.'
       stop.focus()
@@ -132,7 +189,7 @@ function voiceCapture() {
   stop.onclick = finish
   clear.onclick = () => { clearCapture('Recording discarded.'); start.focus() }
   panel.addEventListener('toggle', () => { if (!panel.open) clearCapture() })
-  window.addEventListener('blur', () => { if (active?.recorder?.state === 'recording') clearCapture('Recording stopped when Workspace lost focus.') })
+  window.addEventListener('blur', () => { if (active?.recorder) clearCapture('Recording stopped when Workspace lost focus.') })
   window.addEventListener('pagehide', () => clearCapture())
   return clearCapture
 }

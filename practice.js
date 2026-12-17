@@ -27,16 +27,20 @@ function applyBoard(state, step, inputs={}) {
     if(typeof value!=='string'||!value.trim()||value.length>60||/[\p{Cc}\p{Cf}]/u.test(value))throw Error('Enter 1–60 printable characters for '+step.field+'.')
     s.title=value
     s.selected=false
-  } else if(step.kind==='expect'){
+  } else if(step.kind==='wait'){
+    // The deterministic simulator advances virtual time without blocking the UI.
+    return s
+  } else if(step.kind==='expect'||step.kind==='waitFor'){
+    if(['title','star','color'].includes(step.key))return s
     const visible=[s.starred?'starred':'unstarred',s.accent?'purple':'green']
     if(!visible.includes(step.key))throw Error('Expected '+step.key+', found '+visible.join(' / ')+'.')
   } else throw Error('Unsupported practice command.')
   return s
 }
-function runBoard(plan, inputs){
+function runBoard(plan, inputs, onStep){
   let board=freshBoard()
   for(const [i,step] of plan.entries()){
-    try{board=applyBoard(board,step,inputs)}catch(e){throw Error('Step '+(i+1)+': '+e.message)}
+    try{board=applyBoard(board,step,inputs);onStep?.(step,i,board)}catch(e){throw Error('Step '+(i+1)+': '+e.message)}
   }
   return board
 }

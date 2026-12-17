@@ -19,7 +19,7 @@ function wave(samples){
 
 function prompt(turns,text){
   const part=(role,value)=>'<|im_start|>'+role+'\n'+value.replaceAll('<|','< |')+'<|im_end|>\n'
-  return part('system','You are SkellDive, a friendly local chat assistant. Reply naturally and briefly. You cannot see or control the computer.')+
+  return part('system','You are SkellDive, a friendly local chat assistant. Answer the latest question directly. Use the previous conversation. Keep replies short. You cannot see or control the computer.')+
     turns.map(([q,a])=>part('user',q.slice(0,500))+part('assistant',a.slice(0,600))).join('')+
     part('user',text)+'<|im_start|>assistant\n<think>\n\n</think>\n\n'
 }
@@ -82,7 +82,7 @@ function offline(dir){
       })
       server.on('error',failed)
       server.listen(pipe,()=>launch(['--color','off','--no-warmup','--no-display-prompt','-no-cnv','-n','192',
-        '-c','4096','--temp','0.5','-f',pipe]))
+        '-c','4096','--temp','0.25','--seed','42','-f',pipe]))
     })
   }
   return {run,cancel,clear(){cancel();turns.length=0}}

@@ -46,7 +46,9 @@ async function send(work){
   catch{if(id===serial)announce('The local service did not respond. Reopen SkellDive if it stopped.')}
   finally{busy=false;$('go').disabled=false;$('approve').disabled=false;fit()}
 }
-$('command').onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(q)send(async()=>{await clearReview();const result=await api.ask(q)
+$('command').onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(q)send(async()=>{await clearReview();const current=serial
+  const result=await api.ask(q)
+  if(current!==serial)return result
   if(!api.chat||result?.hits?.length!==0||sheet.hidden)return result
   chatting=true
   announce('Thinking locally…')

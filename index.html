@@ -14,15 +14,19 @@
 <div id="flow-conversation" hidden>
 <div id="flow-turns" aria-label="Recent conversation"></div>
 <p id="flow-answer" role="status"></p>
-<div class="row"><button id="flow-stop" hidden>Stop reply</button><button id="flow-read" hidden>Read aloud</button><button id="flow-forget">Clear chat</button></div>
+<div class="row"><button id="flow-stop" hidden>Stop reply</button><select id="flow-voice" aria-label="Installed local voice" hidden></select><button id="flow-read" hidden>Read aloud</button><button id="flow-reuse" hidden>Use reply as draft</button><button id="flow-copy" hidden>Copy answer</button><button id="flow-forget">Clear chat</button></div>
 </div>
 <div id="flow-tools" class="flow-tools"></div>
 <details id="voice-note" hidden><summary>Record a local voice note</summary>
 <p>Record up to 20 seconds. Transcribe offline adds words to your editable request. Review them before choosing Chat or a tool.</p>
-<div class="row"><button type="button" id="voice-start">Record microphone</button>
+<div class="row"><select id="voice-device" aria-label="Recording device"><option value="">Default microphone</option></select>
+<button type="button" id="voice-start">Record microphone</button>
 <button type="button" id="voice-stop" disabled>Stop recording</button>
 <button type="button" id="voice-transcribe" hidden>Transcribe offline</button><button type="button" id="voice-clear">Discard recording</button></div>
 <p id="voice-status" role="status">Ready.</p>
+<label>Or review a short WAV or WebM (up to 20 seconds, 4 MiB)
+<input type="file" accept=".wav,.webm" id="voice-import"></label>
+<meter id="voice-level" min="0" max="1" value="0" aria-label="Microphone level" hidden></meter>
 <audio id="voice-playback" controls hidden style="max-width:100%"></audio>
 <a id="voice-save" download="SkellDive-voice-note.webm" hidden>Save recording</a>
 </details>
@@ -79,7 +83,10 @@
 <input id="speech-text" type="text" maxlength="2000" autocomplete="off" placeholder="SkellDive, can you show the mixer?">
 <label>Input mode <select id="speech-review-mode"><option value="address">Addressed to SkellDive</option><option value="held">Simulated push-to-talk</option></select></label>
 <button type="button" id="speech-review">Review transcript</button>
-<p id="speech-review-result" role="status" aria-live="polite"></p></details><small>PRACTICE BOARD · NO DESKTOP ACCESS</small><div id="boardCanvas"><h3 id="boardTitle">Untitled</h3><div class="row"><button id="boardSelect" aria-pressed="false">Title</button><button id="boardStar" aria-pressed="false">Star</button><button id="boardColor" aria-pressed="false">Color</button><button id="boardReset">Reset board</button><button id="boardShowHint" aria-pressed="false">Show coach hint</button></div><div id="boardHint" role="status" hidden></div></div><p>Try a named-input workflow on this simulated board. It never controls Windows.</p><div class="row"><button id="boardDemo">Load example</button><button id="boardPrepare">Prepare board run</button><button id="boardRun" hidden>Run on board</button></div><div class="row" id="boardFields"></div>
+<p id="speech-review-result" role="status" aria-live="polite"></p></details><small>PRACTICE BOARD · NO DESKTOP ACCESS</small><div id="boardCanvas"><h3 id="boardTitle">Untitled</h3><div class="row"><button id="boardSelect" aria-pressed="false">Title</button><button id="boardStar" aria-pressed="false">Star</button><button id="boardColor" aria-pressed="false">Color</button><button id="boardReset">Reset board</button><button id="boardShowHint" aria-pressed="false">Show coach hint</button></div><div id="boardHint" role="status" hidden></div></div><p>Try a named-input workflow on this simulated board. It never controls Windows.</p><div class="row"><button type="button" id="boardRecord" aria-pressed="false">Record board clicks</button>
+<button type="button" id="boardCheck" hidden>Add state checks</button>
+<button type="button" id="boardUndo" hidden>Undo step</button>
+<output id="boardRecording"></output><button id="boardDemo">Load example</button><button id="boardPrepare">Prepare board run</button><button id="boardRun" hidden>Run on board</button></div><div class="row" id="boardFields"></div>
 <div id="boardLibrary" class="row"><label class="file">Review draft workflow files<input id="legacy-workflows" type="file" multiple accept=".json,application/json"></label><label id="legacy-pick-label" hidden>Reviewed draft workflow <select id="legacy-pick"><option value="">None selected</option></select></label><button id="legacy-load" hidden disabled>Load for practice</button>
 <button id="legacy-export-combined" type="button" hidden disabled>Download combined library</button>
 <button id="legacy-save-ready" type="button" hidden disabled>Save all compatible</button>

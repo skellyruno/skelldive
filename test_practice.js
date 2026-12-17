@@ -7,6 +7,12 @@ test('deterministic isolated run with named input and assertions',()=>{
  assert.deepEqual(state,{title:'Skelly Master 2',selected:false,starred:true,accent:true})
  assert.deepEqual(runBoard(plan,{project:'Skelly Master 2'}),state)
 })
+test('legacy pauses and target checks stay on the board',()=>{
+ const plan=compileBoard('wait; wait for Star; click Star; expect Starred')
+ assert.equal(runBoard(plan,{}).starred,true)
+ assert.throws(()=>runBoard(compileBoard('wait for Purple'),{}),/Step 1/)
+ assert.throws(()=>compileBoard('wait for Firefox'))
+})
 test('input is data, not another command',()=>{
  const plan=compileBoard('click Title; type {{project}}; expect Unstarred')
  assert.equal(runBoard(plan,{project:'Skell; click Star'}).title,'Skell; click Star')

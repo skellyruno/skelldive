@@ -45,7 +45,7 @@ function dismiss(){
 window.addEventListener('pagehide',()=>{clearReview();stopRequest()})
 function choose(i){
  if(tab===5&&i!==5)clearVoice()
- if(tab===3&&i!==3){window.clearSkellImagePrivacy?.();clearSupportText()}
+ if(tab===3&&i!==3){window.clearSkellImagePrivacy?.();window.clearSkellStillComparison?.();clearSupportText()}
  if(tab===2&&i!==2){discardSteps();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value=''}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
  for(let [id,v] of Object.entries({tag:t,heading:h,desc:d,go:g}))$(id).textContent=v
  document.querySelectorAll('nav button').forEach((b,j)=>{const active=(j===0?5:j-1)===i;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})
@@ -101,7 +101,7 @@ async function send(confirm,snapshot){
  finally{if(id===generation){$('go').disabled=false;$('request-cancel').hidden=true;generationJob=null;if(!currentReview)$('status').textContent='● LOCAL'}}
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
-$('clear').onclick=()=>{discardSteps();forgetChat();$('flow-task').value='';clearFlowSuggestion();clearSupportText();clearVoice();contextWindow.clear();window.clearSkellImagePrivacy?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
+$('clear').onclick=()=>{discardSteps();forgetChat();$('flow-task').value='';clearFlowSuggestion();clearSupportText();clearVoice();contextWindow.clear();window.clearSkellImagePrivacy?.();window.clearSkellStillComparison?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
 $('quit').onclick=async()=>{reset();clearInterval(heartbeat);await post({kind:'quit'});document.querySelector('main').textContent='SkellDive closed. Separate agent consoles remain independent.'}
 $('request-cancel').onclick=dismiss
 document.onkeydown=e=>{if(e.key==='Escape'){discardSteps();clearVoice();dismiss()}}

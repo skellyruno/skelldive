@@ -6,9 +6,12 @@ const os = require('node:os')
 const path = require('node:path')
 const { performance } = require('node:perf_hooks')
 
-const [exeArg, output, revision, countArg = '7'] = process.argv.slice(2)
-if (!exeArg || !output || !/^[a-f0-9]{40}$/.test(revision) || !/^[1-9]\d*$/.test(countArg)) {
-  throw Error('Usage: node desktop/benchmark_windows.cjs SkellDive.exe results.json COMMIT [runs]')
+const args = process.argv.slice(2)
+const workspaceFirst = args.at(-1) === '--workspace-first'
+if (workspaceFirst) args.pop()
+const [exeArg, output, revision, countArg = '7'] = args
+if (args.length > 4 || !exeArg || !output || !/^[a-f0-9]{40}$/.test(revision) || !/^[1-9]\d*$/.test(countArg)) {
+  throw Error('Usage: node desktop/benchmark_windows.cjs SkellDive.exe results.json COMMIT [runs] [--workspace-first]')
 }
 const exe = path.resolve(exeArg)
 const count = Number(countArg)
@@ -69,12 +72,6 @@ async function run(root, files, trial) {
     while (!await barWindow.evaluate(window => window.isVisible())) await delay(10)
     await bar.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     results.launchToUsableBarMs = performance.now() - started
-    await bar.locator('#prompt').fill('Skell Master crackling')
-    results.firstGuideBarMs = await measure(async () => {
-      await bar.locator('#prompt').press('Enter')
-      await bar.locator('#reply strong').first().waitFor()
-    })
-
     async function openWorkspace() {
       const sameWindow = electron.windows().find(page => page !== bar && !page.isClosed())
       const ready = sameWindow ? Promise.resolve(sameWindow) : electron.waitForEvent('window')
@@ -88,6 +85,24 @@ async function run(root, files, trial) {
       while (!await window.evaluate(win => win.isVisible())) await delay(10)
       return workspace
     }
+    if (workspaceFirst) {
+      stage = 'workspace-cold'
+      results.barToColdWorkspaceMs = await measure(async () => {
+        const workspace = await openWorkspace()
+        const task = workspace.locator('#flow-task')
+        await task.fill('Check a project guide')
+        assert.equal(await task.inputValue(), 'Check a project guide')
+      })
+      results.launchToColdWorkspaceMs = performance.now() - started
+      assert.deepEqual(errors, [])
+      return { ...results, samples }
+    }
+    await bar.locator('#prompt').fill('Skell Master crackling')
+    results.firstGuideBarMs = await measure(async () => {
+      await bar.locator('#prompt').press('Enter')
+      await bar.locator('#reply strong').first().waitFor()
+    })
+
     stage = 'workspace'
     let workspace
     results.firstWorkspaceMs = await measure(async () => { workspace = await openWorkspace() })
@@ -156,7 +171,7 @@ async function main() {
   const root = fs.mkdtempSync(path.join(path.dirname(path.resolve(output)), 'fixtures-'))
   try {
     const files = {}
-    for (const [name, mib] of [['small', 1], ['large', 96]]) {
+    for (const [name, mib] of workspaceFirst ? [] : [['small', 1], ['large', 96]]) {
       files[name] = [1, .5].map((gain, index) => {
         const filename = path.join(root, name + index + '.wav')
         wave(filename, mib, gain)
@@ -167,13 +182,16 @@ async function main() {
       revision, platform: process.platform, release: os.release(), arch: os.arch(),
       cpu: os.cpus()[0]?.model, ramBytes: os.totalmem(), node: process.version,
       driver: require('playwright-core/package.json').version,
-      projectFixture: Boolean(process.env.SKELLDIVE_BENCH_LARGE_GUIDES), runs: []
+      scenario: workspaceFirst ? 'workspace-first' : 'guide-first',
+      projectFixture: !workspaceFirst && Boolean(process.env.SKELLDIVE_BENCH_LARGE_GUIDES), runs: []
     }
     for (let index = 0; index < count; index++) {
       const sample = await run(root, files, index + 1)
       result.runs.push(sample)
       fs.writeFileSync(output, JSON.stringify(result, null, 2) + '\n')
-      console.log('Trial %s: bar %d ms, Workspace %d ms, reopen %d ms, large WAV %d ms',
+      if (workspaceFirst) console.log('Trial %s: launch to usable Workspace %d ms, bar to Workspace %d ms',
+        index + 1, sample.launchToColdWorkspaceMs.toFixed(1), sample.barToColdWorkspaceMs.toFixed(1))
+      else console.log('Trial %s: bar %d ms, Workspace %d ms, reopen %d ms, large WAV %d ms',
         index + 1, sample.launchToUsableBarMs.toFixed(1), sample.firstWorkspaceMs.toFixed(1),
         sample.workspaceReopenMs.toFixed(1), sample.wavMs.large.toFixed(1))
     }

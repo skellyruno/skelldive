@@ -131,3 +131,59 @@
  }
  window.clearSkellImagePrivacy=empty
 })()
+
+;(()=>{
+ const by=id=>document.getElementById(id)
+ const before=by('still-before'),after=by('still-after'),noise=by('still-noise')
+ if(!before||!after||!noise)return
+ const button=by('still-compare'),status=by('still-status'),region=by('still-region')
+ const keys=['x','y','width','height'],boxInputs=keys.map(k=>by('still-'+k))
+ let worker=null,timer=null
+ const cancel=by('still-cancel')
+ function stop(){
+  if(worker)worker.terminate()
+  worker=null;clearTimeout(timer);timer=null
+  cancel.hidden=true
+  button.disabled=!before.files.length||!after.files.length
+ }
+ function update(){
+  stop()
+  status.textContent=button.disabled?'Choose two screenshots.':'Ready to compare.'
+ }
+ function setRegion(){by('still-region-inputs').hidden=!region.checked;update()}
+ function clear(){
+  before.value=after.value='';region.checked=false
+  boxInputs.forEach((input,i)=>{input.value=i<2?'0':''})
+  setRegion()
+ }
+ region.onchange=setRegion
+ boxInputs.forEach(input=>input.oninput=update)
+ function finish(message){stop();status.textContent=message}
+ for(const el of [before,after,noise])el.addEventListener('change',update)
+ by('still-clear').onclick=clear
+ cancel.onclick=()=>finish('Comparison canceled. Both screenshots remain selected.')
+ by('still-panel').addEventListener('toggle',e=>{if(!e.target.open)clear()})
+ window.clearSkellStillComparison=clear
+ button.onclick=()=>{
+  stop()
+  if(button.disabled)return
+  let job
+  try{job=new Worker('/studio_worker.js')}
+  catch{finish('Pixel comparison is not available.');return}
+  worker=job;button.disabled=true;cancel.hidden=false
+  const threshold=noise.checked?12:0
+  const box=region.checked?Object.fromEntries(keys.map((k,i)=>[k,boxInputs[i].valueAsNumber])):null
+  status.textContent='Comparing screenshots locally…'
+  job.onmessage=({data})=>{
+   if(worker!==job)return
+   if(data.error){finish(data.error);return}
+   const {count,total,bounds}=data.report
+   finish(count?`${count.toLocaleString()} of ${total.toLocaleString()} pixels changed (${(100*count/total).toFixed(2)}%)${box?' in the selected region':''}. Changed region: x ${bounds.x}, y ${bounds.y}, ${bounds.width} × ${bounds.height}.`:
+    (threshold?'No changes above the selected tolerance.':'No pixel changes found.'))
+  }
+  job.onerror=()=>{if(worker===job)finish('Pixel comparison could not run.')}
+  timer=setTimeout(()=>{if(worker===job)finish('Comparison took too long. Try smaller screenshots.')},15000)
+  try{job.postMessage({kind:'still',files:[before.files[0],after.files[0]],threshold,box})}
+  catch{finish('Pixel comparison could not start.')}
+ }
+})()

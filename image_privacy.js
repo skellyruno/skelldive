@@ -75,3 +75,32 @@ function findScreenshotText(words,query){
  return result
 }
 if(typeof module!=='undefined')module.exports={pngDimensions,clippedBox,blackoutBitmap,parseScreenshotTsv,findScreenshotText}
+
+// LocalDive Draft 4 color threshold; still files only, no capture or UI inference.
+function compareStillPixels(before,after,width,height,threshold=12){
+ const total=width*height
+ if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>4096||height>4096||total>8388608||
+    !Number.isInteger(threshold)||threshold<0||threshold>255||
+    before?.length!==total*4||after?.length!==total*4)throw Error('Screenshots have invalid pixel data.')
+ let count=0,left=width,top=height,right=0,bottom=0
+ for(let i=0;i<total;i++){
+  const k=i*4
+  if(Math.abs(before[k]-after[k])<=threshold&&Math.abs(before[k+1]-after[k+1])<=threshold&&
+     Math.abs(before[k+2]-after[k+2])<=threshold&&before[k+3]===after[k+3])continue
+  count++
+  const x=i%width,y=(i-x)/width
+  if(x<left)left=x
+  if(y<top)top=y
+  if(x>=right)right=x+1
+  if(y>=bottom)bottom=y+1
+ }
+ return {count,total,bounds:count?{x:left,y:top,width:right-left,height:bottom-top}:null}
+}
+function stillComparisonRegion(region,width,height){
+ if(region==null)return {x:0,y:0,width,height}
+ const {x,y,width:w,height:h}=region
+ if(![x,y,w,h].every(Number.isSafeInteger)||x<0||y<0||w<1||h<1||
+    x>width-w||y>height-h)throw Error('Enter a whole-pixel region entirely inside both PNGs.')
+ return {x,y,width:w,height:h}
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{compareStillPixels,stillComparisonRegion})

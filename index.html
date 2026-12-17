@@ -64,6 +64,21 @@
 <p id="privacy-ocr-status" role="status">Optional: use a Tesseract TSV from this exact PNG. Matches are suggestions only.</p>
 </div></div><p id="privacy-status" role="status">No screenshot selected.</p>
 </details>
+<details id="still-panel" class="studio-compare"><summary>Compare two screenshots</summary>
+<p>Compare two same-size PNGs locally. This shows visible pixel changes, not whether a task succeeded.</p>
+<div class="row"><label>Before PNG<input id="still-before" type="file" accept=".png,image/png"></label>
+<label>After PNG<input id="still-after" type="file" accept=".png,image/png"></label>
+<label><input id="still-noise" type="checkbox" checked> Ignore small color differences (12/255)</label>
+<button id="still-compare" type="button" disabled>Compare screenshots</button>
+<button id="still-cancel" type="button" hidden>Cancel comparison</button>
+<button id="still-clear" type="button">Clear screens</button></div>
+<label><input id="still-region" type="checkbox"> Compare only a region</label>
+<div id="still-region-inputs" class="row" hidden>
+<label>X <input id="still-x" type="number" min="0" max="4095" step="1" value="0"></label>
+<label>Y <input id="still-y" type="number" min="0" max="4095" step="1" value="0"></label>
+<label>Width <input id="still-width" type="number" min="1" max="4096" step="1"></label>
+<label>Height <input id="still-height" type="number" min="1" max="4096" step="1"></label>
+</div><p id="still-status" role="status">Choose two screenshots.</p></details>
 <details id="text-privacy-panel" style="flex:1 1 100%;min-width:0"><summary>Redact support text</summary>
 <p>Paste a short log or note to remove common credentials and URL details. Review the copy yourself: names, paths and unknown secrets can remain. Nothing is sent.</p>
 <label for="privacy-text">Text to review</label>

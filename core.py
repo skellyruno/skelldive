@@ -9,12 +9,15 @@ KEYS = json.loads((ROOT/'shortcuts.json').read_text())
 STOP = set('the how to is can i what and for in with do my a of skell tell me about'.split())
 
 def tokens(s):
-    return [w for w in re.findall(r'\w+', fold(s)) if w not in STOP]
+    # ASCII lower is identical to fold's per-character normalization here.
+    normalized = s.lower() if s.isascii() else fold(s)
+    return [w for w in re.findall(r'\w+', normalized) if w not in STOP]
 
 class Index:
     def __init__(self, text):
         self.docs = []
         self.post = collections.defaultdict(list)
+        log_weights = {}
         for chunk in re.split(r'(?m)^#+ ', text):
             if not chunk.strip():
                 continue
@@ -24,10 +27,15 @@ class Index:
             boosted_title = {term: n+6 for term, n in title_counts.items()}
             for start in range(0,max(len(body),1),1200):
                 doc = title, body[start:start+1200]
-                counts = collections.Counter(boosted_title)
-                counts.update(tokens(doc[1]))
+                counts = boosted_title.copy()
+                for term in tokens(doc[1]):
+                    counts[term] = counts.get(term, 0) + 1
+                i = len(self.docs)
                 for term, n in counts.items():
-                    self.post[term].append((len(self.docs),1+math.log(n)))
+                    weight = log_weights.get(n)
+                    if weight is None:
+                        log_weights[n] = weight = 1 + math.log(n)
+                    self.post[term].append((i, weight))
                 self.docs.append(doc)
         size = len(self.docs)
         for term, hits in self.post.items():

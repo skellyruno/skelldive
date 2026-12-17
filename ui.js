@@ -15,7 +15,7 @@ function card(title,text=''){let a=document.createElement('article'),h=document.
 function post(body,signal){return fetch('/api',{method:'POST',headers:{'X-Dive':token,'Content-Type':'application/json'},body:JSON.stringify(body),signal}).then(r=>{if(!r.ok)throw Error();return r})}
 function reset(){generation++;request?.abort();stopStudio();output.replaceChildren();field.value='';$('go').disabled=false;$('status').textContent='● LOCAL';if(currentReview)post({kind:'cancel',confirm:currentReview}).catch(()=>{});currentReview=null}
 function choose(i){
- if(tab===3&&i!==3)window.clearSkellImagePrivacy?.();
+ if(tab===3&&i!==3){window.clearSkellImagePrivacy?.();clearSupportText()}
  if(tab===2&&i!==2){clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value=''}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
  for(let [id,v] of Object.entries({tag:t,heading:h,desc:d,go:g}))$(id).textContent=v
  document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('active',j===i))
@@ -302,4 +302,33 @@ $('speech-review').onclick=()=>{
  const result=reviewSpeech($('speech-text').value,{held:$('speech-review-mode').value==='held'})
  $('speech-review-result').textContent=result.kind==='stop'?'Stop phrase. Nothing was running or stopped.':
    result.kind==='request'?'Would request review: '+result.text:'Ignored by the draft’s transcript rule.'
+}
+
+function invalidateSupportText(){
+ $('privacy-text-output').value=''
+ $('privacy-download-text').disabled=true
+ $('privacy-text-status').textContent=''
+}
+function clearSupportText(){
+ $('privacy-text').value='';$('privacy-exact').value='';invalidateSupportText()
+}
+$('privacy-clear-text').onclick=clearSupportText
+$('privacy-text').oninput=$('privacy-exact').oninput=invalidateSupportText
+$('privacy-preview-text').onclick=()=>{
+ invalidateSupportText()
+ const original=$('privacy-text').value
+ if(!original.trim()){$('privacy-text-status').textContent='Paste text to review first.';return}
+ try{
+  const result=redactSupportText(original,$('privacy-exact').value)
+  $('privacy-text-output').value=result.text
+  $('privacy-text-status').textContent=(result.count?result.count+' redaction match(es).':'No matching patterns found.')+' Review for anything the rules missed.'
+  $('privacy-download-text').disabled=false
+ }catch(err){$('privacy-text-status').textContent=err.message}
+}
+$('privacy-download-text').onclick=()=>{
+ if($('privacy-download-text').disabled)return
+ const url=URL.createObjectURL(new Blob([$('privacy-text-output').value],{type:'text/plain;charset=utf-8'}))
+ const link=document.createElement('a')
+ link.href=url;link.download='SkellDive-reviewed-support.txt';link.click()
+ setTimeout(()=>URL.revokeObjectURL(url),3000)
 }

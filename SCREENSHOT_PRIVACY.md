@@ -15,3 +15,11 @@ Optionally choose a Tesseract TSV made from the exact original PNG at its origin
 This ports the word-box parser, confidence floor and Unicode normalization from Draft 3 Opendive `src/core/ocr.ts` (SHA-256 `b6dcbdabed97ce96e0ae7c589800f94dcb0c2dc03c6d1095ac8c9cc94b2b3459`). The port uses exact contiguous phrases rather than fuzzy search, rejects malformed/out-of-image boxes and TSV page size mismatches, and limits the sidecar to 1 MiB. Native OCR and input automation were not imported.
 
 Sidecar checkpoint: 49 automated tests passed (37 Node, 12 Python). Chromium at 390px verified that a candidate is inert until chosen, the real PNG export contains opaque black and preserves other pixels, and leaving Studio clears the text. No POST occurred while using the screenshot editor. Physical Windows remains unverified.
+
+## Local support text review: Drafts 3 and 5
+
+In **Workspace → Studio → Redact support text**, paste a short support note or log, optionally list exact sensitive text (one value per line), and preview the result before downloading a separate text file. Editing either input invalidates the preview. Clear the panel or leave Studio to discard the inputs; nothing is recorded or uploaded.
+
+The browser-side port draws on OpenDive Draft 3's explicit secret matching (`src/core/scrub.ts`, SHA-256 `8c6328d38729263ec75102bb4232eec589225d42f5bab71b8cfe58c330a0dc34`) and Freefall Draft 5's origin-only URL handling (`src/freefall/redact.py`, SHA-256 `a4ecf18ecc090958ce161b8cfd6c377bdc5e6bb8189f9c1b1bce44a0cbe226cc`). It recognizes common credential strings, header lines, selected JSON field names and private-key blocks. It does not inspect the computer, clipboard, processes, environment variables or existing logs. This is best-effort redaction, not proof of anonymity; hostnames, custom secrets, personal information, and file paths can remain. Check the complete output before sharing.
+
+64 automated checks passed (46 Node and 18 Python). Chromium verified at 390px that masked output bytes match the download, edits invalidate old output, tab changes clear the text, and no pasted text is transmitted. Native Windows remains unverified.

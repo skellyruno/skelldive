@@ -60,3 +60,5 @@ Chromium at 390px exercised all four UI statuses with intercepted catalog respon
 56 automated checks passed (42 Node, 14 Python). Chromium verified the transcript preview at 390px, state clearing on exit, and no transmission of transcript text. The Windows focus behavior was tested against a mocked window; actual Windows launch is unverified.
 
 The Practice importer now has a [bulk migration and export round trip](DRAFT_COMPATIBILITY.md#consolidate-compatible-workflows-in-one-pass). Full draft parity is still open.
+
+Draft 3 and Draft 5 support-text privacy now share the Studio file-review workflow with Draft 3 screenshot privacy. See [local support text review](SCREENSHOT_PRIVACY.md#local-support-text-review-drafts-3-and-5).

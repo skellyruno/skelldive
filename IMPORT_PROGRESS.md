@@ -66,3 +66,16 @@ Draft 3 and Draft 5 support-text privacy now share the Studio file-review workfl
 Practice can now [combine several source template files in one review](DRAFT_COMPATIBILITY.md#combine-separate-template-files-into-one-library) and download one portable library without local installation.
 
 The active app flow and across-draft coverage are now indexed together in [One SkellDive workflow](UNIFIED_WORKFLOW.md).
+
+## Faster cold guide indexing
+
+The existing local guide index uses ASCII lowercasing only when it is equivalent to the original LocalDive character folding; other text still takes the original normalization path. Index construction also reuses identical term weights and keeps document, posting, and tie order. The foreground Workflow and deferred-index behavior do not change.
+
+Linux CPython 3.12.16, 32 alternating index builds against `bc27ecd`, with exact document/posting and posting-order comparison:
+
+| Fixture | Median before → after | p95 before → after |
+| --- | ---: | ---: |
+| Bundled guides, 14 documents | 1.205 → 0.589 ms | 1.744 → 0.918 ms |
+| Bundled guides plus 9,000 synthetic sections | 375.341 → 157.122 ms | 432.942 → 200.258 ms |
+
+Reproduce with `python benchmark_index.py /path/to/bc27ecd/core.py --build`. This times only the in-memory index build, not disk reads, Python launch, Windows, or the entire first answer. 58 Node checks and 23 Python checks passed, including new equality tests for ASCII and non-ASCII text, split guides, and repeated weights.

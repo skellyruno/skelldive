@@ -2,9 +2,11 @@ import collections
 import difflib
 import math
 import random
+import re
 import unittest
 
-from core import Index, tokens
+from core import Index, STOP, tokens
+from localdive.agent.targets import fold
 
 
 def legacy_search(index, query):
@@ -35,6 +37,31 @@ class IndexTests(unittest.TestCase):
         queries = data + ["skellforg UI", "skellforgee UI", "skellforg skellforgee", "unmatched", ""]
         queries += [' '.join(rnd.choices(data, k=3)) for _ in range(100)]
         for query in queries:
+            self.assertEqual(index.search(query), legacy_search(index, query))
+
+    def test_guide_fast_ascii_path_matches_localdive_normalization(self):
+        sample = ''.join(map(chr, range(128)))
+        for text in (sample, 'SKELL Master v3 - test_1', sample + ' İ ı écho αΣ 한글', 'élan e\u0301 Σς'):
+            with self.subTest(text=text):
+                self.assertEqual(tokens(text), [w for w in re.findall(r'\w+', fold(text)) if w not in STOP])
+
+    def test_postings_match_reference_with_split_guides_and_repeated_weights(self):
+        text = '# Skell Écho Écho\n' + 'écho skellphase ' * 210 + '\n# Skell Phase\n' + 'phase ' * 71 + '\n# empty'
+        index = Index(text)
+        posts = collections.defaultdict(list)
+        for i, (title, body) in enumerate(index.docs):
+            counts = collections.Counter(tokens(title))
+            for term in counts:
+                counts[term] += 6
+            counts.update(tokens(body))
+            for term, freq in counts.items():
+                posts[term].append((i, 1 + math.log(freq)))
+        expected = {term: tuple((i, tf * math.log1p(len(index.docs) / (1 + len(hits)))) for i, tf in hits)
+                    for term, hits in posts.items()}
+        self.assertGreater(len(index.docs), 4)
+        self.assertEqual(dict(index.post), expected)
+        self.assertEqual(list(index.post), list(expected))
+        for query in ('écho skellphase', 'skellphas', 'phase', 'empty'):
             self.assertEqual(index.search(query), legacy_search(index, query))
 
     def test_typo_cache_is_bounded_and_not_shared_between_indexes(self):

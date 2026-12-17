@@ -15,6 +15,29 @@ const bounds=new BarBounds()
 let backend,ep,bar,workspace,openingWorkspace,tray,quitting=false,keyReady=false
 let pending,requesting=false,microphoneUntil=0
 
+let mark
+function dismissMark(){
+  if(mark&&!mark.isDestroyed())mark.destroy()
+  mark=null
+}
+async function highlight(box){
+  dismissMark()
+  if(!box||!['x','y','width','height'].every(k=>Number.isSafeInteger(box[k])&&Math.abs(box[k])<65536)
+    ||box.width<3||box.height<3)return false
+  const rect=screen.screenToDipRect(null,box)
+  const b=screen.getDisplayMatching(rect).bounds
+  if(rect.x<b.x||rect.y<b.y||rect.x+rect.width>b.x+b.width||rect.y+rect.height>b.y+b.height)return false
+  const win=mark=new BrowserWindow({...rect,show:false,frame:false,transparent:true,focusable:false,
+    resizable:false,skipTaskbar:true,alwaysOnTop:true,hasShadow:false,webPreferences:preferences()})
+  win.setIgnoreMouseEvents(true)
+  win.setMenu(null)
+  await win.loadURL('data:text/html,'+encodeURIComponent('<title>SkellDive highlight</title><style>body{margin:0;border:3px solid #55ff36;box-shadow:inset 0 0 0 2px #102915;height:100vh;box-sizing:border-box;border-radius:6px}</style>'))
+  if(win!==mark||win.isDestroyed())return false
+  win.showInactive()
+  setTimeout(()=>{if(mark===win)dismissMark()},3000)
+  return true
+}
+
 function locked(win,allowed){
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
   win.webContents.on('will-navigate',(ev,url)=>{if(!allowed(url))ev.preventDefault()})
@@ -76,7 +99,7 @@ async function openWorkspace(task=''){
         title:'SkellDive Workspace',backgroundColor:'#080c0a',webPreferences:preferences('workspace-preload.js')})
       workspace=win
       const owner=win.webContents
-      owner.once('destroyed',()=>local.clear())
+      owner.once('destroyed',()=>{dismissMark();local.clear()})
       locked(win,url=>{try{return new URL(url).origin===endpoint.origin}catch{return false}})
       win.on('closed',()=>{if(workspace===win)workspace=null})
       try{await win.loadURL(endpoint.origin+'/#'+endpoint.token)}
@@ -121,6 +144,8 @@ else{
   })
   session.defaultSession.setPermissionCheckHandler((contents,permission,origin,details)=>
     permission==='media'&&origin===ep?.origin&&details.mediaType==='audio'&&Boolean(microphoneAllowed(contents)))
+  ipcMain.handle('workspace:highlight',(e,box)=>workspaceMain(e)&&highlight(box))
+  ipcMain.on('workspace:dismiss',e=>{if(workspaceMain(e))dismissMark()})
   ipcMain.handle('offline:chat',(e,text)=>{
     if((trusted(e)||workspaceMain(e))&&typeof text==='string'&&text.trim()&&text.length<=2000)
       return local.run(e.sender,null,text)
@@ -158,7 +183,7 @@ else{
   }catch{tray=null}
   try{keyReady=globalShortcut.register(KEY,()=>bar.isVisible()?hideBar():reveal())}catch{}
   for(const name of ['display-added','display-removed','display-metrics-changed']){
-    screen.on(name,()=>{if(bar&&!bar.isDestroyed()){const b=bar.getBounds();fit(b.width,b.height)}})
+    screen.on(name,()=>{dismissMark();if(bar&&!bar.isDestroyed()){const b=bar.getBounds();fit(b.width,b.height)}})
   }
   ipcMain.handle('bar:options',e=>trusted(e)?{keyReady,canHide:!!tray||keyReady,emblem:'data:image/png;base64,'+emblem}:null)
   ipcMain.handle('bar:ask',async(e,q)=>{

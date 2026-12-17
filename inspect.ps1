@@ -18,7 +18,9 @@ while ($todo.Count -and $left -gt 0) {
    $todo.Enqueue($child)
    $role=$info.ControlType.ProgrammaticName.Split('.')[-1]
    if ($role -in 'Button','TabItem','MenuItem','CheckBox','Hyperlink','RadioButton') {
-    [PSCustomObject]@{role=$role;name=$info.Name;enabled=$info.IsEnabled} | ConvertTo-Json -Compress
+    $r=$info.BoundingRectangle
+    if ($r.IsEmpty) { $child=$walker.GetNextSibling($child); continue }
+    [PSCustomObject]@{role=$role;name=$info.Name;enabled=$info.IsEnabled;x=[int]$r.X;y=[int]$r.Y;width=[int]$r.Width;height=[int]$r.Height} | ConvertTo-Json -Compress
    }
   }
   $child=$walker.GetNextSibling($child)

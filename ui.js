@@ -35,7 +35,7 @@ function clearReview(){
  if(currentReview)post({kind:'cancel',confirm:currentReview},undefined,true).catch(()=>{})
  currentReview=null
 }
-function reset(){generation++;stopRequest();stopStudio();output.replaceChildren();field.value='';$('go').disabled=false;$('status').textContent='● LOCAL';clearReview()}
+function reset(){window.skellWorkspace?.dismissMark?.();generation++;stopRequest();stopStudio();output.replaceChildren();field.value='';$('go').disabled=false;$('status').textContent='● LOCAL';clearReview()}
 function dismiss(){
  const draft=field.value
  const active=Boolean(currentReview || generationJob || studioJob || !$('request-cancel').hidden)
@@ -84,7 +84,7 @@ async function send(confirm,snapshot){
  }
  }
  else if(a.hits){if(!a.hits.length)card('No matching guide','Try another keyword or add a section to personal.md.');for(const [title,text] of a.hits)card(title,text)}
- else if(a.controls){const items=a.controls.filter(x=>cleanName(x.name));card('Visible labels',items.map((x,i)=>(i+1)+'   '+x.role+'   '+x.name+(x.enabled?'':' (disabled)')).join('\n')||'No eligible labels.')}
+ else if(a.controls)showLabels(a,q,id)
  else card(a.review?'Confirm within 20 seconds':tab===2?'Practice':'SkellDive',a.text)
  if(a.review){
    currentReview=a.review
@@ -481,4 +481,57 @@ if(window.skellWorkspace?.chat){
    }
  }
  task.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();chat.click()}}
+}
+
+// Draft 2 ExactLabel and Draft 1 pointing. Re-inspect before drawing, never dispatch input.
+function showLabels(result,query,id){
+ const list=card('Visible labels')
+ const items=result.controls.filter(x=>cleanName(x.name)).map(x=>({...x,name:cleanName(x.name)}))
+ if(!items.length){list.textContent='No eligible labels.';return}
+ const search=document.createElement('input'),status=document.createElement('p'),rows=document.createElement('div')
+ search.placeholder='Find a label or type “point to Save”'
+ search.setAttribute('aria-label','Find an accessible label')
+ status.setAttribute('role','status')
+ list.append(search,status,rows)
+ const canMark=result.snapshot&&window.skellWorkspace?.highlight
+ async function point(item){
+   status.textContent='Checking the current window…'
+   try{
+     const fresh=await (await post({kind:'ask',q:query,snapshot:result.snapshot})).json()
+     if(id!==generation)return
+     const matches=fresh.controls?.filter(x=>x.role===item.role&&cleanName(x.name)===item.name)
+     if(matches?.length!==1||fresh.snapshot!==result.snapshot||!matches[0].enabled){
+       status.textContent='Label changed or ambiguous. Inspect again.'
+       return
+     }
+     const {x,y,width,height}=matches[0]
+     status.textContent=await window.skellWorkspace.highlight({x,y,width,height})?
+       'Highlighted for three seconds. No click was sent.':'Control is outside the visible display.'
+   }catch{status.textContent='Could not verify the control. Inspect again.'}
+ }
+ function filter(){
+   rows.replaceChildren()
+   const value=search.value.trim(),label=pointTarget(value)?.label||value
+   const visible=items.filter(x=>x.name.toLowerCase().includes(label.toLowerCase()))
+   status.textContent=visible.length+' matching controls'
+   for(const item of visible){
+     const row=document.createElement('div')
+     row.className='row window-row'
+     row.textContent=item.role+' · '+item.name+(item.enabled?'':' (disabled)')
+     if(canMark&&item.enabled){
+       const b=btn('Highlight',()=>point(item),row)
+       b.disabled=items.some(x=>x!==item&&x.name===item.name&&x.role===item.role)
+     }
+     rows.append(row)
+   }
+ }
+ search.oninput=filter
+ search.onkeydown=e=>{
+   if(e.key!=='Enter'||!canMark)return
+   e.preventDefault()
+   const item=findLabel(items,pointTarget(search.value)||{label:search.value})
+   if(item?.enabled)point(item)
+   else status.textContent='Enter one exact, enabled label.'
+ }
+ filter()
 }

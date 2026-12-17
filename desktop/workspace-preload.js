@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('skellWorkspace',Object.freeze({
   onReply:fn=>ipcRenderer.on('offline:reply',(_,text)=>fn(text)),
   stopLocal:()=>ipcRenderer.send('offline:stop'),
   clearLocal:()=>ipcRenderer.send('offline:clear'),
+  highlight:box=>ipcRenderer.invoke('workspace:highlight',box),
+  dismissMark:()=>ipcRenderer.send('workspace:dismiss'),
   transcribe:audio=>ipcRenderer.invoke('offline:audio',audio),
   onIntake:listener=>ipcRenderer.on('workspace:intake',(_event,text)=>listener(text)),
   requestMicrophone:()=>ipcRenderer.invoke('workspace:microphone')

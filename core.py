@@ -171,7 +171,12 @@ class Session:
                 item = self.snapshot[i]
             # UI Automation providers can block. A separate request can still
             # cancel a pending review, refresh the list or search while we wait.
-            return inspect_window(item)
+            result = inspect_window(item)
+            if 'controls' in result:
+                with self.lock:
+                    if now < self.until and i < len(self.snapshot) and self.snapshot[i] == item:
+                        result['snapshot'] = self.snapshot_id
+            return result
         with self.lock:
             old = self.pending
             now = time.monotonic()

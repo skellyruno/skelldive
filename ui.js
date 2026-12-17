@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id), token=location.hash.slice(1)||sessionSt
 if(token)sessionStorage.setItem('dive',token)
 history.replaceState(null,'','/')
 const contextWindow=new ContextWindow()
-let tab=0, generation=0, request, currentReview
+let tab=0, generation=0, request, currentReview, studioJob
 const tabs=[
  ['SKELL KNOWLEDGE','What are you working on?','Search the bundled Skelly guides and your local notes. Choose Local AI for a generated answer.','Search','Try “Skell Master crackling”',['Skell Master crackling','Skell Preset','SkellForge','Windows VST3 release','reload']],
  ['DESKTOP AGENT','Inspect your workspace','List windows, then choose Inspect or Review focus. Typed commands still work. Screen modes send frames to your local Ollama vision model. Voice also needs local Whisper. Live runs require console approval.','Review','Enter a command or screen task',['windows','open VST3','open notepad','open calculator','shortcuts','support report']],
@@ -13,7 +13,7 @@ const tabs=[
 function btn(text,fn,parent=output){let b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b}
 function card(title,text=''){let a=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('div');h.textContent=title;p.textContent=text;a.append(h,p);output.append(a);return p}
 function post(body,signal){return fetch('/api',{method:'POST',headers:{'X-Dive':token,'Content-Type':'application/json'},body:JSON.stringify(body),signal}).then(r=>{if(!r.ok)throw Error();return r})}
-function reset(){generation++;request?.abort();output.replaceChildren();field.value='';$('go').disabled=false;$('status').textContent='● LOCAL';if(currentReview)post({kind:'cancel',confirm:currentReview}).catch(()=>{});currentReview=null}
+function reset(){generation++;request?.abort();stopStudio();output.replaceChildren();field.value='';$('go').disabled=false;$('status').textContent='● LOCAL';if(currentReview)post({kind:'cancel',confirm:currentReview}).catch(()=>{});currentReview=null}
 function choose(i){
  if(tab===2&&i!==2)clearBoardPlan();reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
  for(let [id,v] of Object.entries({tag:t,heading:h,desc:d,go:g}))$(id).textContent=v
@@ -56,7 +56,7 @@ async function send(confirm,snapshot){
  finally{if(id===generation){$('go').disabled=false;$('status').textContent='● LOCAL'}}
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
-$('clear').onclick=()=>{contextWindow.clear();reset();boardState=freshBoard();clearBoardPlan();displayBoard()}
+$('clear').onclick=()=>{contextWindow.clear();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();displayBoard()}
 $('quit').onclick=async()=>{reset();clearInterval(heartbeat);await post({kind:'quit'});document.querySelector('main').textContent='SkellDive closed. Separate agent consoles remain independent.'}
 document.onkeydown=e=>{if(e.key==='Escape')reset()}
 const heartbeat=setInterval(()=>post({kind:'ping'}).catch(()=>$('status').textContent='OFFLINE'),30000)
@@ -151,26 +151,38 @@ $('boardDelete').onclick=()=>{
  const entry=boardTemplates.find(e=>e.id===$('boardSaved').value)
  if(entry&&window.confirm('Delete local template “'+entry.name+'”?'))loadBoardTemplates('templates-delete',{id:entry.id})
 }
-async function pluginReport(bytes){
- const d=new DataView(bytes),u=i=>d.getUint32(i,true),s=i=>d.getUint16(i,true),p=u(60),o=p+24
- if(s(0)!==23117||u(p)!==17744||s(o)!==523||s(p+6)>96||s(p+20)<120)throw Error()
- function offset(r){for(let j=0;j<s(p+6);j++){let h=o+s(p+20)+j*40,a=r-u(h+12);if(a>=0&&a<u(h+16))return u(h+20)+a}throw Error()}
- let factory=false
- if(u(o+108)&&u(o+112)){
- let e=offset(u(o+112)),n=u(e+24),t=offset(u(e+32))
- if(n>100000)throw Error()
- for(let i=0;i<n;i++){const a=offset(u(t+i*4));if(new TextDecoder().decode(new Uint8Array(bytes,a,17))==='GetPluginFactory\0'){factory=true;break}}
- }
- const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('')
- return ['PE32+   '+(s(p+4)===34404?'x64':'other architecture'),'Named GetPluginFactory export   '+(factory?'present':'missing'),'SHA-256   '+digest,'Static inspection only. Host loading still required.'].join('\n')
+function stopStudio(){
+ if(studioJob){studioJob.terminate();studioJob=null}
+ $('studio-cancel').hidden=true
 }
-$('file').onchange=async e=>{
- const file=e.target.files[0];if(!file)return
- reset();const id=generation;e.target.value=''
- try{if(file.size>128*1024*1024)throw Error()
- const isWave=/\.wav$/i.test(file.name), result=isWave?waveReport(await file.arrayBuffer()):await pluginReport(await file.arrayBuffer())
- if(id===generation)card(file.name,result)
- }catch{if(id===generation)card('Unsupported file','Select a complete mono/stereo WAV (16/24/32-bit PCM or 32-bit float) or PE32+ binary up to 128 MiB.')}}
+function runStudio(kind,files){
+ reset()
+ const id=generation,title=kind==='pair'?'WAV comparison: A vs B':files[0].name
+ $('studio-cancel').hidden=false
+ $('status').textContent='ANALYZING'
+ const current=card(title,'Analyzing locally…')
+ try{
+  const worker=new Worker('/studio_worker.js')
+  studioJob=worker
+  const done=(text)=>{
+   if(id!==generation || studioJob!==worker)return
+   current.textContent=text;stopStudio();$('status').textContent='● LOCAL'
+  }
+  worker.onmessage=({data})=>done(data.error||data.report)
+  worker.onerror=()=>done('The local analysis worker stopped unexpectedly.')
+  worker.postMessage({kind,files})
+ }catch{current.textContent='Local analysis is unavailable in this browser.';stopStudio();$('status').textContent='● LOCAL'}
+}
+$('studio-cancel').onclick=()=>{reset();card('Analysis canceled','No files were uploaded.')}
+$('file').onchange=e=>{
+ const f=e.target.files[0];e.target.value=''
+ if(f)runStudio('single',[f])
+}
+$('studio-compare').onclick=()=>{
+ const a=$('studio-a').files[0],b=$('studio-b').files[0]
+ if(a&&b)runStudio('pair',[a,b])
+ else{reset();card('Choose both WAVs','Use matching A and B exports from the same start point.')}
+}
 $('detect').onclick=async()=>{
  try{
  const {models}=await (await post({kind:'models'})).json()

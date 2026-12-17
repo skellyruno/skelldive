@@ -1,5 +1,5 @@
 // The selected file stays in this tab. No audio is played, uploaded or modified.
-function analyzeWave(bytes) {
+function readWave(bytes) {
   const view = new DataView(bytes)
   const invalid = () => { throw new Error('Unsupported WAV') }
   const u32 = p => view.getUint32(p, true), u16 = p => view.getUint16(p, true)
@@ -39,6 +39,11 @@ function analyzeWave(bytes) {
     : bits === 16 ? p => view.getInt16(p, true) / scale
     : bits === 24 ? p => (u16(p) + 65536 * view.getInt8(p + 2)) / scale
     : p => view.getInt32(p, true) / scale
+  return {channels, rate, bits, float, frames, sampleBytes, stride, data, length, scale, read}
+}
+function analyzeWave(bytes) {
+  const {channels, rate, bits, float, frames, sampleBytes, stride, data, length, scale, read} = readWave(bytes)
+  const invalid = () => { throw new Error('Unsupported WAV') }
   let leftPeak = 0, rightPeak = 0, ll = 0, rr = 0, lr = 0, sumL = 0, sumR = 0, fullScale = 0
   const threshold = float ? 1 : 1 - 1 / scale
   for (let p = data; p < data + length; p += stride) {
@@ -74,4 +79,52 @@ function waveReport(bytes) {
     'Sample-domain measurements only. Not true peak or LUFS.'
   ].join('\n')
 }
-if (typeof module !== 'undefined') module.exports = {analyzeWave, waveReport}
+
+function compareWaves(aBytes, bBytes) {
+  const a=readWave(aBytes), b=readWave(bBytes)
+  if(a.rate!==b.rate || a.channels!==b.channels)
+    throw new Error('Export A and B at the same sample rate and channel count.')
+  const frames=Math.min(a.frames,b.frames)
+  const values=frames*a.channels
+  let aa=0, bb=0, ab=0, diff=0, peakA=0, peakB=0
+  const ar=a.read, br=b.read
+  for(let i=0,pa=a.data,pb=b.data;i<values;i++,pa+=a.sampleBytes,pb+=b.sampleBytes){
+    const av=ar(pa),bv=br(pb)
+    if(!Number.isFinite(av)||!Number.isFinite(bv))throw new Error('WAV contains non-finite samples.')
+    aa+=av*av;bb+=bv*bv;ab+=av*bv;diff+=(av-bv)**2
+    peakA=Math.max(peakA,Math.abs(av));peakB=Math.max(peakB,Math.abs(bv))
+  }
+  const gain=aa&&bb?Math.sqrt(aa/bb):null
+  let matchedDiff=null
+  if(gain!==null){
+    matchedDiff=0
+    for(let i=0,pa=a.data,pb=b.data;i<values;i++,pa+=a.sampleBytes,pb+=b.sampleBytes){
+      // Direct subtraction avoids the cancellation in aa + gain²*bb - 2*gain*ab.
+      const delta=ar(pa)-gain*br(pb)
+      matchedDiff+=delta*delta
+    }
+  }
+  return {rate:a.rate,channels:a.channels,frames,framesA:a.frames,framesB:b.frames,peakA,peakB,
+    rmsA:Math.sqrt(aa/values),rmsB:Math.sqrt(bb/values),differenceRms:Math.sqrt(diff/values),
+    matchedDifferenceRms:matchedDiff===null?null:Math.sqrt(matchedDiff/values),
+    gainToB:gain,similarity:aa&&bb?Math.max(-1,Math.min(1,ab/Math.sqrt(aa*bb))):null}
+}
+function wavePairReport(a,b){
+  const w=compareWaves(a,b)
+  const db=v=>v===null?'—':v?(20*Math.log10(v)).toFixed(2)+' dBFS':'−∞ dBFS'
+  const signed=v=>(v>0?'+':'')+v.toFixed(2)+' dB'
+  const delta=w.rmsA&&w.rmsB?signed(20*Math.log10(w.rmsB/w.rmsA)):'—'
+  return [
+    w.rate+' Hz · '+w.channels+' ch · '+w.frames.toLocaleString('en-US')+' shared frames',
+    'A sample peak / RMS  '+db(w.peakA)+' / '+db(w.rmsA),
+    'B sample peak / RMS  '+db(w.peakB)+' / '+db(w.rmsB),
+    'B relative to A (RMS)  '+delta,
+    'Raw residual RMS  '+db(w.differenceRms),
+    'RMS gain to match B to A  '+(w.gainToB===null?'—':signed(20*Math.log10(w.gainToB))),
+    'Gain-matched residual RMS  '+db(w.matchedDifferenceRms),
+    'Signed waveform similarity  '+(w.similarity===null?'—':w.similarity.toFixed(4)),
+    ...(w.framesA!==w.framesB?['Different lengths: compared the shared prefix only.']:[]),
+    'Export the same take from the same start point. No delay alignment, LUFS, or true-peak measurement.'
+  ].join('\n')
+}
+if (typeof module !== 'undefined') module.exports = {analyzeWave, waveReport, compareWaves, wavePairReport}

@@ -1,0 +1,13 @@
+# SkellDive Studio: release-check tools
+
+Open **Workspace → Studio**. Compare two A/B WAV exports or inspect a Windows x64 VST3 binary. New work is a local product enhancement, not proof that an old-draft live feature was imported.
+
+- **A/B WAV:** Export from the same timeline start with the same sample rate and channel count. See A/B peaks and RMS, level difference, raw and RMS-matched residual, and signed waveform similarity. Source files are unchanged. Unequal lengths use the shared prefix and are clearly labeled. The tool does not auto-align or resample, estimate LUFS/true peak, or say which sound is better.
+- **Windows VST3:** Select the file in the bundle's `Contents/x86_64-win` directory. Verify the x64 PE DLL shape, resolve the named `GetPluginFactory` export to a local executable RVA, distinguish forwarded/invalid entries, list normal static import library names, and calculate SHA-256. This is triage only: the validator does not load code or prove the full bundle, delay-loaded dependencies, or FL Studio compatibility.
+- **Responsive local analysis:** WAV reading, A/B calculations, static PE checks and hashing run in a dedicated worker. Cancel it or switch tabs without waiting for a whole file to be parsed. The files stay in the Workspace; no audio or binary bytes go to Python or to any website. This reduces work on the UI thread, not a measured whole-app speedup.
+
+## Evidence
+
+Six added unit tests cover matched gain, polarity, rate/channel mismatch, silence, truncated or malformed PE structures, and forwarded exports. The existing suite brings this pass to **37 tests** (25 JavaScript and 12 Python). Chromium at mobile width passed real local worker tests for one WAV, aligned A/B, wrong-rate refusal, and an owned x64 VST3, with no upload. All five owned Foundry VST3s passed the new static factory check and exposed normal import names. No VST3 was loaded. Physical Windows, FL Studio, and full import parity remain open.
+
+Run the Node test files with `node --test test_*.js desktop/test_desktop.js`. The optional browser smoke is `CHROMIUM_BIN=... SKELLDIVE_TEST_VST3=... node desktop/test_studio_workspace.cjs` with Playwright installed.

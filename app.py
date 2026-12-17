@@ -11,7 +11,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             data=json.dumps(data).encode()
         self.send_response(200)
         self.send_header('Cache-Control','no-store')
-        self.send_header('Content-Security-Policy',"default-src 'none'; img-src data:; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.send_header('Content-Security-Policy',"default-src 'none'; img-src data:; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
         self.send_header('Referrer-Policy','no-referrer')
         self.send_header('Content-Type',mime+'; charset=utf-8')
         self.send_header('Content-Length',str(len(data)))
@@ -125,7 +125,7 @@ def server(template_directory=None):
     srv.templates=PracticeLibrary(template_directory)
     page=(ROOT/'index.html').read_text('utf8').replace('EMBLEM',(ROOT/'emblem.b64').read_text().strip())
     srv.assets={'/':(page.encode(),'text/html')}
-    for name in ('ui.js','controls.js','shortcuts.js','studio.js','practice.js','practice_verify.js','practice_annotation.js','context_window.js'):
+    for name in ('ui.js','controls.js','shortcuts.js','studio.js','studio_worker.js','vst_report.js','practice.js','practice_verify.js','practice_annotation.js','context_window.js'):
         srv.assets['/'+name]=((ROOT/name).read_bytes(),'text/javascript')
     srv.worker=None
     srv.worker_lock=threading.Lock()

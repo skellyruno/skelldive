@@ -16,10 +16,10 @@ DESKTOP_FILES = ("package.json", "main.js", "backend.js", "preload.js", "bar.htm
                  "bar.js", "bar.css", "bar-bounds.js", "tokens.css", "skell.css",
                  "draft-imports.json")
 RUNTIME_FILES = ("app.py", "core.py", "index.html", "ui.js", "practice.js", "practice_verify.js",
-                 "diagnostics.py", "practice_library.py", "practice_annotation.js", "context_window.js", "studio.js", "controls.js", "shortcuts.js", "shortcuts.json",
+                 "diagnostics.py", "practice_library.py", "practice_annotation.js", "context_window.js", "studio.js", "studio_worker.js", "vst_report.js", "controls.js", "shortcuts.js", "shortcuts.json",
                  "emblem.b64", "knowledge.md", "agent.py", "grounding.py", "inspect.ps1",
                  "local.toml", "winfocus.py", "windows-requirements.txt")
-DOCS = ("README.md", "HANDOFF.md", "ROADMAP.md", "CONSOLIDATION.md", "DESKTOP.md", "IMPORT_PROGRESS.md")
+DOCS = ("README.md", "HANDOFF.md", "ROADMAP.md", "CONSOLIDATION.md", "DESKTOP.md", "IMPORT_PROGRESS.md", "STUDIO_QA.md")
 
 
 def sha(p):

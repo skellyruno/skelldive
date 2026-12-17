@@ -15,6 +15,7 @@ function card(title,text=''){let a=document.createElement('article'),h=document.
 function post(body,signal){return fetch('/api',{method:'POST',headers:{'X-Dive':token,'Content-Type':'application/json'},body:JSON.stringify(body),signal}).then(r=>{if(!r.ok)throw Error();return r})}
 function reset(){generation++;request?.abort();stopStudio();output.replaceChildren();field.value='';$('go').disabled=false;$('status').textContent='● LOCAL';if(currentReview)post({kind:'cancel',confirm:currentReview}).catch(()=>{});currentReview=null}
 function choose(i){
+ if(tab===3&&i!==3)window.clearSkellImagePrivacy?.();
  if(tab===2&&i!==2){clearBoardPlan();clearLegacyReview()}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
  for(let [id,v] of Object.entries({tag:t,heading:h,desc:d,go:g}))$(id).textContent=v
  document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('active',j===i))
@@ -56,7 +57,7 @@ async function send(confirm,snapshot){
  finally{if(id===generation){$('go').disabled=false;$('status').textContent='● LOCAL'}}
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
-$('clear').onclick=()=>{contextWindow.clear();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();displayBoard()}
+$('clear').onclick=()=>{contextWindow.clear();window.clearSkellImagePrivacy?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();displayBoard()}
 $('quit').onclick=async()=>{reset();clearInterval(heartbeat);await post({kind:'quit'});document.querySelector('main').textContent='SkellDive closed. Separate agent consoles remain independent.'}
 document.onkeydown=e=>{if(e.key==='Escape')reset()}
 const heartbeat=setInterval(()=>post({kind:'ping'}).catch(()=>$('status').textContent='OFFLINE'),30000)

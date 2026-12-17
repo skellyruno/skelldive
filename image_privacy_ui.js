@@ -1,0 +1,96 @@
+(()=>{
+ const by=id=>document.getElementById(id)
+ const canvas=by('privacy-canvas'), ctx=canvas.getContext('2d')
+ if(!ctx)return
+ let image=null, boxes=[], start=null, preview=null, inputVersion=0, exporting=false
+ const file=by('privacy-file'), status=by('privacy-status'), save=by('privacy-save'), undo=by('privacy-undo')
+ const edit=by('privacy-edit'), coords=['x','y','width','height'].map(k=>by('privacy-'+k))
+ function empty(){
+   inputVersion++;image?.close();image=null;boxes=[];start=null;preview=null;exporting=false
+   canvas.width=1;canvas.height=1;canvas.hidden=true;edit.hidden=true;file.value=''
+   for(const c of coords)c.value=''
+   status.textContent='No screenshot selected.'
+ }
+ function display(){
+  if(!image)return
+  let sx=canvas.width/image.width,sy=canvas.height/image.height
+  ctx.clearRect(0,0,canvas.width,canvas.height)
+  ctx.drawImage(image,0,0,canvas.width,canvas.height)
+  ctx.fillStyle='#000'
+  for(const b of boxes)ctx.fillRect(Math.floor(b.x*sx),Math.floor(b.y*sy),Math.ceil((b.x+b.width)*sx)-Math.floor(b.x*sx),Math.ceil((b.y+b.height)*sy)-Math.floor(b.y*sy))
+  if(preview){ctx.strokeStyle='#89ff74';ctx.lineWidth=2;ctx.strokeRect(preview.x*sx,preview.y*sy,preview.width*sx,preview.height*sy)}
+  save.disabled=!boxes.length||exporting;undo.disabled=!boxes.length||exporting;by('privacy-add').disabled=exporting
+ }
+ function add(box){
+  if(!image||exporting)return
+  if(boxes.length>=32){status.textContent='At most 32 regions. Export this copy or undo a region.';return}
+  const clipped=clippedBox(box,image.width,image.height,2)
+  if(!clipped){status.textContent='Choose a nonempty region inside the image.';return}
+  boxes.push(clipped);status.textContent=boxes.length+' blacked-out region(s). Check the preview before saving.';display()
+ }
+ file.onchange=async e=>{
+  const f=e.target.files[0];empty();if(!f)return
+  const current=inputVersion
+  try{
+   if(f.size>20*1024*1024)throw Error('Choose a screenshot no larger than 20 MiB.')
+   const header=pngDimensions(await f.slice(0,33).arrayBuffer())
+   const decoded=await createImageBitmap(f)
+   if(current!==inputVersion){decoded.close();return}
+   if(decoded.width!==header.width||decoded.height!==header.height){decoded.close();throw Error('PNG dimensions changed during decode.')}
+   image=decoded
+   const scale=Math.min(1,960/image.width,720/image.height)
+   canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale))
+   canvas.hidden=false;edit.hidden=false
+   status.textContent=image.width+' × '+image.height+' · Drag over a region or enter its original pixel coordinates.'
+   display()
+  }catch(err){if(current===inputVersion)status.textContent=err.message||'Could not read this PNG.'}
+ }
+ function position(e){
+  const r=canvas.getBoundingClientRect()
+  return {x:Math.min(image.width,Math.max(0,(e.clientX-r.left)*image.width/r.width)),
+          y:Math.min(image.height,Math.max(0,(e.clientY-r.top)*image.height/r.height))}
+ }
+ function dragBox(a,b){return {x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(a.x-b.x),height:Math.abs(a.y-b.y)}}
+ canvas.onpointerdown=e=>{
+  if(!image||exporting||e.button!==0||start)return
+  canvas.setPointerCapture(e.pointerId);start={id:e.pointerId,point:position(e)}
+ }
+ canvas.onpointermove=e=>{if(image&&start?.id===e.pointerId){preview=dragBox(start.point,position(e));display()}}
+ canvas.onpointerup=e=>{
+  if(!image||start?.id!==e.pointerId)return
+  const box=dragBox(start.point,position(e));start=preview=null
+  add(box);display()
+ }
+ canvas.onpointercancel=()=>{start=preview=null;display()}
+ by('privacy-add').onclick=()=>{
+  if(coords.some(c=>!c.value.trim())){status.textContent='Enter all four pixel coordinates.';return}
+  const [x,y,width,height]=coords.map(c=>Number(c.value));add({x,y,width,height})
+ }
+ undo.onclick=()=>{boxes.pop();status.textContent=boxes.length+' blacked-out region(s).';display()}
+ by('privacy-clear').onclick=empty
+ save.onclick=()=>{
+  if(!image||!boxes.length||exporting)return
+  const current=inputVersion
+  const out=document.createElement('canvas');out.width=image.width;out.height=image.height
+  const c=out.getContext('2d',{willReadFrequently:true})
+  if(!c){status.textContent='Could not prepare the export.';return}
+  exporting=true;display()
+  try{
+   c.drawImage(image,0,0)
+   const pixels=c.getImageData(0,0,out.width,out.height)
+   blackoutBitmap(pixels.data,out.width,out.height,boxes)
+   c.putImageData(pixels,0,0)
+   out.toBlob(blob=>{
+    out.width=out.height=1
+    if(current!==inputVersion)return
+    exporting=false;display()
+    if(!blob){status.textContent='Could not encode the redacted copy.';return}
+    const url=URL.createObjectURL(blob), link=document.createElement('a')
+    link.href=url;link.download='SkellDive-redacted.png';link.click()
+    setTimeout(()=>URL.revokeObjectURL(url),3000)
+    status.textContent='Redacted copy prepared. Open it separately and check all sensitive areas before sharing.'
+   },'image/png')
+  }catch{out.width=out.height=1;exporting=false;display();status.textContent='Redaction failed; no copy was downloaded.'}
+ }
+ window.clearSkellImagePrivacy=empty
+})()

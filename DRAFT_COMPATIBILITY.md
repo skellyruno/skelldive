@@ -18,3 +18,5 @@ In **Workspace → Studio**, select WAV A and choose **Find regions in A**. Draf
 ## Tests
 
 43 automated tests passed (31 Node, 12 Python). A live Chromium smoke at mobile width passed both legacy formats, field-bound simulation, unsupported command refusal, and speech region timestamps using a synthetic WAV. It exercised the real Workspace and local worker. Physical Windows and FL Studio remain unverified. The import coverage ledger still has open gates for native overlays, live replay, voice device integration, platform clients, and other draft features.
+
+See [screenshot privacy](SCREENSHOT_PRIVACY.md) for the Draft 3 PNG blackout port.

@@ -17,3 +17,5 @@ See [the latest import and benchmark checkpoint](IMPORT_PROGRESS.md) for named P
 See [Studio WAV comparison and plugin checks](STUDIO_QA.md) for local A/B analysis and static VST3 verification.
 
 See [draft compatibility](DRAFT_COMPATIBILITY.md) for original workflow formats and the Draft 2 speech-boundary port.
+
+See [screenshot privacy](SCREENSHOT_PRIVACY.md) for the Draft 3 PNG blackout port.

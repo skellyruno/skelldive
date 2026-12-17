@@ -37,3 +37,5 @@ Run `python benchmark_index.py /path/to/baseline/core.py` from the current sourc
 See [next Studio QA checkpoint](STUDIO_QA.md) for local A/B analysis and static VST3 verification.
 
 See [draft compatibility](DRAFT_COMPATIBILITY.md) for original workflow formats and the Draft 2 speech-boundary port.
+
+See [screenshot privacy](SCREENSHOT_PRIVACY.md) for the Draft 3 PNG blackout port.

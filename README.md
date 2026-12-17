@@ -15,3 +15,5 @@ Run preview regressions with `node --test test_practice.js test_studio.js` (Node
 See [the latest import and benchmark checkpoint](IMPORT_PROGRESS.md) for named Practice templates, Coach hints, and bounded local context.
 
 See [Studio WAV comparison and plugin checks](STUDIO_QA.md) for local A/B analysis and static VST3 verification.
+
+See [draft compatibility](DRAFT_COMPATIBILITY.md) for original workflow formats and the Draft 2 speech-boundary port.

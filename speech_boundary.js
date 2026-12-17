@@ -1,0 +1,54 @@
+// Draft 2 OpenSkydive/SpeechBoundary.swift: portable RMS state machine.
+// This module reports regions only; no microphone, transcription or execution.
+class SpeechBoundary {
+  constructor(){this.noise=.001;this.above=0;this.voiced=false;this.onset=null;this.lastVoice=null;this.quiet=0}
+  observe(rms,seconds,end){
+    if(![rms,seconds,end].every(Number.isFinite)||rms<0||seconds<=0||end<seconds-1e-8)
+      throw Error('Invalid audio measurement.')
+    const threshold=this.voiced?Math.max(.0025,this.noise*2):Math.max(.006,this.noise*4)
+    if(rms>=threshold){
+      this.above+=seconds;this.quiet=0;this.lastVoice=end
+      if(!this.voiced&&this.above>=.039){
+        this.voiced=true;this.onset=Math.max(0,end-this.above)
+        return {edge:'began',time:this.onset}
+      }
+    }else{
+      if(!this.voiced)this.noise+=(Math.min(rms,.008)-this.noise)*.04
+      this.above=0;this.quiet+=seconds
+      if(this.voiced&&this.quiet>=.119){this.voiced=false;return {edge:'ended',time:this.lastVoice}}
+    }
+    return null
+  }
+}
+function speechRegions(wave){
+  const {rate,frames,data,stride,read}=wave
+  const maxWindow=Math.max(1,Math.floor(rate/100)), state=new SpeechBoundary(), regions=[]
+  let clipped=false
+  function save(start,end){
+    if(regions.length<200)regions.push({start,end})
+    else clipped=true
+  }
+  for(let start=0;start<frames;start+=maxWindow){
+    const n=Math.min(maxWindow,frames-start);let sum=0
+    for(let i=0,p=data+start*stride;i<n;i++,p+=stride){
+      const value=read(p)
+      if(!Number.isFinite(value))throw Error('WAV contains non-finite samples.')
+      sum+=value*value
+    }
+    const edge=state.observe(Math.sqrt(sum/n),n/rate,(start+n)/rate)
+    if(edge?.edge==='ended')save(state.onset,edge.time)
+  }
+  if(state.voiced)save(state.onset,state.lastVoice)
+  return {regions,clipped}
+}
+function speechRegionReport(bytes){
+ const wave=readWave(bytes), result=speechRegions(wave)
+ const f=t=>t.toFixed(3)+' s'
+ return [
+  'Speech-boundary preview · '+wave.rate+' Hz · '+(wave.channels===2?'left channel':'mono'),
+  ...(result.regions.length?result.regions.map((q,i)=>(i+1)+'. '+f(q.start)+' to '+f(q.end)):['No sustained active region detected.']),
+  ...(result.clipped?['List capped at 200 regions.']:[]),
+  'Energy-based estimates only. This does not recognize speech or open the microphone.'
+ ].join('\n')
+}
+if(typeof module!=='undefined')module.exports={SpeechBoundary,speechRegions}

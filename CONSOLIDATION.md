@@ -29,3 +29,5 @@ Linux: 8 JavaScript unit tests, 3 authenticated-loopback HTTP tests, and 725 exi
 The [desktop preview](DESKTOP.md) wires the Draft 1 floating bar, Draft 3 practice verifier and Draft 5 support report into active product routes. The older test totals above describe their stated source pass, not Windows desktop execution. There is no full six-draft parity claim and no original draft has been retired.
 
 See [the latest import and benchmark checkpoint](IMPORT_PROGRESS.md) for named Practice templates, Coach hints, and bounded local context.
+
+See [draft compatibility](DRAFT_COMPATIBILITY.md) for original workflow formats and the Draft 2 speech-boundary port.

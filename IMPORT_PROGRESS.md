@@ -35,3 +35,5 @@ Run `python benchmark_index.py /path/to/baseline/core.py` from the current sourc
 19 Node and 12 Python tests passed. Real Chromium at mobile width tested the Coach, template save, backend restart, load, field binding, simulation and delete, with no field values stored. The generated desktop preview reuses the checksummed Electron and embedded Python inputs. Physical Windows launch, FL Studio, native UI Automation, microphone and live workflow validation are still open.
 
 See [next Studio QA checkpoint](STUDIO_QA.md) for local A/B analysis and static VST3 verification.
+
+See [draft compatibility](DRAFT_COMPATIBILITY.md) for original workflow formats and the Draft 2 speech-boundary port.

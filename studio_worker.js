@@ -1,5 +1,5 @@
 /* Local processing only. No file contents go to the Python service. */
-importScripts('/studio.js','/vst_report.js')
+importScripts('/studio.js','/vst_report.js','/speech_boundary.js')
 onmessage=async ({data})=>{
  try{
   const files=data.files, max=128*1024*1024
@@ -10,6 +10,10 @@ onmessage=async ({data})=>{
    postMessage({report:wavePairReport(a,b)});return
   }
   const f=files[0],bytes=await f.arrayBuffer()
+  if(data.kind==='speech'){
+   if(!/\.wav$/i.test(f.name))throw new Error('Choose a WAV for speech boundaries.')
+   postMessage({report:speechRegionReport(bytes)});return
+  }
   if(/\.wav$/i.test(f.name)){postMessage({report:waveReport(bytes)});return}
   if(/\.vst3$/i.test(f.name)){postMessage({report:await pluginReport(bytes)});return}
   throw new Error('Choose WAV or the Windows .vst3 binary.')

@@ -15,7 +15,7 @@ function card(title,text=''){let a=document.createElement('article'),h=document.
 function post(body,signal){return fetch('/api',{method:'POST',headers:{'X-Dive':token,'Content-Type':'application/json'},body:JSON.stringify(body),signal}).then(r=>{if(!r.ok)throw Error();return r})}
 function reset(){generation++;request?.abort();stopStudio();output.replaceChildren();field.value='';$('go').disabled=false;$('status').textContent='● LOCAL';if(currentReview)post({kind:'cancel',confirm:currentReview}).catch(()=>{});currentReview=null}
 function choose(i){
- if(tab===2&&i!==2)clearBoardPlan();reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
+ if(tab===2&&i!==2){clearBoardPlan();clearLegacyReview()}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
  for(let [id,v] of Object.entries({tag:t,heading:h,desc:d,go:g}))$(id).textContent=v
  document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('active',j===i))
  $('board').hidden=i!==2;if(i===2)loadBoardTemplates();$('work').hidden=i!==2;$('setup').hidden=i!==1&&i!==4;$('mode').hidden=i!==1;$('studio').hidden=i!==3;document.querySelector('form').hidden=i===3;field.placeholder=p;$('chips').replaceChildren()
@@ -56,7 +56,7 @@ async function send(confirm,snapshot){
  finally{if(id===generation){$('go').disabled=false;$('status').textContent='● LOCAL'}}
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
-$('clear').onclick=()=>{contextWindow.clear();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();displayBoard()}
+$('clear').onclick=()=>{contextWindow.clear();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();displayBoard()}
 $('quit').onclick=async()=>{reset();clearInterval(heartbeat);await post({kind:'quit'});document.querySelector('main').textContent='SkellDive closed. Separate agent consoles remain independent.'}
 document.onkeydown=e=>{if(e.key==='Escape')reset()}
 const heartbeat=setInterval(()=>post({kind:'ping'}).catch(()=>$('status').textContent='OFFLINE'),30000)
@@ -87,7 +87,7 @@ $('boardShowHint').onclick=()=>{
 new ResizeObserver(renderHint).observe($('boardCanvas'))
 for(const k of ['Title','Star','Color'])$('board'+(k==='Title'?'Select':k)).onclick=()=>{boardState=applyBoard(boardState,{kind:'click',key:k.toLowerCase()});displayBoard()}
 function clearBoardPlan(){preparedBoard=null;$('boardRun').hidden=true;$('boardFields').replaceChildren();$('boardStatus').textContent=''}
-$('boardReset').onclick=()=>{boardState=freshBoard();clearBoardPlan();displayBoard()}
+$('boardReset').onclick=()=>{boardState=freshBoard();clearBoardPlan();clearLegacyReview();displayBoard()}
 $('boardDemo').onclick=()=>{field.value=demoWorkflow;clearBoardPlan();field.focus()}
 field.addEventListener('input',clearBoardPlan)
 $('boardPrepare').onclick=()=>{
@@ -113,6 +113,37 @@ $('boardRun').onclick=()=>{
   $('boardStatus').textContent=message+' No desktop action taken.'
  }
  catch(e){$('boardStatus').textContent=e.message+' No desktop action taken.'}
+}
+let legacyReview=[],legacyGeneration=0
+function clearLegacyReview(){
+ legacyGeneration++;legacyReview=[]
+ $('legacy-pick').replaceChildren(new Option('None selected',''))
+ $('legacy-pick-label').hidden=true;$('legacy-load').hidden=true;$('legacy-load').disabled=true
+ $('legacy-status').textContent=''
+}
+$('legacy-workflows').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';if(!file)return
+ clearLegacyReview();const current=legacyGeneration
+ try{
+  if(file.size>65536)throw Error('The draft workflow file exceeds 64 KiB.')
+  const review=reviewLegacyPractice(JSON.parse(await file.text()),compileBoard)
+  if(current!==legacyGeneration||tab!==2)return
+  legacyReview=review.entries.filter(x=>x.source!==null)
+  const skipped=review.entries.filter(x=>!x.source)
+  $('legacy-status').textContent=review.format+': '+legacyReview.length+' ready for simulation, '+skipped.length+' not imported. Nothing saved or executed.'
+    +(skipped.length?' '+skipped.slice(0,5).map(x=>x.name+' ('+x.issue+')').join('; ')+'.':'')
+  for(const [i,e] of legacyReview.entries())$('legacy-pick').append(new Option(e.name,String(i)))
+  $('legacy-pick-label').hidden=!legacyReview.length;$('legacy-load').hidden=!legacyReview.length
+ }catch(err){if(current===legacyGeneration&&tab===2)$('legacy-status').textContent=err instanceof SyntaxError?'Could not read this draft workflow JSON.':err.message}
+}
+$('legacy-pick').onchange=()=>{$('legacy-load').disabled=$('legacy-pick').value===''}
+$('legacy-load').onclick=()=>{
+ const selected=$('legacy-pick').value
+ if(selected==='')return
+ const loaded=legacyReview[Number(selected)];if(!loaded)return
+ clearBoardPlan();field.value=loaded.source;$('boardSaveName').value=loaded.name
+ $('boardStatus').textContent='Draft steps loaded into Practice. Prepare to inspect the simulation or save a local copy.'
+ field.focus()
 }
 let boardTemplates=[], templateBusy=false, templateGeneration=0
 function templateButtons(){
@@ -157,7 +188,7 @@ function stopStudio(){
 }
 function runStudio(kind,files){
  reset()
- const id=generation,title=kind==='pair'?'WAV comparison: A vs B':files[0].name
+ const id=generation,title=kind==='pair'?'WAV comparison: A vs B':kind==='speech'?'Speech regions in A':files[0].name
  $('studio-cancel').hidden=false
  $('status').textContent='ANALYZING'
  const current=card(title,'Analyzing locally…')
@@ -177,6 +208,11 @@ $('studio-cancel').onclick=()=>{reset();card('Analysis canceled','No files were 
 $('file').onchange=e=>{
  const f=e.target.files[0];e.target.value=''
  if(f)runStudio('single',[f])
+}
+$('studio-speech').onclick=()=>{
+ const a=$('studio-a').files[0]
+ if(a)runStudio('speech',[a])
+ else{reset();card('Choose reference WAV A','Region timing uses the selected file only.')}
 }
 $('studio-compare').onclick=()=>{
  const a=$('studio-a').files[0],b=$('studio-b').files[0]

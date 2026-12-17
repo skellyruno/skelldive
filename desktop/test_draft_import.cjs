@@ -1,0 +1,47 @@
+/* Requires Playwright and a compatible Chromium. No real desktop action is invoked. */
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const {spawn}=require('node:child_process')
+const path=require('node:path')
+function makeWave(){
+ const frames=24000, b=Buffer.alloc(44+frames*2)
+ for(const [p,x] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[36,'data']])b.write(x,p)
+ b.writeUInt32LE(b.length-8,4); b.writeUInt32LE(16,16)
+ b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(48000,24);b.writeUInt32LE(96000,28)
+ b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.writeUInt32LE(frames*2,40)
+ for(let i=4800;i<14400;i++)b.writeInt16LE(i%2===0?8192:-8192,44+2*i)
+ return b
+}
+;(async()=>{
+ const server=spawn(process.env.SKELLDIVE_DEV_PYTHON||'python3',['app.py','--no-browser'],{cwd:path.resolve(__dirname,'..')})
+ let browser
+ try{
+  const url=(await new Promise((res,rej)=>{server.stdout.once('data',res);server.once('error',rej);server.once('exit',c=>rej(Error('Server exited '+c)))})).toString().trim()
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN})
+  const p=await browser.newPage({viewport:{width:390,height:844}}),errors=[],posts=[]
+  p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{if(r.method()==='POST')posts.push(r.postData())})
+  await p.goto(url);await p.getByRole('button',{name:'Practice',exact:true}).click()
+  const before=posts.length
+  const file=p.getByLabel('Review draft workflows')
+  await file.setInputFiles({name:'workflows.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({Vocal:['click Title','type {{project}}','click Star','expect Starred'],Private:['type do not show this string']}))})
+  await p.getByText(/Opensky: 1 ready for simulation, 1 not imported/).waitFor()
+  assert.equal(await p.getByText('do not show this string').count(),0)
+  await p.getByLabel('Reviewed draft workflow').selectOption({label:'Vocal'})
+  await p.getByRole('button',{name:'Load for practice'}).click()
+  await p.getByRole('button',{name:'Prepare board run'}).click()
+  await p.getByLabel('project',{exact:true}).fill('Local test')
+  await p.getByRole('button',{name:'Run on board'}).click()
+  await p.getByText('1 board check(s) passed. No desktop action taken.').waitFor()
+  assert.ok(posts.slice(before).every(raw=>['templates-list','ping'].includes(JSON.parse(raw).kind)))
+  await file.setInputFiles({name:'opendive.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:1,workflows:[{name:'Color',lines:['click Color','expect Purple']},{name:'Skip launch',lines:['open calculator']}]}))})
+  await p.getByText(/Opendive v1: 1 ready for simulation, 1 not imported/).waitFor()
+  await p.getByRole('button',{name:'Studio',exact:true}).click()
+  assert.equal(await p.locator('#legacy-pick option').count(),1)
+  await p.getByLabel('A · Reference WAV').setInputFiles({name:'regions.wav',mimeType:'audio/wav',buffer:makeWave()})
+  await p.getByRole('button',{name:'Find regions in A'}).click()
+  await p.getByText(/0\.100 s to 0\.300 s/).waitFor()
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  assert.deepEqual(errors,[])
+  console.log('Chromium passed: legacy workflow review, named-field simulation and private fixed-window markers; no commands or imported data sent.')
+ }finally{await browser?.close();server.kill()}
+})().catch(e=>{console.error(e);process.exitCode=1})

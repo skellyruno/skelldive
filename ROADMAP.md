@@ -7,3 +7,7 @@
 5. **Finish voice and model support.** Package verified local speech setup, hotkeys, endpoint detection, interruption, echo control, model settings, diagnostics and provider-specific consent. Benchmark transcript accuracy and first action latency on held-out recordings. Do not enable remote clients by default.
 6. **Expand Skelly tools.** Add opt-in project indexing with source citations, approved Quick4 capture, FL Studio read-only diagnostics, VST3 import and dependency analysis, loudness and true-peak checks, and release manifests. Validate on owned fixtures.
 7. **Optimize after parity.** Record cold and warm startup, idle CPU, memory, capture and inference latency percentiles, model quality and errors on identical hardware. Test long sessions and concurrent workloads. Promote faster implementations only after matching safety and correctness. Complete independent review before distribution.
+
+## Progress from this pass
+
+The browser practice board, Windows window chooser, and float WAV checks are in source. The board is simulation-only. The next priority is real Windows testing of Inspect and Review focus before adding more live control. Track remaining draft functions and validation in [CONSOLIDATION.md](CONSOLIDATION.md).

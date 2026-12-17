@@ -88,17 +88,28 @@ class Session:
         self.lock = threading.Lock()
         self.pending = None
         self.snapshot = []
+        self.snapshot_id = None
         self.until = 0
 
-    def ask(self, q, confirm=None):
+    def cancel_review(self, token):
         with self.lock:
-            old,self.pending = self.pending,None
+            if self.pending and isinstance(token, str) and self.pending[0] == token:
+                self.pending = None
+        return {'text':'Review cleared.'}
+
+    def ask(self, q, confirm=None, snapshot_id=None):
+        with self.lock:
+            old = self.pending
             now = time.monotonic()
             if confirm:
                 if not old or old[0]!=confirm or now>=old[1]:
                     return {'text':'Review expired. Ask again.'}
+                self.pending = None
                 return {'text':execute(old[2])}
             s = ' '.join(q.lower().split())
+            if snapshot_id is not None and (not isinstance(snapshot_id, str) or snapshot_id != self.snapshot_id or now >= self.until):
+                return {'text':'Window list changed. Refresh windows first.'}
+            self.pending = None
             if s in ('cancel','stop'):
                 return {'text':'Review cleared.'}
             if s=='reload':
@@ -107,7 +118,10 @@ class Session:
             if s=='windows':
                 self.snapshot = windows()
                 self.until = now+60
-                return {'text':'\n'.join(f'{i}. {redact(w[2])}' for i,w in enumerate(self.snapshot,1)) or 'No visible Windows desktop.'}
+                self.snapshot_id = secrets.token_urlsafe(16)
+                labels = [redact(w[2]) for w in self.snapshot]
+                return {'snapshot':self.snapshot_id, 'windows':labels,
+                        'text':'\n'.join(f'{i}. {label}' for i,label in enumerate(labels,1)) or 'No visible Windows desktop.'}
             if re.fullmatch(r'inspect [1-9]\d{0,3}',s):
                 i = int(s[8:])-1
                 if now>=self.until or i>=len(self.snapshot):

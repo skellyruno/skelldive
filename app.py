@@ -20,11 +20,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get('Host')!=self.server.host:
             return self.send_error(403)
-        if self.path=='/':
-            page=(ROOT/'index.html').read_text('utf8').replace('EMBLEM',(ROOT/'emblem.b64').read_text().strip())
-            return self.send(page.encode(),'text/html')
-        if self.path in ('/ui.js','/controls.js','/shortcuts.js'):
-            return self.send((ROOT/self.path[1:]).read_bytes(),'text/javascript')
+        asset=self.server.assets.get(self.path)
+        if asset is not None:
+            return self.send(*asset)
         self.send_error(404)
 
     def do_POST(self):
@@ -48,8 +46,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             q=data.get('q','').strip()
             if len(q)>2000:
                 raise ValueError()
+            if kind=='cancel':
+                return self.send(srv.session.cancel_review(data.get('confirm')))
             if kind=='ask':
-                return self.send(srv.session.ask(q,data.get('confirm')))
+                return self.send(srv.session.ask(q,data.get('confirm'),data.get('snapshot')))
             if kind=="models":
                 import http.client
                 c=http.client.HTTPConnection("127.0.0.1",11434,timeout=2)
@@ -107,6 +107,10 @@ def server():
     srv.token=secrets.token_urlsafe(32)
     srv.last=time.monotonic()
     srv.session=Session()
+    page=(ROOT/'index.html').read_text('utf8').replace('EMBLEM',(ROOT/'emblem.b64').read_text().strip())
+    srv.assets={'/':(page.encode(),'text/html')}
+    for name in ('ui.js','controls.js','shortcuts.js','studio.js','practice.js'):
+        srv.assets['/'+name]=((ROOT/name).read_bytes(),'text/javascript')
     srv.worker=None
     srv.worker_lock=threading.Lock()
     return srv

@@ -1,0 +1,22 @@
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const {freshBoard,compileBoard,applyBoard,runBoard}=require('./practice')
+test('deterministic isolated run with named input and assertions',()=>{
+ const plan=compileBoard('click Title; type {{project}}; click Star; click Color; expect Purple; expect Starred')
+ const state=runBoard(plan,{project:'Skelly Master 2'})
+ assert.deepEqual(state,{title:'Skelly Master 2',selected:false,starred:true,accent:true})
+ assert.deepEqual(runBoard(plan,{project:'Skelly Master 2'}),state)
+})
+test('input is data, not another command',()=>{
+ const plan=compileBoard('click Title; type {{project}}; expect Unstarred')
+ assert.equal(runBoard(plan,{project:'Skell; click Star'}).title,'Skell; click Star')
+})
+test('malformed, unbound, stale selection and failed expectations are rejected',()=>{
+ assert.throws(()=>compileBoard('open notepad'),/Step 1/)
+ assert.throws(()=>runBoard(compileBoard('click Title; type {{project}}'),{}),/Step 2/)
+ assert.throws(()=>runBoard(compileBoard('type {{project}}'),{project:'Skelly'}),/Click Title/)
+ assert.throws(()=>runBoard(compileBoard('expect Purple'),{}),/found unstarred \/ green/)
+ const initial=freshBoard()
+ assert.equal(applyBoard(initial,{kind:'click',key:'star'}).starred,true)
+ assert.equal(initial.starred,false)
+})

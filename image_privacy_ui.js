@@ -131,3 +131,56 @@
  }
  window.clearSkellImagePrivacy=empty
 })()
+
+;(()=>{
+ const by=id=>document.getElementById(id)
+ const before=by('still-before'),after=by('still-after'),noise=by('still-noise')
+ if(!before||!after||!noise)return
+ const button=by('still-compare'),status=by('still-status')
+ let version=0
+ function update(){
+  version++
+  button.disabled=!before.files.length||!after.files.length
+  status.textContent=button.disabled?'Choose two screenshots.':'Ready to compare.'
+ }
+ function clear(){before.value=after.value='';update()}
+ for(const el of [before,after,noise])el.addEventListener('change',update)
+ by('still-clear').onclick=clear
+ by('still-panel').addEventListener('toggle',e=>{if(!e.target.open)clear()})
+ window.clearSkellStillComparison=clear
+ async function dimensions(file){
+  if(!file||file.size>20*1024*1024)throw Error('Choose two PNGs up to 20 MiB each.')
+  const dims=pngDimensions(await file.slice(0,33).arrayBuffer())
+  if(dims.width*dims.height>8388608)throw Error('Choose PNGs up to 8 megapixels.')
+  return dims
+ }
+ async function pixels(file,width,height){
+  const bitmap=await createImageBitmap(file)
+  const canvas=document.createElement('canvas')
+  try{
+   if(bitmap.width!==width||bitmap.height!==height)throw Error('PNG dimensions could not be verified.')
+   canvas.width=width;canvas.height=height
+   const ctx=canvas.getContext('2d',{willReadFrequently:true})
+   if(!ctx)throw Error('Pixel comparison is not available.')
+   ctx.drawImage(bitmap,0,0)
+   return ctx.getImageData(0,0,width,height).data
+  }finally{bitmap.close();canvas.width=canvas.height=0}
+ }
+ button.onclick=async()=>{
+  const id=++version,a=before.files[0],b=after.files[0],threshold=noise.checked?12:0
+  button.disabled=true;status.textContent='Comparing screenshots locally…'
+  try{
+   const [first,second]=await Promise.all([dimensions(a),dimensions(b)])
+   if(first.width!==second.width||first.height!==second.height)throw Error('Choose PNGs with the same dimensions; images are not resized.')
+   if(id!==version)return
+   const x=await pixels(a,first.width,first.height)
+   if(id!==version)return
+   const y=await pixels(b,first.width,first.height)
+   if(id!==version)return
+   const {count,total,bounds}=compareStillPixels(x,y,first.width,first.height,threshold)
+   status.textContent=count?`${count.toLocaleString()} of ${total.toLocaleString()} pixels changed (${(100*count/total).toFixed(2)}%). Changed region: x ${bounds.x}, y ${bounds.y}, ${bounds.width} × ${bounds.height}.`:
+    (threshold?'No changes above the selected tolerance.':'No pixel changes found.')
+  }catch(error){if(id===version)status.textContent=error.message||'Could not compare these PNGs.'}
+  finally{if(id===version)button.disabled=false}
+ }
+})()

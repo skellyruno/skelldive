@@ -23,3 +23,11 @@ In **Workspace → Studio → Redact support text**, paste a short support note 
 The browser-side port draws on OpenDive Draft 3's explicit secret matching (`src/core/scrub.ts`, SHA-256 `8c6328d38729263ec75102bb4232eec589225d42f5bab71b8cfe58c330a0dc34`) and Freefall Draft 5's origin-only URL handling (`src/freefall/redact.py`, SHA-256 `a4ecf18ecc090958ce161b8cfd6c377bdc5e6bb8189f9c1b1bce44a0cbe226cc`). It recognizes common credential strings, header lines, selected JSON field names and private-key blocks. It does not inspect the computer, clipboard, processes, environment variables or existing logs. This is best-effort redaction, not proof of anonymity; hostnames, custom secrets, personal information, and file paths can remain. Check the complete output before sharing.
 
 64 automated checks passed (46 Node and 18 Python). Chromium verified at 390px that masked output bytes match the download, edits invalidate old output, tab changes clear the text, and no pasted text is transmitted. Native Windows remains unverified.
+ 
+## Compare two screenshots (Draft 4)
+
+In Workspace → Studio → Compare two screenshots, choose two same-size PNGs. The comparison reports the count, percentage, and rectangular extent of changed pixels. It defaults to the original LocalDive Draft 4 per-channel RGB threshold (ignore differences of 12 or less); turn that off for exact decoded pixel comparison. Alpha changes are always counted. PNGs are limited to 20 MiB each and 8,388,608 pixels each, with a 4096-pixel limit per axis. Clear the panel or leave Studio to discard selections and invalidate in-flight results.
+
+The port covers only the still-image comparison idea from `src/localdive/perception/change.py`. It does not capture the screen, wait for a live screen to settle, cancel background tasks, filter caret or clock movement, transmit data, or infer that an action succeeded. Browser decoding can normalize color or transparent pixel data; exact mode compares decoded pixels, not files or metadata.
+
+Linux verification: 56 Node and 21 Python checks passed. Real Chromium exercised the new comparison UI with synthetic separate PNGs, noise on/off, different dimensions, clear-on-leave, and no upload. The existing opaque-blackout and export smoke also passed. No Windows or FL Studio qualification in this pass.

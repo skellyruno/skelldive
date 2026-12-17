@@ -119,7 +119,7 @@ def server(template_directory=None):
     srv.templates=PracticeLibrary(template_directory)
     page=(ROOT/'index.html').read_text('utf8').replace('EMBLEM',(ROOT/'emblem.b64').read_text().strip())
     srv.assets={'/':(page.encode(),'text/html')}
-    for name in ('ui.js','controls.js','shortcuts.js','studio.js','studio_worker.js','vst_report.js','speech_boundary.js','practice.js','practice_verify.js','practice_annotation.js','context_window.js','legacy_practice.js','image_privacy.js','image_privacy_ui.js'):
+    for name in ('ui.js','controls.js','shortcuts.js','studio.js','studio_worker.js','vst_report.js','speech_boundary.js','speech_intent.js','practice.js','practice_verify.js','practice_annotation.js','context_window.js','legacy_practice.js','image_privacy.js','image_privacy_ui.js'):
         srv.assets['/'+name]=((ROOT/name).read_bytes(),'text/javascript')
     srv.worker=None
     srv.worker_lock=threading.Lock()

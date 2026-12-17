@@ -1,0 +1,16 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const {reviewSpeech}=require('./speech_intent')
+test('address must be a whole prefix and the reviewed text is unchanged',()=>{
+ assert.deepEqual(reviewSpeech('SkellDive， Can you name it "Mix A"?'),{kind:'ignore'})
+ assert.deepEqual(reviewSpeech('skell dive: Can you rename it "Mix A"?'),{kind:'request',text:'Can you rename it "Mix A"?'})
+ assert.deepEqual(reviewSpeech('Canopy, show the mixer'),{kind:'request',text:'show the mixer'})
+ assert.equal(reviewSpeech('SkellDiver show the mixer').kind,'ignore')
+})
+test('stops beat holding, while quoted and negated commands are not inferred',()=>{
+ assert.equal(reviewSpeech('Please stop!',{held:true}).kind,'stop')
+ assert.equal(reviewSpeech('SkellDive, please stop!').kind,'stop')
+ for(const q of ['SkellDive, she said click Star','SkellDive, do not click Star','SkellDive, “click Star”','chat in the room'])
+  assert.equal(reviewSpeech(q).kind,'ignore')
+ assert.deepEqual(reviewSpeech('chat in the room',{held:true}),{kind:'request',text:'chat in the room'})
+ assert.equal(reviewSpeech('x'.repeat(2001)).kind,'ignore')
+})

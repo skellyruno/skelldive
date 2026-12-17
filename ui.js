@@ -16,7 +16,7 @@ function post(body,signal){return fetch('/api',{method:'POST',headers:{'X-Dive':
 function reset(){generation++;request?.abort();stopStudio();output.replaceChildren();field.value='';$('go').disabled=false;$('status').textContent='● LOCAL';if(currentReview)post({kind:'cancel',confirm:currentReview}).catch(()=>{});currentReview=null}
 function choose(i){
  if(tab===3&&i!==3)window.clearSkellImagePrivacy?.();
- if(tab===2&&i!==2){clearBoardPlan();clearLegacyReview()}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
+ if(tab===2&&i!==2){clearBoardPlan();clearLegacyReview();clearSpeechReview()}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
  for(let [id,v] of Object.entries({tag:t,heading:h,desc:d,go:g}))$(id).textContent=v
  document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('active',j===i))
  $('board').hidden=i!==2;if(i===2)loadBoardTemplates();$('work').hidden=i!==2;$('setup').hidden=i!==1&&i!==4;$('mode').hidden=i!==1;$('studio').hidden=i!==3;document.querySelector('form').hidden=i===3;field.placeholder=p;$('chips').replaceChildren()
@@ -57,7 +57,7 @@ async function send(confirm,snapshot){
  finally{if(id===generation){$('go').disabled=false;$('status').textContent='● LOCAL'}}
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
-$('clear').onclick=()=>{contextWindow.clear();window.clearSkellImagePrivacy?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();displayBoard()}
+$('clear').onclick=()=>{contextWindow.clear();window.clearSkellImagePrivacy?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();displayBoard()}
 $('quit').onclick=async()=>{reset();clearInterval(heartbeat);await post({kind:'quit'});document.querySelector('main').textContent='SkellDive closed. Separate agent consoles remain independent.'}
 document.onkeydown=e=>{if(e.key==='Escape')reset()}
 const heartbeat=setInterval(()=>post({kind:'ping'}).catch(()=>$('status').textContent='OFFLINE'),30000)
@@ -88,7 +88,7 @@ $('boardShowHint').onclick=()=>{
 new ResizeObserver(renderHint).observe($('boardCanvas'))
 for(const k of ['Title','Star','Color'])$('board'+(k==='Title'?'Select':k)).onclick=()=>{boardState=applyBoard(boardState,{kind:'click',key:k.toLowerCase()});displayBoard()}
 function clearBoardPlan(){preparedBoard=null;$('boardRun').hidden=true;$('boardFields').replaceChildren();$('boardStatus').textContent=''}
-$('boardReset').onclick=()=>{boardState=freshBoard();clearBoardPlan();clearLegacyReview();displayBoard()}
+$('boardReset').onclick=()=>{boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();displayBoard()}
 $('boardDemo').onclick=()=>{field.value=demoWorkflow;clearBoardPlan();field.focus()}
 field.addEventListener('input',clearBoardPlan)
 $('boardPrepare').onclick=()=>{
@@ -260,4 +260,14 @@ $('import').onchange=async e=>{
 $('handoff').onclick=()=>{
  try{let q=workflow().join('; ');choose(1);$('mode').value='screen';field.value=q;field.focus()}
  catch{card('Enter 1–12 steps before review.')}
+}
+
+function clearSpeechReview(){
+ $('speech-text').value='';$('speech-review-mode').value='address';$('speech-review-result').textContent=''
+}
+$('speech-text').oninput=$('speech-review-mode').onchange=()=>$('speech-review-result').textContent=''
+$('speech-review').onclick=()=>{
+ const result=reviewSpeech($('speech-text').value,{held:$('speech-review-mode').value==='held'})
+ $('speech-review-result').textContent=result.kind==='stop'?'Stop phrase. Nothing was running or stopped.':
+   result.kind==='request'?'Would request review: '+result.text:'Ignored by the draft’s transcript rule.'
 }

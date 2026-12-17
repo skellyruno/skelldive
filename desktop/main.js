@@ -2,6 +2,7 @@ const {BrowserWindow,app,screen,ipcMain,globalShortcut,Menu,Tray,nativeImage,dia
 const fs=require('node:fs')
 const path=require('node:path')
 const {pathToFileURL}=require('node:url')
+const {revealBar}=require('./bar-visibility')
 const {BarBounds}=require('./bar-bounds')
 const {startBackend,localPost}=require('./backend')
 const KEY='Control+Shift+Space'
@@ -32,10 +33,7 @@ function fit(w,h){
   if(!bar||bar.isDestroyed()||!Number.isFinite(w)||!Number.isFinite(h))return
   bar.setBounds(bounds.fit(screen,bar.getBounds(),{width:w,height:h}))
 }
-function reveal(){
-  if(!bar||bar.isDestroyed())return
-  const b=bar.getBounds();fit(b.width,b.height);bar.show();bar.focus()
-}
+function reveal(){revealBar(bar,fit)}
 function openWorkspace(){
   if(!ep)return
   if(workspace&&!workspace.isDestroyed()){workspace.show();workspace.focus();return}
@@ -72,7 +70,7 @@ else{
     frame:false,transparent:true,alwaysOnTop:true,resizable:false,show:false,icon,
     webPreferences:preferences('preload.js')})
   locked(bar,(url)=>url===BAR)
-  bar.once('ready-to-show',reveal)
+  bar.once('ready-to-show',()=>revealBar(bar,fit,{initial:true}))
   try{
     tray=new Tray(icon.resize({width:16,height:16}))
     tray.setToolTip('SkellDive')

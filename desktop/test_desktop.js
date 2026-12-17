@@ -60,3 +60,16 @@ test('spawned Python does not inherit unknown variables or Python injection sett
  const result=await localPost(await backend.endpoint,{kind:'ask',q:'support report'})
  assert.equal(JSON.parse(result.text).product,'SkellDive')
 })
+test('initial Windows reveal does not steal focus, but requested activation still focuses',()=>{
+ const {revealBar}=require('./bar-visibility')
+ const calls=[]
+ const win={isDestroyed:()=>false,isVisible:()=>false,getBounds:()=>({width:432,height:48}),
+  showInactive:()=>calls.push('inactive'),show:()=>calls.push('show'),focus:()=>calls.push('focus')}
+ const fit=(w,h)=>calls.push([w,h])
+ revealBar(win,fit,{initial:true,platform:'win32'})
+ revealBar(win,fit,{platform:'win32'})
+ assert.deepEqual(calls,[[432,48],'inactive',[432,48],'show','focus'])
+ win.isVisible=()=>true;calls.length=0
+ revealBar(win,fit,{initial:true,platform:'win32'})
+ assert.deepEqual(calls,[[432,48]])
+})

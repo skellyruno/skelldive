@@ -51,3 +51,10 @@ Draft 3’s minimal helper environment now protects the Desktop launcher’s Pyt
 53 automated checks passed (39 Node, 14 Python). The authenticated app API exercised a real local HTTP fixture for valid inventory, filtering, empty catalog, invalid and oversized replies, redirect refusal and connection refusal. Native Windows and Ollama inference remain unverified.
 
 Chromium at 390px exercised all four UI statuses with intercepted catalog responses, verified stale suggestions are cleared and preserved an explicit model selection.
+
+## Larger import pass: floating bar and transcript review
+
+- **Draft 1:** The floating bar opens without taking focus on Windows; when you explicitly show it from the tray or shortcut, it can still take focus. Adapted the non-activating reveal in Opensky `app/visibility.js` (SHA-256 `ed560c5bd60b3b6b707f0cb505a1fe710d02ddc6424dd71679badfb759d6129f`). No window watching or capture was added.
+- **Draft 2:** Practice → Try a voice transcript lets you paste text and preview request, ignore or stop. Adapted OpenSkydive `Sources/OpenSkydive/SpeechIntent.swift` (SHA-256 `59298912a10fafc9fa644ba927ef6198dfae3c32119b02e0462e2370a47bbb9e`) including whole-word wake addressing, polite requests and explicit stop phrases, with a separate simulated push-to-talk mode. It neither recognizes audio nor routes text to the command engine. No microphone, locale auto-detection, speaker identification or live voice dispatch is included.
+
+56 automated checks passed (42 Node, 14 Python). Chromium verified the transcript preview at 390px, state clearing on exit, and no transmission of transcript text. The Windows focus behavior was tested against a mocked window; actual Windows launch is unverified.

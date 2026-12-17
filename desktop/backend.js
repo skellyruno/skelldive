@@ -8,9 +8,34 @@ function parseEndpoint(line) {
   return {origin: 'http://127.0.0.1:' + Number(match[1]), token: match[2]}
 }
 
+// Opendive Draft 3's minimalChildEnv, scoped to the bundled Python service.
+const commonEnv=['PATH','HOME','USER','LOGNAME','LANG','LANGUAGE','TZ','TMPDIR','TMP','TEMP']
+const windowsEnv=['SystemRoot','SystemDrive','WINDIR','COMSPEC','PATHEXT','USERPROFILE',
+  'HOMEDRIVE','HOMEPATH','APPDATA','LOCALAPPDATA','ProgramData','ProgramFiles',
+  'ProgramFiles(x86)','CommonProgramFiles','CommonProgramFiles(x86)','ProgramW6432',
+  'CommonProgramW6432','USERNAME','OS','PROCESSOR_ARCHITECTURE','PROCESSOR_ARCHITEW6432']
+const unixEnv=['DISPLAY','WAYLAND_DISPLAY','XAUTHORITY','XDG_RUNTIME_DIR','XDG_DATA_HOME',
+  'XDG_CONFIG_HOME','DBUS_SESSION_BUS_ADDRESS','AT_SPI_BUS_ADDRESS']
+const locales=/^LC_(ALL|COLLATE|CTYPE|MESSAGES|MONETARY|NUMERIC|TIME|ADDRESS|IDENTIFICATION|MEASUREMENT|NAME|PAPER|TELEPHONE)$/
+
+function backendEnvironment(source=process.env, platform=process.platform) {
+  const windows=platform==='win32'
+  const approved=new Map([...commonEnv,...(windows?windowsEnv:unixEnv)]
+    .map(k=>[windows?k.toUpperCase():k,k]))
+  const env=Object.create(null), keys=new Map()
+  for(const k of Object.keys(source).sort()){
+    const input=windows?k.toUpperCase():k
+    const name=approved.get(input)||(locales.test(input)?input:null)
+    if(!name||typeof source[k]!=='string')continue
+    // Prefer canonical spelling if a synthetic Windows environment repeats a name.
+    if(!keys.has(name)||k===name){env[name]=source[k];keys.set(name,k)}
+  }
+  return env
+}
+
 function startBackend({runtime, python, onExit, timeout=10000}) {
   const child = spawn(python, ['-u', path.join(runtime, 'app.py'), '--no-browser'], {
-    cwd:runtime, stdio:['ignore','pipe','ignore'], windowsHide:true
+    cwd:runtime, env:backendEnvironment(), stdio:['ignore','pipe','ignore'], windowsHide:true
   })
   let ready=false
   const endpoint = new Promise((resolve,reject)=>{
@@ -57,4 +82,4 @@ function localPost(ep,data){
     req.on('error',reject);req.end(bytes)
   })
 }
-module.exports={parseEndpoint,startBackend,localPost}
+module.exports={parseEndpoint,startBackend,localPost,backendEnvironment}

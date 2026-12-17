@@ -28,3 +28,9 @@ Preserve the original private archives until each capability has a verified repl
 Renderer smoke: `CHROMIUM_BIN=/path/to/chromium node desktop/test_renderer.cjs` (requires Playwright). Verified the real renderer and Python service with a simulated Electron IPC bridge: local search, expansion request, review cancellation, and Workspace action. This is not a test of window placement, tray behavior or the installed desktop hotkey.
 
 See [the latest import and benchmark checkpoint](IMPORT_PROGRESS.md) for named Practice templates, Coach hints, and bounded local context.
+
+### Desktop backend starts with a minimal environment
+
+The Electron launcher now ports Draft 3 Opendive's `minimalChildEnv` policy from `src/core/scrub.ts` (source SHA-256 `8c6328d38729263ec75102bb4232eec589225d42f5bab71b8cfe58c330a0dc34`). The Python service receives only the OS paths, locale, and session values needed for the portable Desktop preview. Arbitrary provider credentials, proxy settings, and Python injection flags are no longer inherited. The allowlist is case-insensitive on Windows and no arbitrary variable prefix is allowed. This is a launch boundary, not log scrubbing or a full process sandbox; it changes no standalone or legacy launch route.
+
+A real Linux child-process regression confirmed that the authenticated local Python service starts while synthetic credentials and `PYTHONPATH` are absent. Windows variable casing and known folder paths are covered by a unit test. 51 automated tests passed (39 Node, 12 Python); native Windows remains unverified.

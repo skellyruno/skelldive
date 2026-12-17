@@ -59,8 +59,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 except OSError:
                     return self.send({'error':'Local template storage is unavailable.'})
             if kind=='quit':
-                srv.shutdown()
-                return self.send({'text':'Session closed.'})
+                self.send({'text':'Session closed.'})
+                return srv.shutdown()
             q=data.get('q','').strip()
             if len(q)>2000:
                 raise ValueError()
@@ -117,6 +117,34 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send({'text':'Could not complete request. Check the command, Windows permissions or local files.'})
 
 from pathlib import Path
+
+_SCRIPTS = frozenset('/'+name for name in (
+    'ui.js','controls.js','shortcuts.js','studio.js','studio_worker.js','vst_report.js',
+    'speech_boundary.js','speech_intent.js','practice.js','practice_verify.js',
+    'practice_annotation.js','context_window.js','legacy_practice.js','image_privacy.js',
+    'image_privacy_ui.js','text_privacy.js','unified_workflow.js'))
+
+
+class WorkspaceAssets:
+    def __init__(self):
+        self.cache = {}
+        self.lock = threading.Lock()
+
+    def get(self, route):
+        if route != '/' and route not in _SCRIPTS:
+            return None
+        with self.lock:
+            if route not in self.cache:
+                if route == '/':
+                    page = (ROOT/'index.html').read_text('utf8')
+                    emblem = (ROOT/'emblem.b64').read_text().strip()
+                    page = page.replace('EMBLEM', emblem)
+                    self.cache[route] = page.encode(), 'text/html'
+                else:
+                    self.cache[route] = (ROOT/route[1:]).read_bytes(), 'text/javascript'
+            return self.cache[route]
+
+
 def server(template_directory=None):
     srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
     srv.host='127.0.0.1:'+str(srv.server_port)
@@ -124,27 +152,28 @@ def server(template_directory=None):
     srv.last=time.monotonic()
     srv.session=Session()
     srv.templates=PracticeLibrary(template_directory)
-    page=(ROOT/'index.html').read_text('utf8').replace('EMBLEM',(ROOT/'emblem.b64').read_text().strip())
-    srv.assets={'/':(page.encode(),'text/html')}
-    for name in ('ui.js','controls.js','shortcuts.js','studio.js','studio_worker.js','vst_report.js','speech_boundary.js','speech_intent.js','practice.js','practice_verify.js','practice_annotation.js','context_window.js','legacy_practice.js','image_privacy.js','image_privacy_ui.js','text_privacy.js','unified_workflow.js'):
-        srv.assets['/'+name]=((ROOT/name).read_bytes(),'text/javascript')
+    srv.assets=WorkspaceAssets()
     srv.worker=None
     srv.worker_lock=threading.Lock()
     return srv
 
 def main():
+    desktop = '--desktop' in sys.argv
     with server() as srv:
         url='http://'+srv.host+'/#'+srv.token
         def expire():
             while time.monotonic()-srv.last<180:
                 time.sleep(15)
             srv.shutdown()
-        threading.Thread(target=expire,daemon=True).start()
+        def parent_lifetime():
+            sys.stdin.buffer.read(1)
+            srv.shutdown()
+        threading.Thread(target=parent_lifetime if desktop else expire,daemon=True).start()
         if sys.stdout:
             print(url,flush=True)
-        if '--test' not in sys.argv and '--no-browser' not in sys.argv:
+        if not desktop and '--test' not in sys.argv and '--no-browser' not in sys.argv:
             if not webbrowser.open(url) and sys.platform=='win32':
                 os.startfile(url)
-        srv.serve_forever()
+        srv.serve_forever(poll_interval=.1 if desktop else .5)
 if __name__=='__main__':
     main()

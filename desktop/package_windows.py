@@ -8,11 +8,12 @@ import hashlib
 from pathlib import Path, PurePosixPath
 import stat
 import struct
+import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 ELECTRON_SHA = "79952d052efe63056a11e868b1261585222a2bad42591d92ee90e7c0e10d1178"
-DESKTOP_FILES = ("package.json", "main.js", "backend.js", "preload.js", "bar.html",
+DESKTOP_FILES = ("package.json", "main.js", "backend.js", "preload.js", "workspace-preload.js", "bar.html",
                  "bar.js", "bar.css", "bar-bounds.js", "bar-visibility.js", "tokens.css", "skell.css",
                  "draft-imports.json")
 RUNTIME_FILES = ("app.py", "core.py", "index.html", "ui.js", "practice.js", "practice_verify.js",
@@ -54,11 +55,20 @@ def assemble(args):
     files = {"runtime/"+n: ROOT/n for n in RUNTIME_FILES}
     files.update({"resources/app/"+n: ROOT/"desktop"/n for n in DESKTOP_FILES})
     files.update({n:ROOT/n for n in DOCS})
-    files.update({str(p.relative_to(ROOT)):p for p in (ROOT / "notices").glob("*.txt")})
+    files.update({p.relative_to(ROOT).as_posix():p for p in (ROOT / "notices").glob("*.txt")})
     for module in ("freefall", "localdive"):
         for p in (ROOT / module).rglob("*"):
             if p.is_file() and not any(x == "__pycache__" or x.startswith(".") for x in p.relative_to(ROOT).parts):
                 files["runtime/"+p.relative_to(ROOT).as_posix()] = p
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    if head != args.revision:
+        raise SystemExit("The requested revision is not checked out.")
+    paths = sorted({p.relative_to(ROOT).as_posix() for p in files.values()})
+    tracked = subprocess.check_output(["git", "ls-files", "-z", "--", *paths], cwd=ROOT)
+    if set(tracked.decode().rstrip("\0").split("\0")) != set(paths):
+        raise SystemExit("The package includes files outside the tracked source revision.")
+    if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", *paths], cwd=ROOT).returncode:
+        raise SystemExit("Packaged source files contain uncommitted changes.")
     report = (
       f"SkellDive desktop preview\nSource commit: {args.revision}\n"
       f"Electron 45.8.1 official Windows x64 archive SHA-256: {ELECTRON_SHA}\n"

@@ -5,7 +5,8 @@ contextBridge.exposeInMainWorld('skellBar',Object.freeze({
   confirm:(review)=>ipcRenderer.invoke('bar:confirm',review),
   cancel:(review)=>ipcRenderer.invoke('bar:cancel',review),
   fit:(width,height)=>ipcRenderer.send('bar:fit',width,height),
-  workspace:()=>ipcRenderer.send('bar:workspace'),
+  workspace:(task)=>ipcRenderer.invoke('bar:workspace',task),
+  onHide:(listener)=>ipcRenderer.on('bar:hidden',()=>listener()),
   hide:()=>ipcRenderer.send('bar:hide'),
   quit:()=>ipcRenderer.send('bar:quit')
 }))

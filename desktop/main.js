@@ -1,5 +1,5 @@
 const {BrowserWindow,app,screen,ipcMain,globalShortcut,Menu,Tray,nativeImage,dialog,session}=require('electron')
-const fs=require('node:fs')
+const fs=require('node:fs/promises')
 const path=require('node:path')
 const {pathToFileURL}=require('node:url')
 const {revealBar}=require('./bar-visibility')
@@ -7,12 +7,11 @@ const {BarBounds}=require('./bar-bounds')
 const {startBackend,localPost}=require('./backend')
 const KEY='Control+Shift+Space'
 const BAR=pathToFileURL(path.join(__dirname,'bar.html')).href
-const BASE=app.isPackaged?path.dirname(process.execPath):path.dirname(__dirname)
-const adjacent=path.join(path.dirname(process.execPath),'runtime')
-const runtime=fs.existsSync(path.join(adjacent,'app.py'))?adjacent:BASE
-const python=process.platform==='win32'?path.join(runtime,'python.exe'):(process.env.SKELLDIVE_DEV_PYTHON||'python3')
+const runtime=app.isPackaged?path.join(path.dirname(process.execPath),'runtime'):path.dirname(__dirname)
+const python=!app.isPackaged&&process.env.SKELLDIVE_DEV_PYTHON ||
+  (process.platform==='win32'?path.join(runtime,'python.exe'):'python3')
 const bounds=new BarBounds()
-let backend,ep,bar,workspace,tray,beat,quitting=false,keyReady=false
+let backend,ep,bar,workspace,openingWorkspace,tray,quitting=false,keyReady=false
 let pending,requesting=false
 
 function locked(win,allowed){
@@ -34,16 +33,49 @@ function fit(w,h){
   bar.setBounds(bounds.fit(screen,bar.getBounds(),{width:w,height:h}))
 }
 function reveal(){revealBar(bar,fit)}
-function openWorkspace(){
-  if(!ep)return
-  if(workspace&&!workspace.isDestroyed()){workspace.show();workspace.focus();return}
-  workspace=new BrowserWindow({width:1080,height:760,minWidth:355,minHeight:450,
-    title:'SkellDive Workspace',backgroundColor:'#080c0a',webPreferences:preferences()})
-  locked(workspace,(url)=>{try{return new URL(url).origin===ep.origin}catch{return false}})
-  workspace.on('closed',()=>{workspace=null})
-  workspace.loadURL(ep.origin+'/#'+ep.token).catch(()=>{
-    if(!quitting)dialog.showErrorBox('SkellDive','The local workspace could not load.')
+function hideBar(){
+  if(!bar||bar.isDestroyed())return
+  cancelCurrent()
+  bar.webContents.send('bar:hidden')
+  bar.hide()
+}
+function service(){
+  if(quitting)throw Error('SkellDive is closing.')
+  if(backend)return backend.endpoint
+  const child=startBackend({runtime,python,onExit:code=>{
+    if(quitting||backend!==child)return
+    backend=null;ep=null;pending=null
+    if(code===0)app.quit()
+    else if(workspace&&!workspace.isDestroyed())workspace.destroy()
+  }})
+  backend=child
+  const endpoint=child.endpoint.then(value=>{ep=value;return value},async error=>{
+    await child.stop()
+    if(backend===child)backend=null
+    throw error
   })
+  child.endpoint=endpoint
+  return endpoint
+}
+async function openWorkspace(task=''){
+  if(!openingWorkspace&&(!workspace||workspace.isDestroyed())){
+    openingWorkspace=(async()=>{
+      const endpoint=await service()
+      if(quitting)return
+      const win=new BrowserWindow({width:1080,height:760,minWidth:355,minHeight:450,show:false,
+        title:'SkellDive Workspace',backgroundColor:'#080c0a',webPreferences:preferences('workspace-preload.js')})
+      workspace=win
+      locked(win,url=>{try{return new URL(url).origin===endpoint.origin}catch{return false}})
+      win.on('closed',()=>{if(workspace===win)workspace=null})
+      try{await win.loadURL(endpoint.origin+'/#'+endpoint.token)}
+      catch(error){if(!win.isDestroyed())win.destroy();throw error}
+    })().finally(()=>{openingWorkspace=null})
+  }
+  await openingWorkspace
+  if(quitting||!workspace||workspace.isDestroyed())return
+  if(task)workspace.webContents.send('workspace:intake',task)
+  workspace.show()
+  workspace.focus()
 }
 
 async function cancelCurrent(){
@@ -57,15 +89,21 @@ else{
  app.on('second-instance',reveal)
  app.on('activate',reveal)
  app.on('window-all-closed',()=>app.quit())
- app.on('before-quit',()=>{quitting=true;clearInterval(beat);globalShortcut.unregisterAll();backend?.stop()})
+ app.on('before-quit',event=>{
+   if(quitting)return
+   quitting=true
+   globalShortcut.unregisterAll()
+   if(backend){
+     event.preventDefault()
+     backend.stop().finally(()=>app.quit())
+   }
+ })
  app.whenReady().then(async()=>{
   if(process.platform==='win32')app.setAppUserModelId('uno.skelly.skelldive')
-  const emblem=fs.readFileSync(path.join(runtime,'emblem.b64'),'utf8').trim()
+  const emblem=(await fs.readFile(path.join(runtime,'emblem.b64'),'utf8')).trim()
   const icon=nativeImage.createFromBuffer(Buffer.from(emblem,'base64'))
   session.defaultSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false))
   session.defaultSession.setPermissionCheckHandler(()=>false)
-  backend=startBackend({runtime,python,onExit:()=>{if(!quitting)app.quit()}})
-  ep=await backend.endpoint
   bar=new BrowserWindow({...bounds.place(screen.getPrimaryDisplay().workArea,null,{width:432,height:48}),
     frame:false,transparent:true,alwaysOnTop:true,resizable:false,show:false,icon,
     webPreferences:preferences('preload.js')})
@@ -75,12 +113,14 @@ else{
     tray=new Tray(icon.resize({width:16,height:16}))
     tray.setToolTip('SkellDive')
     tray.setContextMenu(Menu.buildFromTemplate([
-      {label:'Show floating bar',click:reveal},{label:'Open workspace',click:openWorkspace},
+      {label:'Show floating bar',click:reveal},{label:'Open workspace',click:()=>{
+        openWorkspace().catch(()=>{if(!quitting)dialog.showErrorBox('SkellDive','The local workspace could not load.')})
+      }},
       {type:'separator'},{label:'Quit SkellDive',click:()=>app.quit()}
     ]))
     tray.on('click',reveal)
   }catch{tray=null}
-  try{keyReady=globalShortcut.register(KEY,()=>bar.isVisible()?bar.hide():reveal())}catch{}
+  try{keyReady=globalShortcut.register(KEY,()=>bar.isVisible()?hideBar():reveal())}catch{}
   for(const name of ['display-added','display-removed','display-metrics-changed']){
     screen.on(name,()=>{if(bar&&!bar.isDestroyed()){const b=bar.getBounds();fit(b.width,b.height)}})
   }
@@ -90,7 +130,7 @@ else{
     requesting=true
     try{
       await cancelCurrent()
-      const result=await localPost(ep,{kind:'ask',q})
+      const result=await localPost(await service(),{kind:'ask',q})
       pending=typeof result?.review==='string'?result.review:null
       return result
     }finally{requesting=false}
@@ -104,10 +144,11 @@ else{
     if(trusted(e)&&review===pending&&!requesting)await cancelCurrent()
   })
   ipcMain.on('bar:fit',(e,w,h)=>{if(trusted(e))fit(w,h)})
-  ipcMain.on('bar:workspace',e=>{if(trusted(e))openWorkspace()})
-  ipcMain.on('bar:hide',e=>{if(trusted(e)&&(tray||keyReady)){cancelCurrent();bar.hide()}})
+  ipcMain.handle('bar:workspace',(e,task)=>{
+    if(trusted(e)&&typeof task==='string'&&task.length<=2000)return openWorkspace(task)
+  })
+  ipcMain.on('bar:hide',e=>{if(trusted(e)&&(tray||keyReady))hideBar()})
   ipcMain.on('bar:quit',e=>{if(trusted(e))app.quit()})
-  beat=setInterval(()=>localPost(ep,{kind:'ping'}).catch(()=>{}),25000);beat.unref()
   await bar.loadFile(path.join(__dirname,'bar.html'))
  }).catch(err=>{dialog.showErrorBox('SkellDive',err.message);app.quit()})
 }

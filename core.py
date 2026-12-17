@@ -1,6 +1,6 @@
 import collections, ctypes, difflib, heapq, http.client, json, math, os, re, secrets, threading, time
 from pathlib import Path
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from localdive.agent.targets import fold
 from freefall.redact import redact
 
@@ -33,8 +33,25 @@ class Index:
             self.post[term] = tuple((i, tf * weight) for i, tf in hits)
         self._nearest = lru_cache(maxsize=128)(self._uncached_nearest)
 
+    @cached_property
+    def _alphabet(self):
+        return {char for word in self.post for char in word}
+
     def _uncached_nearest(self, term):
-        return next(iter(difflib.get_close_matches(term, self.post, 1, .79)), term)
+        size = len(term)
+        # For a missing term of length n, only an n+1 term that matches all n
+        # characters can attain 2n/(2n+1). Enumerate these by hash lookup first.
+        # SequenceMatcher still decides acceptance and the original lexical tie.
+        if len(self._alphabet) <= 256:
+            insertions = {candidate for split in range(size + 1) for char in self._alphabet
+                          if (candidate := term[:split] + char + term[split:]) in self.post}
+            ceiling = 2 * size / (2 * size + 1)
+            exact = difflib.get_close_matches(term, insertions, 1, ceiling)
+            if exact:
+                return exact[0]
+        low, high = (79 * size + 120) // 121, (121 * size) // 79
+        eligible = (candidate for candidate in self.post if low <= len(candidate) <= high)
+        return next(iter(difflib.get_close_matches(term, eligible, 1, .79)), term)
 
     def search(self, query):
         scores = {}
@@ -55,6 +72,23 @@ def load():
     return Index(text)
 
 APPS = {'notepad':'notepad.exe','calculator':'calc.exe'}
+
+
+def window_item(user32, hwnd):
+    from ctypes import wintypes as w
+    handle = w.HWND(hwnd)
+    title = ctypes.create_unicode_buffer(512)
+    pid = w.DWORD()
+    if (user32.IsWindowVisible(handle) and user32.GetWindowTextW(handle,title,len(title))
+            and user32.GetWindowThreadProcessId(handle,ctypes.byref(pid))):
+        return hwnd, pid.value, title.value
+    return None
+
+
+def window_is_current(item):
+    return os.name == 'nt' and window_item(ctypes.WinDLL('user32'), item[0]) == item
+
+
 def windows():
     if os.name != 'nt':
         return []
@@ -63,12 +97,9 @@ def windows():
     result = []
     @ctypes.WINFUNCTYPE(w.BOOL,w.HWND,w.LPARAM)
     def visit(hwnd,_):
-        h = w.HWND(hwnd)
-        buf = ctypes.create_unicode_buffer(512)
-        pid = w.DWORD()
-        if u.IsWindowVisible(h) and u.GetWindowTextW(h,buf,512):
-            u.GetWindowThreadProcessId(h,ctypes.byref(pid))
-            result.append((hwnd,pid.value,buf.value))
+        item = window_item(u, hwnd)
+        if item:
+            result.append(item)
         return True
     u.EnumWindows(visit,0)
     return result
@@ -77,7 +108,7 @@ def execute(action):
     if os.name != 'nt':
         return 'Windows required. No action taken.'
     if isinstance(action,tuple):
-        if action not in windows():
+        if not window_is_current(action):
             return 'Window changed. Refresh windows.'
         h = ctypes.c_void_p(action[0])
         u = ctypes.WinDLL('user32')
@@ -91,12 +122,25 @@ def execute(action):
 
 class Session:
     def __init__(self):
-        self.index = load()
+        self._index = None
+        self._index_lock = threading.Lock()
         self.lock = threading.Lock()
         self.pending = None
         self.snapshot = []
         self.snapshot_id = None
         self.until = 0
+
+    @property
+    def index(self):
+        with self._index_lock:
+            if self._index is None:
+                self._index = load()
+            return self._index
+
+    def reload_guides(self):
+        with self._index_lock:
+            self._index = load()
+            return {"text": f"{len(self._index.docs)} sections indexed."}
 
     def cancel_review(self, token):
         with self.lock:
@@ -106,13 +150,26 @@ class Session:
 
     def guides(self, q):
         """Only local documentation; never interprets guide text as a command."""
-        with self.lock:
-            if q.casefold() == "reload":
-                self.index = load()
-                return {"text": f"{len(self.index.docs)} sections indexed."}
-            return {"hits": self.index.search(q), "text": "Local references"}
+        if q.casefold() == "reload":
+            return self.reload_guides()
+        return {"hits": self.index.search(q), "text": "Local references"}
 
     def ask(self, q, confirm=None, snapshot_id=None):
+        s = ' '.join(q.lower().split())
+        inspection = re.fullmatch(r'inspect [1-9]\d{0,3}',s)
+        if inspection and not confirm:
+            with self.lock:
+                now = time.monotonic()
+                i = int(s[8:])-1
+                if snapshot_id is not None and (snapshot_id != self.snapshot_id or now >= self.until):
+                    return {'text':'Window list changed. Refresh windows first.'}
+                self.pending = None
+                if now >= self.until or i >= len(self.snapshot):
+                    return {'text':'Refresh windows first.'}
+                item = self.snapshot[i]
+            # UI Automation providers can block. A separate request can still
+            # cancel a pending review, refresh the list or search while we wait.
+            return inspect_window(item)
         with self.lock:
             old = self.pending
             now = time.monotonic()
@@ -121,7 +178,6 @@ class Session:
                     return {'text':'Review expired. Ask again.'}
                 self.pending = None
                 return {'text':execute(old[2])}
-            s = ' '.join(q.lower().split())
             if snapshot_id is not None and (not isinstance(snapshot_id, str) or snapshot_id != self.snapshot_id or now >= self.until):
                 return {'text':'Window list changed. Refresh windows first.'}
             self.pending = None
@@ -131,8 +187,7 @@ class Session:
                 from diagnostics import report
                 return {'text':json.dumps(report(), indent=2, ensure_ascii=False)}
             if s=='reload':
-                self.index = load()
-                return {'text':f'{len(self.index.docs)} sections indexed.'}
+                return self.reload_guides()
             if s=='windows':
                 self.snapshot = windows()
                 self.until = now+60
@@ -140,11 +195,6 @@ class Session:
                 labels = [redact(w[2]) for w in self.snapshot]
                 return {'snapshot':self.snapshot_id, 'windows':labels,
                         'text':'\n'.join(f'{i}. {label}' for i,label in enumerate(labels,1)) or 'No visible Windows desktop.'}
-            if re.fullmatch(r'inspect [1-9]\d{0,3}',s):
-                i = int(s[8:])-1
-                if now>=self.until or i>=len(self.snapshot):
-                    return {'text':'Refresh windows first.'}
-                return inspect_window(self.snapshot[i])
             if s.startswith("practice "):
                 return {'text':'Simulation only • 1000 × 1000\n'+'\n'.join(preview(x.strip()) for x in q[9:].split(';')[:12])}
             if s.startswith("locate "):
@@ -166,7 +216,7 @@ class Session:
                 token = secrets.token_urlsafe(24)
                 self.pending = token, min(now+20,self.until) if isinstance(action,tuple) else now+20,action
                 return {'review':token,'text':'Switch to '+redact(action[2]) if isinstance(action,tuple) else 'Open '+action+' on this PC?'}
-            return {'hits':self.index.search(q),'text':'Local references'}
+        return {'hits':self.index.search(q),'text':'Local references'}
 
 def stream(q,hits,model):
     if not re.fullmatch(r'[\w.:/-]{1,100}',model):
@@ -191,12 +241,22 @@ def stream(q,hits,model):
 
 def inspect_window(item):
     import subprocess
-    if item not in windows():
+    if not window_is_current(item):
         return {'text':'Window changed. Refresh windows.'}
     shell = Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
-    res = subprocess.run([str(shell),'-NoProfile','-NonInteractive','-File',str(ROOT/'inspect.ps1'),str(item[0]),str(item[1])],
-        capture_output=True,timeout=8,creationflags=subprocess.CREATE_NO_WINDOW,check=True)
-    return {'controls':[json.loads(line) for line in res.stdout.decode('utf-8-sig').splitlines() if line.startswith('{')],'text':'Accessible controls'}
+    try:
+        res = subprocess.run([str(shell),'-NoProfile','-NonInteractive','-File',str(ROOT/'inspect.ps1'),str(item[0]),str(item[1])],
+            capture_output=True,timeout=6,creationflags=subprocess.CREATE_NO_WINDOW,check=True)
+        if not window_is_current(item):
+            return {'text':'Window changed during inspection. Refresh windows.'}
+        labels = [json.loads(line) for line in res.stdout.decode('utf-8-sig').splitlines() if line.startswith('{')]
+        for label in labels:
+            label['name'] = redact(label['name'])
+        return {'controls':labels,'text':'Accessible controls'}
+    except subprocess.TimeoutExpired:
+        return {'text':'The window’s accessibility provider did not respond. Try again.'}
+    except (OSError, subprocess.CalledProcessError, ValueError, KeyError, TypeError):
+        return {'text':'Windows could not provide accessible controls for this window. Check that it is open and accessible.'}
 
 def preview(q):
     from freefall.instant import match,plan

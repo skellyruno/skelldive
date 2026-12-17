@@ -49,11 +49,20 @@ $('approve').onclick=()=>{if(review&&!busy){const token=review;setReview(null);s
 $('cancel').onclick=()=>{clearReview('No action taken.');input.focus()}
 function closeResult(){++serial;clearReview();sheet.hidden=true;input.focus();requestAnimationFrame(fit)}
 $('close').onclick=closeResult
-$('workspace').onclick=()=>{clearReview();api.workspace()}
+$('workspace').onclick=async()=>{
+  closeResult()
+  const button=$('workspace')
+  button.disabled=true
+  announce('Opening Workspace…')
+  try{await api.workspace(input.value.trim());sheet.hidden=true}
+  catch{announce('Workspace could not open. Try again or check the portable package.')}
+  finally{button.disabled=false;fit()}
+}
 $('hide').onclick=()=>{closeResult();api.hide()}
 $('quit').onclick=()=>api.quit()
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeResult()}})
 if(api){
+  api.onHide?.(closeResult)
   api.options().then(opts=>{
     if(!opts)return
     $('emblem').src=opts.emblem;$('hide').hidden=!opts.canHide

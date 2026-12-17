@@ -1,3 +1,4 @@
+$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)

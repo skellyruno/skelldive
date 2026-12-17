@@ -63,7 +63,7 @@ document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
 $('clear').onclick=()=>{$('flow-task').value='';clearFlowSuggestion();clearSupportText();contextWindow.clear();window.clearSkellImagePrivacy?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
 $('quit').onclick=async()=>{reset();clearInterval(heartbeat);await post({kind:'quit'});document.querySelector('main').textContent='SkellDive closed. Separate agent consoles remain independent.'}
 document.onkeydown=e=>{if(e.key==='Escape')reset()}
-const heartbeat=setInterval(()=>post({kind:'ping'}).catch(()=>$('status').textContent='OFFLINE'),30000)
+const heartbeat=window.skellWorkspace?null:setInterval(()=>post({kind:'ping'}).catch(()=>$('status').textContent='OFFLINE'),30000)
 choose(5)
 let boardState=freshBoard(), preparedBoard=null, showHint=false
 function displayBoard(){
@@ -371,3 +371,10 @@ $('flow-suggest').onclick=()=>{
  $('flow-tools').querySelector('[data-flow-tool="'+item.id+'"]').setAttribute('aria-current','true')
 }
 $('flow-task').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('flow-suggest').click()}}
+window.skellWorkspace?.onIntake(task=>{
+ if(typeof task!=='string'||task.length>2000)return
+ choose(5)
+ $('flow-task').value=task
+ $('flow-suggest').click()
+ $('flow-task').focus()
+})

@@ -44,3 +44,14 @@ class IndexTests(unittest.TestCase):
         for i in range(200):
             first.search('skellprefix'+str(i))
         self.assertLessEqual(first._nearest.cache_info().currsize, 128)
+
+    def test_missing_character_preserves_difflib_ties_and_fallback(self):
+        words = ('skalpha0', 'skalphaa', 'skalphza', 'skallpha', 'skalphabeta',
+                 'skαβκγδ', 'skαβγδλ', 'sk-archive', 'skell42')
+        index = Index('\n'.join('# ' + word for word in words))
+        for word in words:
+            for i in range(2, len(word)):
+                for query in (word[:i] + word[i+1:], word[:i] + 'x' + word[i:],
+                              word[:i] + 'x' + word[i+1:]):
+                    with self.subTest(query=query):
+                        self.assertEqual(index.search(query), legacy_search(index, query))

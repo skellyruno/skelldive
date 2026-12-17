@@ -34,10 +34,12 @@ function backendEnvironment(source=process.env, platform=process.platform) {
 }
 
 function startBackend({runtime, python, onExit, timeout=10000}) {
-  const child = spawn(python, ['-u', path.join(runtime, 'app.py'), '--no-browser'], {
-    cwd:runtime, env:backendEnvironment(), stdio:['ignore','pipe','ignore'], windowsHide:true
+  const child = spawn(python, ['-u', path.join(runtime, 'app.py'), '--desktop'], {
+    cwd:runtime, env:backendEnvironment(), stdio:['pipe','pipe','ignore'], windowsHide:true
   })
-  let ready=false
+  let ready=false, closed=false
+  const exited=new Promise(resolve=>child.once('close',()=>{closed=true;resolve()}))
+  child.stdin.on('error',()=>{}) // Startup can fail before Python opens its end.
   const endpoint = new Promise((resolve,reject)=>{
     let output='', finished=false
     const timer=setTimeout(()=>fail('Local SkellDive service did not start.'),timeout)
@@ -46,7 +48,7 @@ function startBackend({runtime, python, onExit, timeout=10000}) {
       finished=true;clearTimeout(timer);child.kill();reject(new Error(message))
     }
     child.once('error',()=>fail('Embedded Python could not start. Extract the complete package first.'))
-    child.once('exit',()=>{if(ready)onExit?.();else fail('Local SkellDive service stopped during startup.')})
+    child.once('exit',code=>{if(ready)onExit?.(code);else fail('Local SkellDive service stopped during startup.')})
     child.stdout.on('data',data=>{
       if(finished)return
       output+=data.toString('utf8')
@@ -58,7 +60,13 @@ function startBackend({runtime, python, onExit, timeout=10000}) {
       finished=true;ready=true;clearTimeout(timer);resolve(ep)
     })
   })
-  return {endpoint,stop:()=>child.kill()}
+  return {endpoint,async stop(){
+    if(closed)return
+    child.stdin.end()
+    const deadline=setTimeout(()=>child.kill(),1500)
+    deadline.unref()
+    try{await exited}finally{clearTimeout(deadline)}
+  }}
 }
 
 function localPost(ep,data){

@@ -23,3 +23,16 @@ Timing is wall-clock from the Playwright driver and includes automation and rend
 The rejected range-read experiment is retained in the raw data. It replaced two bulk reads with many synchronous Blob slices and significantly increased wall time on Windows. The final code restores bulk asynchronous reads and keeps the exact one-scan cases. This retains the original two-file allocation for large comparisons.
 
 [Summary](summary.txt) and the compressed JSON captures cover the baseline, lifecycle batch, rejected WAV experiment and final build. The final set preserves three original trials and four resumed trials. The first attempt stopped when the driver tried to switch tools before Workspace registered its UI handlers. The resumed driver checks that the handlers can run before starting the tool-switch timer. The first three trials and their outliers remain in the final summary.
+
+## Cold Workspace before guides
+
+Run the separate scenario against the same disposable Windows package and fixture policy:
+
+```powershell
+node path/to/desktop/benchmark_windows.cjs ./SkellDive.exe ./workspace-first.json SOURCE_COMMIT_SHA 7 --workspace-first
+node path/to/desktop/summarize_windows.cjs ./workspace-first.json
+```
+
+Each sample uses a fresh process and profile; OS caches are uncontrolled. The driver waits for the visible bar, opens Workspace without a guide call, waits for the visible Workflow shell, then types and verifies text in the task box without submitting. It reports launch to usable bar, usable bar to cold Workspace, and launch to usable cold Workspace. It skips the guide and WAV scenarios rather than mixing their samples. Keep these results separate from the guide-first baseline and record the tested ZIP SHA-256 and its PREVIEW-BUILD.txt with new measurements.
+
+Linux harness checks verify trial ordering and old summary compatibility. They do not establish Windows timings; rerun both scenarios on the same Windows machine to compare.

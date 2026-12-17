@@ -17,8 +17,14 @@ function stageCPU(run, stage) {
 
 for (const path of paths) {
   const raw = fs.readFileSync(path)
-  const {revision,runs} = JSON.parse(path.endsWith('.gz') ? zlib.gunzipSync(raw) : raw)
-  const metrics = [
+  const {revision,runs,scenario = 'guide-first'} = JSON.parse(path.endsWith('.gz') ? zlib.gunzipSync(raw) : raw)
+  if (!Array.isArray(runs) || !runs.length) throw Error('No benchmark trials in '+path)
+  if (!['guide-first','workspace-first'].includes(scenario)) throw Error('Unknown benchmark scenario: '+scenario)
+  const metrics = scenario === 'workspace-first' ? [
+    ['Launch → usable bar (ms)', r=>r.launchToUsableBarMs],
+    ['Usable bar → usable cold Workspace (ms)', r=>r.barToColdWorkspaceMs],
+    ['Launch → usable cold Workspace (ms)', r=>r.launchToColdWorkspaceMs]
+  ] : [
     ['Launch → usable bar (ms)', r=>r.launchToUsableBarMs],
     ['First guide after the bar is usable (ms)', r=>r.firstGuideBarMs],
     ['Launch + first guide, sum of timed intervals (ms)', r=>r.launchToUsableBarMs+r.firstGuideBarMs],
@@ -35,6 +41,11 @@ for (const path of paths) {
     ['Sampled Electron CPU, WAV stage (core-ms)', r=>stageCPU(r,'wav')],
     ['Electron idle CPU (% of one core)', elapsedCPU]
   ]
-  console.log('\n'+revision+' ('+runs.length+' runs), median / p95')
-  for (const [label, calc] of metrics) console.log(label+' | '+format(runs.flatMap(calc)))
+  const runLabel = scenario === 'workspace-first' ? ' workspace-first runs' : ' runs'
+  console.log('\n'+revision+' ('+runs.length+runLabel+'), median / p95')
+  for (const [label, calc] of metrics) {
+    const values = runs.flatMap(calc)
+    if (!values.length || values.some(value=>!Number.isFinite(value))) throw Error('Missing or invalid values for '+label)
+    console.log(label+' | '+format(values))
+  }
 }

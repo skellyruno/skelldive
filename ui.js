@@ -16,10 +16,10 @@ function post(body,signal){return fetch('/api',{method:'POST',headers:{'X-Dive':
 function reset(){generation++;request?.abort();stopStudio();output.replaceChildren();field.value='';$('go').disabled=false;$('status').textContent='● LOCAL';if(currentReview)post({kind:'cancel',confirm:currentReview}).catch(()=>{});currentReview=null}
 function choose(i){
  if(tab===3&&i!==3)window.clearSkellImagePrivacy?.();
- if(tab===2&&i!==2){clearBoardPlan();clearLegacyReview();clearSpeechReview()}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
+ if(tab===2&&i!==2){clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value=''}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
  for(let [id,v] of Object.entries({tag:t,heading:h,desc:d,go:g}))$(id).textContent=v
  document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('active',j===i))
- $('board').hidden=i!==2;if(i===2)loadBoardTemplates();$('work').hidden=i!==2;$('setup').hidden=i!==1&&i!==4;$('mode').hidden=i!==1;$('studio').hidden=i!==3;document.querySelector('form').hidden=i===3;field.placeholder=p;$('chips').replaceChildren()
+ $('board').hidden=i!==2;if(i===2){renderBoardTemplates();loadBoardTemplates()};$('work').hidden=i!==2;$('setup').hidden=i!==1&&i!==4;$('mode').hidden=i!==1;$('studio').hidden=i!==3;document.querySelector('form').hidden=i===3;field.placeholder=p;$('chips').replaceChildren()
  for(const c of cs)btn(c,()=>{field.value=c;if(i===1)$('mode').value='ask';if(i===4)field.focus();else send()},$('chips'))
 }
 document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>choose(i))
@@ -57,7 +57,7 @@ async function send(confirm,snapshot){
  finally{if(id===generation){$('go').disabled=false;$('status').textContent='● LOCAL'}}
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
-$('clear').onclick=()=>{contextWindow.clear();window.clearSkellImagePrivacy?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();displayBoard()}
+$('clear').onclick=()=>{contextWindow.clear();window.clearSkellImagePrivacy?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
 $('quit').onclick=async()=>{reset();clearInterval(heartbeat);await post({kind:'quit'});document.querySelector('main').textContent='SkellDive closed. Separate agent consoles remain independent.'}
 document.onkeydown=e=>{if(e.key==='Escape')reset()}
 const heartbeat=setInterval(()=>post({kind:'ping'}).catch(()=>$('status').textContent='OFFLINE'),30000)
@@ -88,7 +88,7 @@ $('boardShowHint').onclick=()=>{
 new ResizeObserver(renderHint).observe($('boardCanvas'))
 for(const k of ['Title','Star','Color'])$('board'+(k==='Title'?'Select':k)).onclick=()=>{boardState=applyBoard(boardState,{kind:'click',key:k.toLowerCase()});displayBoard()}
 function clearBoardPlan(){preparedBoard=null;$('boardRun').hidden=true;$('boardFields').replaceChildren();$('boardStatus').textContent=''}
-$('boardReset').onclick=()=>{boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();displayBoard()}
+$('boardReset').onclick=()=>{boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
 $('boardDemo').onclick=()=>{field.value=demoWorkflow;clearBoardPlan();field.focus()}
 field.addEventListener('input',clearBoardPlan)
 $('boardPrepare').onclick=()=>{
@@ -120,6 +120,7 @@ function clearLegacyReview(){
  legacyGeneration++;legacyReview=[]
  $('legacy-pick').replaceChildren(new Option('None selected',''))
  $('legacy-pick-label').hidden=true;$('legacy-load').hidden=true;$('legacy-load').disabled=true
+ $('legacy-save-ready').hidden=true;$('legacy-save-ready').disabled=true
  $('legacy-status').textContent=''
 }
 $('legacy-workflows').onchange=async e=>{
@@ -135,6 +136,7 @@ $('legacy-workflows').onchange=async e=>{
     +(skipped.length?' '+skipped.slice(0,5).map(x=>x.name+' ('+x.issue+')').join('; ')+'.':'')
   for(const [i,e] of legacyReview.entries())$('legacy-pick').append(new Option(e.name,String(i)))
   $('legacy-pick-label').hidden=!legacyReview.length;$('legacy-load').hidden=!legacyReview.length
+  $('legacy-save-ready').hidden=!legacyReview.length;templateButtons()
  }catch(err){if(current===legacyGeneration&&tab===2)$('legacy-status').textContent=err instanceof SyntaxError?'Could not read this draft workflow JSON.':err.message}
 }
 $('legacy-pick').onchange=()=>{$('legacy-load').disabled=$('legacy-pick').value===''}
@@ -152,23 +154,53 @@ function templateButtons(){
  $('boardSave').disabled=templateBusy
  $('boardLoad').disabled=templateBusy||!selected
  $('boardDelete').disabled=templateBusy||!selected
+ $('legacy-save-ready').disabled=templateBusy||!legacyReview.length
+ $('board-export-templates').disabled=templateBusy||!boardTemplates.length
 }
+function renderBoardTemplates(){
+ const saved=$('boardSaved'), chosen=saved.value
+ const key=$('board-template-filter').value.trim().toLowerCase()
+ const shown=boardTemplates.filter(e=>!key||e.name.toLowerCase().includes(key))
+ saved.replaceChildren(new Option(shown.length===boardTemplates.length?'None selected':shown.length+' of '+boardTemplates.length+' shown',''),
+  ...shown.map(e=>new Option(e.name,e.id)))
+ if(shown.some(e=>e.id===chosen))saved.value=chosen
+ templateButtons()
+}
+$('board-template-filter').oninput=renderBoardTemplates
 async function loadBoardTemplates(kind='templates-list', data={}){
- if(templateBusy && kind!=='templates-list')return
+ if(templateBusy)return
  const mine=++templateGeneration
  if(kind!=='templates-list'){templateBusy=true;templateButtons()}
  try{
   const result=await (await post({kind,...data})).json()
   if(mine!==templateGeneration || tab!==2)return
   if(result.error||!Array.isArray(result.items))throw Error(result.error||'Local templates unavailable.')
-  const chosen=$('boardSaved').value
   boardTemplates=result.items
-  $('boardSaved').replaceChildren(new Option('None selected',''),...boardTemplates.map(e=>new Option(e.name,e.id)))
-  if(boardTemplates.some(e=>e.id===chosen))$('boardSaved').value=chosen
+  renderBoardTemplates()
   if(kind==='templates-save'){$('boardSaveName').value='';$('boardStatus').textContent='Template saved locally. No entered values were saved.'}
   if(kind==='templates-delete')$('boardStatus').textContent='Template deleted.'
+  if(kind==='templates-import'){
+   const {added,duplicates,conflicts}=result.batch
+   $('legacy-status').textContent='Reviewed the compatible batch. Unsupported entries stay in the original file.'
+   $('boardStatus').textContent=added+' saved · '+duplicates+' already present · '+conflicts+' name conflict(s). Nothing was run or overwritten.'
+  }
  }catch(e){if(mine===templateGeneration&&tab===2)$('boardStatus').textContent=e.message||'Local templates unavailable.'}
  finally{if(kind!=='templates-list')templateBusy=false;templateButtons()}
+}
+$('legacy-save-ready').onclick=()=>{
+ if(!legacyReview.length||templateBusy)return
+ const entries=legacyReview.map(({name,source})=>({name,source}))
+ if(window.confirm('Save '+entries.length+' compatible template(s) locally? Existing names won’t be overwritten.'))
+  loadBoardTemplates('templates-import',{entries})
+}
+$('board-export-templates').onclick=()=>{
+ if(templateBusy||!boardTemplates.length)return
+ if(!window.confirm('Export saved template names and steps to a file? Bound field values aren’t included.'))return
+ const workflows=boardTemplates.map(({name,source})=>({name,lines:source.split(';').map(x=>x.trim())}))
+ const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,workflows},null,2)],{type:'application/json'}))
+ const link=document.createElement('a')
+ link.href=url;link.download='SkellDive-practice-templates.json';link.click()
+ setTimeout(()=>URL.revokeObjectURL(url),3000)
 }
 $('boardSaved').onchange=templateButtons
 $('boardSave').onclick=()=>{

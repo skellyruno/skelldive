@@ -20,3 +20,11 @@ In **Workspace → Studio**, select WAV A and choose **Find regions in A**. Draf
 43 automated tests passed (31 Node, 12 Python). A live Chromium smoke at mobile width passed both legacy formats, field-bound simulation, unsupported command refusal, and speech region timestamps using a synthetic WAV. It exercised the real Workspace and local worker. Physical Windows and FL Studio remain unverified. The import coverage ledger still has open gates for native overlays, live replay, voice device integration, platform clients, and other draft features.
 
 See [screenshot privacy](SCREENSHOT_PRIVACY.md) for the Draft 3 PNG blackout port.
+
+## Consolidate compatible workflows in one pass
+
+Practice can now **Save all compatible** after reviewing an Opensky or Opendive export. It validates every proposed saved entry again on the local server, skips duplicate names without overwriting, and reports exact added, duplicate and conflicting counts. Unsupported entries remain in their original file and are never run. Capacity is checked before writing; if a write fails during the request, newly written entries from that request are rolled back. This is not a cross-process transaction or a crash-recovery journal.
+
+Filter saved templates by name as the library grows. **Export saved templates** downloads a version-1 workflow file that can be reviewed and restored the same way. It includes template names and board steps, not local IDs, entered values, logs, private audio, or desktop actions. Export prompts for confirmation, and the result is plaintext.
+
+60 automated tests passed (42 Node, 18 Python). At 390px, Chromium exercised preview of a mixed archive, one-request import, search, downloaded JSON, and idempotent re-import through the real loopback API. No original draft files were modified. This finishes a portability path for the Practice subset, not parity for all six drafts. Native Windows remains unverified.

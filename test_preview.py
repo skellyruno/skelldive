@@ -119,6 +119,18 @@ class PreviewTests(unittest.TestCase):
             with patch('diagnostics._OLLAMA_PORT', unused.getsockname()[1]):
                 self.assertEqual(self.ask(kind="models"), {"status": "unreachable", "models": []})
 
+    def test_batch_migration_is_storage_only(self):
+        with patch('core.execute') as execute:
+            a = {"name": "From older draft", "source": "click Title; type {{project}}"}
+            b = {"name": "Another", "source": "click Color; expect purple"}
+            first = self.ask(kind="templates-import", entries=[a, b])
+            self.assertEqual(first["batch"], {"added": 2, "duplicates": 0, "conflicts": 0})
+            second = self.ask(kind="templates-import", entries=[a, b])
+            self.assertEqual(second["batch"], {"added": 0, "duplicates": 2, "conflicts": 0})
+            self.assertIn("error", self.ask(kind="templates-import", entries=[a, {"name": "Live", "source": "open calculator"}]))
+            self.assertEqual(self.ask(kind="templates-list")["items"], first["items"])
+            execute.assert_not_called()
+
     def test_static_studio_and_existing_routes(self):
         status, html = self.request(route='/')
         self.assertEqual(status, 200)

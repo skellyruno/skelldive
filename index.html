@@ -35,8 +35,11 @@
 <button type="button" id="speech-review">Review transcript</button>
 <p id="speech-review-result" role="status" aria-live="polite"></p></details><small>PRACTICE BOARD · NO DESKTOP ACCESS</small><div id="boardCanvas"><h3 id="boardTitle">Untitled</h3><div class="row"><button id="boardSelect" aria-pressed="false">Title</button><button id="boardStar" aria-pressed="false">Star</button><button id="boardColor" aria-pressed="false">Color</button><button id="boardReset">Reset board</button><button id="boardShowHint" aria-pressed="false">Show coach hint</button></div><div id="boardHint" role="status" hidden></div></div><p>Try a named-input workflow on this simulated board. It never controls Windows.</p><div class="row"><button id="boardDemo">Load example</button><button id="boardPrepare">Prepare board run</button><button id="boardRun" hidden>Run on board</button></div><div class="row" id="boardFields"></div>
 <div id="boardLibrary" class="row"><label class="file">Review draft workflows<input id="legacy-workflows" type="file" accept=".json,application/json"></label><label id="legacy-pick-label" hidden>Reviewed draft workflow <select id="legacy-pick"><option value="">None selected</option></select></label><button id="legacy-load" hidden disabled>Load for practice</button>
+<button id="legacy-save-ready" type="button" hidden disabled>Save all compatible</button>
+<button id="board-export-templates" type="button" disabled>Export saved templates</button>
 <label>Template name <input id="boardSaveName" maxlength="48"></label>
 <button id="boardSave">Save template</button>
+<label>Filter saved templates <input id="board-template-filter" type="search" maxlength="48"></label>
 <label>Saved templates <select id="boardSaved"><option value="">None selected</option></select></label>
 <button id="boardLoad" disabled>Load template</button><button id="boardDelete" disabled>Delete template</button>
 </div><div id="legacy-status" role="status"></div><div id="boardStatus" role="status"></div></div></section><div id="result" aria-live="polite"></div><footer><small>SKELLY &nbsp; / &nbsp; WINDOWS PREVIEW</small> &nbsp; · &nbsp; Win + H for dictation &nbsp; · &nbsp; Esc clears a pending review</footer></main>

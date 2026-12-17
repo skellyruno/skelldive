@@ -58,3 +58,5 @@ Chromium at 390px exercised all four UI statuses with intercepted catalog respon
 - **Draft 2:** Practice → Try a voice transcript lets you paste text and preview request, ignore or stop. Adapted OpenSkydive `Sources/OpenSkydive/SpeechIntent.swift` (SHA-256 `59298912a10fafc9fa644ba927ef6198dfae3c32119b02e0462e2370a47bbb9e`) including whole-word wake addressing, polite requests and explicit stop phrases, with a separate simulated push-to-talk mode. It neither recognizes audio nor routes text to the command engine. No microphone, locale auto-detection, speaker identification or live voice dispatch is included.
 
 56 automated checks passed (42 Node, 14 Python). Chromium verified the transcript preview at 390px, state clearing on exit, and no transmission of transcript text. The Windows focus behavior was tested against a mocked window; actual Windows launch is unverified.
+
+The Practice importer now has a [bulk migration and export round trip](DRAFT_COMPATIBILITY.md#consolidate-compatible-workflows-in-one-pass). Full draft parity is still open.

@@ -35,20 +35,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             self.connection.settimeout(8)
             n=int(self.headers['Content-Length'])
-            if not 0<n<24000:
+            if not 0<n<=65536:
                 return self.send_error(400)
             data=json.loads(self.rfile.read(n))
             srv.last=time.monotonic()
             kind=data.get('kind','ask')
+            if n>=24000 and kind!='templates-import':
+                return self.send_error(400)
             if kind=='ping':
                 return self.send({})
-            if kind in ('templates-list','templates-save','templates-delete'):
+            if kind in ('templates-list','templates-save','templates-delete','templates-import'):
                 try:
+                    batch=None
+                    if kind=='templates-import':
+                        batch=srv.templates.import_reviewed(data.get('entries'))
                     if kind=='templates-save':
                         srv.templates.save(data.get('name'),data.get('source'))
                     elif kind=='templates-delete':
                         srv.templates.remove(data.get('id'))
-                    return self.send({'items':srv.templates.list()})
+                    return self.send({'items':srv.templates.list(), **({'batch':batch} if batch is not None else {})})
                 except TemplateError as exc:
                     return self.send({'error':str(exc)})
                 except OSError:

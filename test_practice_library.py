@@ -37,3 +37,45 @@ class LibraryTests(unittest.TestCase):
         (self.path / ("1" * 32 + ".json")).write_text('[]')
         (self.path / ("2" * 32 + ".json")).write_text('{"version":1, "name":"test", "source":"open remote"}')
         self.assertEqual(len(self.library.list()), 1)
+
+    def test_batch_keeps_existing_versions_and_validates_before_writing(self):
+        original = self.library.save("Keeper", "click Star")
+        results = self.library.import_reviewed([
+            {"name": "KEEPER", "source": "click Star"},
+            {"name": "keeper", "source": "click Color"},
+            {"name": "New", "source": DEMO},
+        ])
+        self.assertEqual(results, {"added": 1, "duplicates": 1, "conflicts": 1})
+        reloaded = PracticeLibrary(self.path)
+        self.assertEqual(reloaded.list()[0], original)
+        self.assertEqual(reloaded.list()[1]["source"], DEMO)
+        with self.assertRaises(TemplateError):
+            self.library.import_reviewed([
+                {"name": "Valid", "source": DEMO},
+                {"name": "Invalid", "source": "type private value"},
+            ])
+        self.assertEqual(len(reloaded.list()), 2)
+
+    def test_lack_of_batch_capacity_never_overwrites_or_partially_imports(self):
+        self.library.import_reviewed([{"name": f"Test {n}", "source": DEMO} for n in range(63)])
+        with self.assertRaises(TemplateError):
+            self.library.import_reviewed([{"name": f"Extra {n}", "source": DEMO} for n in range(2)])
+        self.assertEqual(len(self.library.list()), 63)
+
+    def test_failed_second_write_rolls_back_this_batch_only(self):
+        from unittest.mock import patch
+        first = self.library.save("Already saved", DEMO)
+        write = self.library._write_template
+
+        def flaky(name, source):
+            if name == "Broken storage":
+                raise OSError("synthetic write failure")
+            return write(name, source)
+
+        with patch.object(self.library, "_write_template", side_effect=flaky):
+            with self.assertRaises(OSError):
+                self.library.import_reviewed([
+                    {"name": "Batch started", "source": DEMO},
+                    {"name": "Broken storage", "source": DEMO},
+                ])
+        self.assertEqual(self.library.list(), [first])

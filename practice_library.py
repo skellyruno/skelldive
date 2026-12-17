@@ -81,18 +81,56 @@ class PracticeLibrary:
                 raise TemplateError("That name is already saved. Choose another name.")
             if len(self._files()) >= MAX_TEMPLATES:
                 raise TemplateError("The 64-template limit is reached.")
-            self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-            key = uuid.uuid4().hex
-            fd, next_path = tempfile.mkstemp(prefix=".template-", dir=self.directory)
+            return self._write_template(name, source)
+
+    def _write_template(self, name, source):
+        self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        key = uuid.uuid4().hex
+        fd, next_path = tempfile.mkstemp(prefix=".template-", dir=self.directory)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump({"version": 1, "name": name, "source": source}, f, ensure_ascii=False)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(next_path, self.directory / (key + ".json"))
+        finally:
+            Path(next_path).unlink(missing_ok=True)
+        return {"id": key, "name": name, "source": source}
+
+    def import_reviewed(self, entries):
+        """Append only validated board templates. Never overwrite a saved name."""
+        if not isinstance(entries, list) or not 1 <= len(entries) <= MAX_TEMPLATES:
+            raise TemplateError("Choose 1–64 reviewed templates.")
+        normalized = []
+        for entry in entries:
+            if not isinstance(entry, dict) or set(entry) != {"name", "source"}:
+                raise TemplateError("Invalid template entry.")
+            normalized.append(normalize_template(entry["name"], entry["source"]))
+        with self.lock:
+            names = {e["name"].casefold(): e["source"] for e in self.list()}
+            pending = []
+            duplicates = conflicts = 0
+            for name, source in normalized:
+                key = name.casefold()
+                if key in names:
+                    if names[key] == source:
+                        duplicates += 1
+                    else:
+                        conflicts += 1
+                    continue
+                names[key] = source
+                pending.append((name, source))
+            if len(self._files()) + len(pending) > MAX_TEMPLATES:
+                raise TemplateError("Not enough room in the 64-template library. Nothing imported.")
+            created = []
             try:
-                with os.fdopen(fd, "w", encoding="utf-8") as f:
-                    json.dump({"version": 1, "name": name, "source": source}, f, ensure_ascii=False)
-                    f.flush()
-                    os.fsync(f.fileno())
-                os.replace(next_path, self.directory / (key + ".json"))
-            finally:
-                Path(next_path).unlink(missing_ok=True)
-            return {"id": key, "name": name, "source": source}
+                for name, source in pending:
+                    created.append(self._write_template(name, source))
+            except OSError:
+                for entry in created:
+                    (self.directory / (entry["id"] + ".json")).unlink(missing_ok=True)
+                raise
+            return {"added": len(created), "duplicates": duplicates, "conflicts": conflicts}
 
     def remove(self, key):
         if not isinstance(key, str) or not KEY.fullmatch(key):

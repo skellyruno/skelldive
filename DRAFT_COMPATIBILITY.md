@@ -28,3 +28,11 @@ Practice can now **Save all compatible** after reviewing an Opensky or Opendive 
 Filter saved templates by name as the library grows. **Export saved templates** downloads a version-1 workflow file that can be reviewed and restored the same way. It includes template names and board steps, not local IDs, entered values, logs, private audio, or desktop actions. Export prompts for confirmation, and the result is plaintext.
 
 60 automated tests passed (42 Node, 18 Python). At 390px, Chromium exercised preview of a mixed archive, one-request import, search, downloaded JSON, and idempotent re-import through the real loopback API. No original draft files were modified. This finishes a portability path for the Practice subset, not parity for all six drafts. Native Windows remains unverified.
+
+### Combine separate template files into one library
+
+In **Practice → Review draft workflow files**, select multiple Opensky, Opendive or SkellDive exports together. **Download combined library** writes a single portable, version-1 JSON file with individually selectable templates. Compatible copies with the same name and action sequence are deduplicated; differing templates with the same name get a numbered suffix. The review shows unsupported entries, unreadable files and entries over capacity. It never overwrites original files or executes commands. **Save all compatible** is optional and keeps previously saved names.
+
+The file picker accepts up to 16 source files, 64 KiB each, with as many as 64 compatible templates in one output. Merge runs in the browser; local saving sends only the validated Practice subset to the loopback service. Live workflows and entered values are not included. The six-draft source archive includes workflow code and fixtures, not the owner's per-user saved workflow catalogs.
+
+65 automated checks passed (47 Node, 18 Python). Chromium verified selecting both original formats together, deduplication, numbered conflict names, and downloading and re-importing the real combined JSON without sending imported text to the server. Windows remains unverified.

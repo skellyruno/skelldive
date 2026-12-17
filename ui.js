@@ -121,23 +121,30 @@ function clearLegacyReview(){
  $('legacy-pick').replaceChildren(new Option('None selected',''))
  $('legacy-pick-label').hidden=true;$('legacy-load').hidden=true;$('legacy-load').disabled=true
  $('legacy-save-ready').hidden=true;$('legacy-save-ready').disabled=true
+ $('legacy-export-combined').hidden=true;$('legacy-export-combined').disabled=true
  $('legacy-status').textContent=''
 }
 $('legacy-workflows').onchange=async e=>{
- const file=e.target.files[0];e.target.value='';if(!file)return
+ const files=[...e.target.files];e.target.value='';if(!files.length)return
  clearLegacyReview();const current=legacyGeneration
- try{
-  if(file.size>65536)throw Error('The draft workflow file exceeds 64 KiB.')
-  const review=reviewLegacyPractice(JSON.parse(await file.text()),compileBoard)
+ if(files.length>16){$('legacy-status').textContent='Choose up to 16 workflow files at a time.';return}
+ const reviews=[]
+ let invalid=0
+ for(const file of files){
+  try{
+   if(file.size>65536)throw Error()
+   reviews.push(reviewLegacyPractice(JSON.parse(await file.text()),compileBoard,{allowDuplicateNames:true}))
+  }catch{invalid++}
   if(current!==legacyGeneration||tab!==2)return
-  legacyReview=review.entries.filter(x=>x.source!==null)
-  const skipped=review.entries.filter(x=>!x.source)
-  $('legacy-status').textContent=review.format+': '+legacyReview.length+' ready for simulation, '+skipped.length+' not imported. Nothing saved or executed.'
-    +(skipped.length?' '+skipped.slice(0,5).map(x=>x.name+' ('+x.issue+')').join('; ')+'.':'')
-  for(const [i,e] of legacyReview.entries())$('legacy-pick').append(new Option(e.name,String(i)))
-  $('legacy-pick-label').hidden=!legacyReview.length;$('legacy-load').hidden=!legacyReview.length
-  $('legacy-save-ready').hidden=!legacyReview.length;templateButtons()
- }catch(err){if(current===legacyGeneration&&tab===2)$('legacy-status').textContent=err instanceof SyntaxError?'Could not read this draft workflow JSON.':err.message}
+ }
+ const merged=combinePracticeReviews(reviews)
+ legacyReview=merged.entries
+ $('legacy-status').textContent=files.length+' file(s): '+legacyReview.length+' ready · '+merged.duplicates+' duplicate(s) · '+merged.renamed+' renamed · '+merged.unsupported+' unsupported · '+invalid+' unreadable.'
+  +(merged.overflow?' '+merged.overflow+' over the 64-template limit; those are not included.':'')
+  +' Nothing saved or executed.'
+ for(const [i,e] of legacyReview.entries())$('legacy-pick').append(new Option(e.name,String(i)))
+ $('legacy-pick-label').hidden=!legacyReview.length;$('legacy-load').hidden=!legacyReview.length
+ $('legacy-save-ready').hidden=!legacyReview.length;$('legacy-export-combined').hidden=!legacyReview.length;templateButtons()
 }
 $('legacy-pick').onchange=()=>{$('legacy-load').disabled=$('legacy-pick').value===''}
 $('legacy-load').onclick=()=>{
@@ -155,6 +162,7 @@ function templateButtons(){
  $('boardLoad').disabled=templateBusy||!selected
  $('boardDelete').disabled=templateBusy||!selected
  $('legacy-save-ready').disabled=templateBusy||!legacyReview.length
+ $('legacy-export-combined').disabled=templateBusy||!legacyReview.length
  $('board-export-templates').disabled=templateBusy||!boardTemplates.length
 }
 function renderBoardTemplates(){
@@ -193,15 +201,16 @@ $('legacy-save-ready').onclick=()=>{
  if(window.confirm('Save '+entries.length+' compatible template(s) locally? Existing names won’t be overwritten.'))
   loadBoardTemplates('templates-import',{entries})
 }
-$('board-export-templates').onclick=()=>{
- if(templateBusy||!boardTemplates.length)return
- if(!window.confirm('Export saved template names and steps to a file? Bound field values aren’t included.'))return
- const workflows=boardTemplates.map(({name,source})=>({name,lines:source.split(';').map(x=>x.trim())}))
- const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,workflows},null,2)],{type:'application/json'}))
+function downloadPracticeLibrary(entries){
+ if(templateBusy||!entries.length)return
+ if(!window.confirm('Download template names and steps as plain text JSON? Entered field values aren’t included.'))return
+ const url=URL.createObjectURL(new Blob([JSON.stringify(practiceExport(entries),null,2)],{type:'application/json'}))
  const link=document.createElement('a')
  link.href=url;link.download='SkellDive-practice-templates.json';link.click()
  setTimeout(()=>URL.revokeObjectURL(url),3000)
 }
+$('board-export-templates').onclick=()=>downloadPracticeLibrary(boardTemplates)
+$('legacy-export-combined').onclick=()=>downloadPracticeLibrary(legacyReview)
 $('boardSaved').onchange=templateButtons
 $('boardSave').onclick=()=>{
  try{compileBoard(field.value);if(!$('boardSaveName').value.trim())throw Error('Enter a template name.');loadBoardTemplates('templates-save',{name:$('boardSaveName').value,source:field.value})}

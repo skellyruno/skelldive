@@ -62,3 +62,5 @@ Chromium at 390px exercised all four UI statuses with intercepted catalog respon
 The Practice importer now has a [bulk migration and export round trip](DRAFT_COMPATIBILITY.md#consolidate-compatible-workflows-in-one-pass). Full draft parity is still open.
 
 Draft 3 and Draft 5 support-text privacy now share the Studio file-review workflow with Draft 3 screenshot privacy. See [local support text review](SCREENSHOT_PRIVACY.md#local-support-text-review-drafts-3-and-5).
+
+Practice can now [combine several source template files in one review](DRAFT_COMPATIBILITY.md#combine-separate-template-files-into-one-library) and download one portable library without local installation.

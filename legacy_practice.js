@@ -1,6 +1,6 @@
 // Draft 1 Opensky's {name: lines} and Draft 3 Opendive's v1
 // {workflows: [{name, lines}]} are imported as DATA into Practice only.
-function reviewLegacyPractice(value, compile){
+function reviewLegacyPractice(value, compile, {allowDuplicateNames=false}={}){
   if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Use a draft workflows JSON object.')
   let format, entries
   if(Object.hasOwn(value,'workflows')){
@@ -21,7 +21,7 @@ function reviewLegacyPractice(value, compile){
     result.push(state)
     if(display!==name||!name){state.issue='Unsupported name';continue}
     const key=name.toLowerCase()
-    if(seen.has(key)){state.issue='Duplicate workflow name';continue}
+    if(seen.has(key)&&!allowDuplicateNames){state.issue='Duplicate workflow name';continue}
     seen.add(key)
     if(!Array.isArray(lines)||!lines.length||lines.length>12){
       state.issue='Practice needs 1–12 steps';continue
@@ -38,3 +38,34 @@ function reviewLegacyPractice(value, compile){
   return {format,entries:result}
 }
 if(typeof module!=='undefined')module.exports={reviewLegacyPractice}
+
+// Review several exported libraries as one, preserving separately selectable workflows.
+function combinePracticeReviews(reviews, max=64){
+ const seen=new Map(), entries=[]
+ const stats={duplicates:0,renamed:0,unsupported:0,overflow:0}
+ for(const {entries:records} of reviews)for(const row of records){
+  if(row.source===null){stats.unsupported++;continue}
+  const base=row.name, key=base.normalize('NFKC').toLowerCase()
+  const canonical=row.source.split(';').map(s=>s.trim().replace(/^[^{]+/,v=>v.toLowerCase())).join(';')
+  const known=seen.get(key)||new Set()
+  if(known.has(canonical)){stats.duplicates++;continue}
+  if(entries.length>=max){stats.overflow++;continue}
+  let name=base, slug=key, n=2
+  if(known.size){
+   do{
+    const suffix=' ('+(n++)+')'
+    name=base.slice(0,48-suffix.length).trimEnd()+suffix
+    slug=name.normalize('NFKC').toLowerCase()
+   }while(seen.has(slug))
+   stats.renamed++
+  }
+  known.add(canonical);seen.set(key,known)
+  if(slug!==key)seen.set(slug,new Set([canonical]))
+  entries.push({name,source:row.source})
+ }
+ return {entries,...stats}
+}
+function practiceExport(entries){
+ return {version:1,workflows:entries.map(({name,source})=>({name,lines:source.split(';').map(s=>s.trim())}))}
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{combinePracticeReviews,practiceExport})

@@ -3,6 +3,7 @@ const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const {spawn}=require('node:child_process')
 const path=require('node:path')
+const fs=require('node:fs')
 function makeWave(){
  const frames=24000, b=Buffer.alloc(44+frames*2)
  for(const [p,x] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[36,'data']])b.write(x,p)
@@ -17,14 +18,14 @@ function makeWave(){
  let browser
  try{
   const url=(await new Promise((res,rej)=>{server.stdout.once('data',res);server.once('error',rej);server.once('exit',c=>rej(Error('Server exited '+c)))})).toString().trim()
-  browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN})
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,args:process.env.CHROMIUM_SINGLE_PROCESS?['--no-sandbox','--single-process','--no-zygote']:[]})
   const p=await browser.newPage({viewport:{width:390,height:844}}),errors=[],posts=[]
   p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{if(r.method()==='POST')posts.push(r.postData())})
   await p.goto(url);await p.getByRole('button',{name:'Practice',exact:true}).click()
   const before=posts.length
-  const file=p.getByLabel('Review draft workflows')
+  const file=p.getByLabel('Review draft workflow files')
   await file.setInputFiles({name:'workflows.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({Vocal:['click Title','type {{project}}','click Star','expect Starred'],Private:['type do not show this string']}))})
-  await p.getByText(/Opensky: 1 ready for simulation, 1 not imported/).waitFor()
+  await p.getByText(/1 file\(s\): 1 ready.*1 unsupported/).waitFor()
   assert.equal(await p.getByText('do not show this string').count(),0)
   await p.getByLabel('Reviewed draft workflow').selectOption({label:'Vocal'})
   await p.getByRole('button',{name:'Load for practice'}).click()
@@ -33,8 +34,24 @@ function makeWave(){
   await p.getByRole('button',{name:'Run on board'}).click()
   await p.getByText('1 board check(s) passed. No desktop action taken.').waitFor()
   assert.ok(posts.slice(before).every(raw=>['templates-list','ping'].includes(JSON.parse(raw).kind)))
-  await file.setInputFiles({name:'opendive.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:1,workflows:[{name:'Color',lines:['click Color','expect Purple']},{name:'Skip launch',lines:['open calculator']}]}))})
-  await p.getByText(/Opendive v1: 1 ready for simulation, 1 not imported/).waitFor()
+  const draftFile=(name,data)=>({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
+  await file.setInputFiles([
+   draftFile('opensky.json',{Vocal:['click Title','type {{project}}'],Color:['click Color','expect Purple']}),
+   draftFile('opendive.json',{version:1,workflows:[
+    {name:'Vocal',lines:['click Title','type {{project}}']},
+    {name:'Color',lines:['expect Green']},
+    {name:'Skip launch',lines:['open calculator']}
+   ]})
+  ])
+  await p.getByText(/2 file\(s\): 3 ready.*1 duplicate.*1 renamed.*1 unsupported/).waitFor()
+  p.on('dialog',d=>d.accept())
+  const [download]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'Download combined library'}).click()])
+  const payload=JSON.parse(fs.readFileSync(await download.path(),'utf8'))
+  assert.deepEqual(payload.workflows.map(x=>x.name),['Vocal','Color','Color (2)'])
+  assert.equal(JSON.stringify(payload).includes('calculator'),false)
+  await file.setInputFiles(draftFile('combined.json',payload))
+  await p.getByText(/1 file\(s\): 3 ready.*0 duplicate/).waitFor()
+  assert.ok(posts.slice(before).every(raw=>['templates-list','ping'].includes(JSON.parse(raw).kind)))
   await p.getByRole('button',{name:'Studio',exact:true}).click()
   assert.equal(await p.locator('#legacy-pick option').count(),1)
   await p.getByLabel('A · Reference WAV').setInputFiles({name:'regions.wav',mimeType:'audio/wav',buffer:makeWave()})

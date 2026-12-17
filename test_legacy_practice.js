@@ -21,3 +21,22 @@ test('invalid version and inline new command separators rejected',()=>{
  const r=reviewLegacyPractice({Name:['click Title; click Star'],Bad:['click Title\nclick Star']},compileBoard)
  a.ok(r.entries.every(x=>x.source===null))
 })
+
+test('combine file formats, dedupe matching names, preserve different templates and re-import',()=>{
+ const {combinePracticeReviews,practiceExport}=require('./legacy_practice')
+ const first=reviewLegacyPractice({Mix:['click Title','type {{Project}}'],Invalid:['open calculator']},compileBoard)
+ const second=reviewLegacyPractice({version:1,workflows:[
+  {name:'mix',lines:['click title','type {{Project}}']},
+  {name:'Mix',lines:['click Title','type {{project}}']},
+  {name:'Color',lines:['click Color','expect Purple']}]},compileBoard)
+ // Review rejects duplicate names within a single original file; use the
+ // conflicting variant from a separate export instead.
+ const third=reviewLegacyPractice({mix:['click Title','type {{project}}']},compileBoard)
+ const combined=combinePracticeReviews([first,second,third])
+ a.deepEqual(combined.entries.map(x=>x.name),['Mix','Color','mix (2)'])
+ a.equal(combined.duplicates,1)
+ a.equal(combined.renamed,1)
+ a.equal(combined.unsupported,2)
+ a.deepEqual(reviewLegacyPractice(practiceExport(combined.entries),compileBoard).entries.map(({name,source})=>({name,source})),combined.entries)
+ a.equal(combinePracticeReviews([first,second],1).overflow,1)
+})

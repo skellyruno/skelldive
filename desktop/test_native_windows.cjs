@@ -1,0 +1,104 @@
+/* Exercise the exact portable SkellDive.exe on a Windows desktop. */
+const { _electron } = require('playwright-core')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+
+async function run() {
+  const exe = path.resolve(process.argv[2])
+  const scale = process.argv[3] || '1.25'
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'skelldive-native-'))
+  const app = await _electron.launch({
+    executablePath: exe, cwd:path.dirname(exe),
+    args:['--user-data-dir='+profile,'--force-device-scale-factor='+scale,
+      '--force-renderer-accessibility','--use-fake-device-for-media-stream']
+  })
+  try {
+    const bar = await app.firstWindow()
+    const barWindow = await app.browserWindow(bar)
+    const errors = []
+    bar.on('pageerror', error => errors.push(error.message))
+    const prompt = bar.locator('#prompt')
+    await prompt.fill('Skell Master crackling')
+    await prompt.press('Enter')
+    await bar.locator('#reply strong').first().waitFor()
+    await prompt.press('Escape')
+    await bar.locator('#sheet').waitFor({state:'hidden'})
+    await prompt.fill('open calculator')
+    await prompt.press('Enter')
+    await bar.locator('#approve').waitFor()
+    await bar.locator('#cancel').click()
+    await bar.getByText('No action taken.').waitFor()
+    if (await bar.locator('#hide').isVisible()) {
+      await bar.locator('#hide').click()
+      assert.equal(await barWindow.evaluate(win=>win.isVisible()),false)
+      await app.evaluate(({app})=>app.emit('activate'))
+      await bar.locator('#sheet').waitFor({state:'hidden'})
+    }
+    await prompt.fill('Find local guides for Skell Master')
+    const opens = app.waitForEvent('window')
+    await prompt.press('Tab')
+    await bar.locator('#workspace').focus()
+    await bar.locator('#workspace').press('Enter')
+    const workspace = await opens
+    workspace.on('pageerror', error => errors.push(error.message))
+    await workspace.locator('#flow-task').waitFor()
+    assert.equal(await workspace.locator('#flow-task').inputValue(),'Find local guides for Skell Master')
+    await workspace.getByText(/Suggested: Search Skelly guides/).waitFor()
+    const win = await app.browserWindow(workspace)
+    await win.evaluate(window=>window.setSize(390,490))
+    assert.ok(await workspace.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    assert.ok(Math.abs(await workspace.evaluate(()=>devicePixelRatio)-Number(scale))<0.05)
+
+    // Capture uses a synthetic Chromium input with real Windows Electron permission IPC.
+    await workspace.getByText('Record a local voice note',{exact:true}).click()
+    await workspace.locator('#voice-start').click()
+    await workspace.getByText(/Recording locally/).waitFor({timeout:8000})
+    await workspace.waitForTimeout(400)
+    await workspace.locator('#voice-stop').click()
+    await workspace.locator('#voice-save').waitFor()
+    assert.match(await workspace.locator('#voice-save').getAttribute('href'),/^blob:http:\/\/127\.0\.0\.1:/)
+    await workspace.locator('#voice-clear').click()
+    await workspace.locator('#voice-playback').waitFor({state:'hidden'})
+    await workspace.locator('#voice-start').click()
+    await workspace.getByText(/Recording locally/).waitFor({timeout:8000})
+    await workspace.keyboard.press('Escape')
+    await workspace.locator('#voice-start').waitFor()
+    assert.equal(await workspace.locator('#voice-stop').isDisabled(),true)
+
+    await workspace.getByRole('button',{name:'Desktop',exact:true}).click()
+    const target = await app.evaluateHandle(({BrowserWindow})=>{
+      const window = new BrowserWindow({width:330,height:225,title:'Synthetic accessibility target'})
+      window.loadURL('data:text/html,<title>Synthetic accessibility target</title><button>Example control</button>')
+      return window
+    })
+    await workspace.getByRole('button',{name:'windows',exact:true}).click()
+    const row = workspace.locator('.window-row').filter({hasText:'Synthetic accessibility target'})
+    await row.waitFor()
+    await target.evaluate(window=>window.setTitle('Changed synthetic accessibility target'))
+    await row.getByRole('button',{name:/Inspect window/}).click()
+    await workspace.getByText('Window changed. Refresh windows.').waitFor()
+    await workspace.getByRole('button',{name:'windows',exact:true}).click()
+    const freshRow = workspace.locator('.window-row').filter({hasText:'Changed synthetic accessibility target'})
+    await freshRow.getByRole('button',{name:/Inspect window/}).click()
+    await workspace.getByText('Visible labels',{exact:true}).waitFor()
+    await workspace.getByText(/Example control/).waitFor()
+    await target.evaluate(window=>window.destroy())
+    const closed = workspace.waitForEvent('close')
+    await win.evaluate(window=>window.close())
+    await closed
+    const reopens = app.waitForEvent('window')
+    await bar.locator('#workspace').click()
+    await (await reopens).locator('#flow-task').waitFor()
+    const exit = new Promise(resolve=>app.process().once('exit',resolve))
+    await bar.locator('#quit').click()
+    assert.equal(await exit,0)
+    assert.deepEqual(errors,[])
+    console.log('Portable Windows smoke passed at '+scale+': bar, keyboard, cancel, Workspace intake, microphone stop/discard/interrupt, fresh/stale UIA, re-open and exit')
+  } finally {
+    await app.close().catch(()=>{})
+    fs.rmSync(profile,{recursive:true,force:true,maxRetries:8,retryDelay:200})
+  }
+}
+run().catch(error=>{console.error(error);process.exitCode=1})

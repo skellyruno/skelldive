@@ -1,37 +1,51 @@
 # One SkellDive workflow
 
-**Start in the floating bar or Workspace → Workflow. Describe the task → choose a tool → review before acting → use or save the result.** This is one product path, not one large macro or a collection of template files. A task only visits the tools it needs. The existing tools remain accessible, but you no longer have to start by guessing which draft or app to use.
+Start in the floating bar or Workspace → Workflow. Describe the task, choose a tool, review the proposed work, then use or save the result. Opening Workspace can carry the bar’s draft into Workflow without submitting it. Knowledge is read-only. Desktop focus requires separate confirmation. Practice changes a simulated board. Studio works on explicitly selected files or pasted data.
 
-Suggestions run locally from the typed task, don't execute or send it, and can be ignored. Knowledge search is a separate, read-only route, even for text that looks like a desktop command. Desktop inspection still uses numbered windows and independent confirmation. Practice only changes a simulated board. Studio only checks user-selected files or pasted notes. Local-model generation is still an explicit choice, not a stepping stone to execution.
+## Source inventory
 
-## One coverage list, including current SkellDive
+The supplied archive contained the original inner ZIP with SHA-256 e3c4a79b24aa277740614f194cf2fb01dc543a7da7335e712d0aa90e04269eaf. CRC verification passed. Source, tests, and handoff material were reviewed across all six trees. Source paths below are relative to each numbered tree. The private archive and working copies stay outside the public branch.
 
-| Stage | Capability | Origin | State in the current workflow |
+| Draft | Files | Under test folders | Handoff and architecture |
+| --- | ---: | ---: | --- |
+| 1 Opensky | 528 | 73 | docs/cli.md, docs/local.md, docs/fast-voice.md, docs/benchmarks/ |
+| 2 OpenSkydive | 185 | 21 | docs/ARCHITECTURE.md, docs/GUIDE.md, docs/TESTING.md |
+| 3 Opendive | 171 | 9 | docs/PLAN.md, docs/security.md, docs/RELEASE_CHECKLIST.md |
+| 4 LocalDive | 259 | 79 | docs/architecture.md, docs/duplex.md, docs/voice.md, docs/safety.md |
+| 5 Freefall | 747 | 345 | clients/README.md, protocol/README.md, docs/release-notes/ |
+| 6 Altitude | 28 | 1 | docs/REPORT.md, docs/research.md, Sources/altitude-tests/ |
+
+## Master capability list
+
+| Capability | Original location | SkellDive location | Status |
 | --- | --- | --- | --- |
-| Start | Floating bar, drag and expand, shortcut and Workspace | Draft 1 + SkellDive | Connected; native Windows verification not done for this update |
-| Start | Preserve focus during initial Windows reveal | Draft 1 | Adapted; mocked window verified |
-| Start | Pasted transcript request/ignore/stop | Draft 2 | Connected in Practice; no microphone or speech recognition |
-| Choose | Local command vocabulary and target/label helpers | Drafts 1, 4 + SkellDive | Existing, with bounded routing and read-only guide search |
-| Choose | Local Ollama catalog status | Draft 4 | Connected; inventory only, not inference qualification |
-| Choose | Skelly reference search and local notes | SkellDive | Connected; searches are distinct from desktop reviews |
-| Review | Visible windows and labels, expiring focus approval | Draft 3 + SkellDive | Connected; native Windows verification open |
-| Review | Practice board, named fields, Coach and assertions | Drafts 1, 2, 3 | Connected; all simulation stays in the app |
-| Review | Screenshot blackout and optional OCR sidecar text search | Draft 3 | Connected; no new screen capture or OCR runtime |
-| Review | Support-text cleanup and private startup environment | Drafts 3, 5 | Connected; text rules are best effort, startup test is Linux |
-| Review | WAV speech boundaries | Draft 2 | Connected for chosen WAVs; estimates activity, not words |
-| Review | WAV summaries/A–B and static VST3 file inspection | SkellDive | Connected; not LUFS measurement or real host verification |
-| Finish | Combine older Practice files and export safe template recipes | Drafts 1, 3 + SkellDive | Connected; optional, not the main workflow |
-| Finish | Metadata-only support report | Draft 5 | Connected via Desktop |
-| Finish | Stream local-model replies with bounded recent turn history | Draft 6 + SkellDive | Adapted; exact model readiness and native parity unverified |
-| Not imported | Live desktop workflow replay and automatic action sequences | Drafts 1, 3, 4, 5, 6 | Not wired into the unified route; no unattended control introduced |
-| Not imported | Native overlays and accessibility/display parity across platforms | Drafts 1–5 | Partial existing pieces only; platform-specific ports and real host validation open |
-| Not imported | Native mic, offline transcription/voice providers and real audio device integration | Drafts 1–6 | WAV analysis and transcript preview don't replace these |
-| Not imported | Full Swift runtime, drawing/action streaming, desktop companions, updater and related persistence | Drafts 1, 2, 5, 6 | Retained in originals where present; not claimed here |
+| Floating bar, placement, expand, tray, hotkey and Workspace | 1 app/bar-bounds.js, app/bar.js, app/hotkey.js, app/visibility.js | desktop/main.js, desktop/bar*.js, desktop/workspace-preload.js | Adapted. Native bar and Workspace benchmarked. Physical drag, global shortcut and multi-monitor checks remain. |
+| Task intake, local guidance and command vocabulary | 1 app/commands.js and app/shortcuts.js, 2 Sources/OpenSkydive/Commands.swift, 4 src/localdive/agent/, SkellDive Workflow | unified_workflow.js, ui.js, core.py, localdive/agent/ | Verified local suggestions, separate read-only queries, seven-language grammar and no submission on tool choice. |
+| Documentation, project notes and local retrieval | 5 src/freefall/app_notes.py and app/Tests/FreefallCoreTests/GuideParserTests.swift, current SkellDive | core.py, knowledge.md | Verified Markdown notes, ranking, typo lookup and explicit reload. Automatic project discovery remains open. |
+| Visible windows and accessible names | 1 app/controls/windows.js, 2 Sources/OpenSkydive/ExactLabel.swift and ControlRoles.swift, 3 native/windows/, 4 src/localdive/perception/windows.py | core.py, inspect.ps1, controls.js | Adapted. Freshness uses the selected window handle, PID and title. Protected windows, display configurations and native provider coverage remain open. |
+| Review, cancel, expiry and focus | 1 app/controls/review.js, 2 Sources/OpenSkydive/Session.swift, 3 src/core/review.ts and frameGuard.ts, 5 src/freefall/act/focus.py | core.py, ui.js, desktop/bar.js | Verified token isolation, one-use confirmation and stale snapshot rejection. The OS controls focus permission. |
+| Named-field simulator, assertion evidence and Coach | 1 app/workflows.js, 2 Sources/OpenSkydive/AnnotationLayout.swift, 3 src/core/verifier.ts | practice.js, practice_syntax.json, practice_library.py, practice_verify.js, practice_annotation.js | Verified simulated board and shared command grammar. |
+| Compatible workflow import, merge and export | 1 app/workflows.js, 3 src/core/workflows.ts | legacy_practice.js, practice_library.py | Verified both original formats, compatible combining, local storage and export. Unsupported original steps remain recoverable. |
+| Manual screenshot masking and OCR sidecar | 3 src/core/ocr.ts and frameGuard.ts, 5 src/freefall/privacy.py | image_privacy.js, image_privacy_ui.js | Verified selected PNG blackout and TSV review. Automatic secret-field discovery and live capture remain outside Studio. |
+| Support text redaction, environment minimization and diagnostics | 3 src/core/scrub.ts, 4 src/localdive/doctor.py, 5 src/freefall/redact.py and cli.py | text_privacy.js, desktop/backend.js, diagnostics.py | Verified local preview/export, child environment checks and metadata report. |
+| WAV metrics, A/B and VST3 static inspection | Current SkellDive | studio.js, studio_worker.js, vst_report.js | Verified waveform and PE fixtures. A/B reads bounded ranges on Chromium’s worker. FL Studio loading is open. |
+| WAV speech regions and pasted transcript review | 2 Sources/OpenSkydive/SpeechBoundary.swift and SpeechIntent.swift, 4 src/localdive/voice/commands.py | speech_boundary.js, speech_intent.js | Verified timing and intent classification using selected WAVs or typed text. |
+| Microphone capture and interruptible local review | 1 app/ui.js and app/audio.js, 2 Sources/OpenSkydive/Voice.swift, 3 src/voice/recorder.ts, 5 src/freefall/audio/voice.py | voice_capture.js and Electron permission bridge | Adapted to desktop-only, audio-only capture with visible stop, discard and a short limit. Physical input and Windows permission-denied behavior need hardware qualification. |
+| Offline speech recognition, voice model installation, and device setup | 1 app/whisper.js and app/local-services.js, 2 Sources/OpenSkydive/SpeechSource.swift, 3 src/voice/asr.ts, 4 src/localdive/voice/stt.py and setup.py, 5 src/freefall/audio/local_speech.py, 6 Sources/AltitudeCore/Voice.swift | Retained Freefall speech module; Workspace voice notes lack ASR | Blocked for the Workspace port. Windows needs a pinned redistributable recognizer and model, then consent, audio-to-reviewed-text, unavailable-device and shutdown tests. |
+| Duplex, echo cancellation, speech replies and voice picker | 1 app/realtime.js and app/speech.js, 3 src/voice/aec.ts, 4 src/localdive/voice/echo.py and tts.py, 5 src/freefall/audio/, 6 Sources/AltitudeCore/Voice.swift | No unified route | Offline TTS is not ported. Remote voice providers and continuous duplex are intentionally excluded. |
+| Local model discovery, streamed replies and recent context | 4 src/localdive/doctor.py, 6 Sources/AltitudeCore/Context.swift and Providers.swift, current SkellDive | diagnostics.py, local_generation.py, context_window.js | Verified local endpoint, bounded context, relay metadata filtering and cancellation with synthetic Ollama. A real offline model remains to be qualified. |
+| Grounding, planner engines and calibration | 1 app/local-vision.js and app/minicpm.js, 2 Sources/OpenSkydive/Dexter.swift and ModelProcess.swift, 3 src/core/targeting.ts and localLane.ts, 4 src/localdive/decide/ and grounding/, 5 src/freefall/ | grounding.py coordinates preview, retained legacy console | Partially adapted. Planner model and accuracy parity require pinned native runtimes and independent fixtures. |
+| Pointers, overlays, annotations, display selection | 1 app/overlay.js and app/pointing.js, 2 Sources/OpenSkydive/Overlay.swift and DisplaySession.swift, 4 src/localdive/overlay/, 5 app/ and clients/, 6 Sources/AltitudeApp/Overlay.swift and Annotations.swift | Per-display bar bounds and Practice Coach | Partially adapted. Native screen annotations need a Windows overlay and mixed-DPI qualification. |
+| Provider accounts, key storage and cost UI | 1 app/providers.js, app/login.js and app/settings.js, 3 src/core/keyVault.ts and src/model/, 4 src/localdive/providers/, 5 src/freefall/providers/, 6 Sources/AltitudeCore/Config.swift | Workspace Local AI; legacy Freefall providers separate | Third-party credentials and cloud providers intentionally excluded from the unified local preview. |
+| Native discovery and application launch | 1 app/windows-apps.js and app/headless/open.js, 3 src/core/discovery.ts and src/platform/, 5 src/freefall/act/ | core.py allowlisted apps and folders after confirmation | Partially adapted. Dynamic installed-app discovery needs a curated launcher and native fixtures. |
+| Capture, changed-frame detection and action verification | 2 Sources/OpenSkydive/Glass.swift, 3 src/core/frames.ts, frameDiff.ts and verifier.ts, 5 src/freefall/ | Retained legacy engine and Practice verifier | Partially adapted. Workspace Studio uses selected files. Live privacy parity requires platform capture and masking before any model input. |
+| Exact live replay, headless execution, structured actions and remote companions | 1 app/headless/ and app/workflows.js, 3 src/live.ts and mobile/, 4 integrations/, 5 clients/ and protocol/, 6 Sources/AltitudeCore/Agent.swift | No unified route | Intentionally excluded. No unattended replay, access bypass, remote control, MCP/Hermes or second executor. |
+| Installers, signed updates and managed model downloads | 1 packaging/ and app/updates.js, 3 docs/SIGNING.md, 4 docs/install.md, 5 packaging/ and clients/windows/, 6 scripts/build-app.sh | desktop/package_windows.py | Partially adapted to portable x64 Windows. Signing, installer, updater and model distribution remain open. |
+| Platform alternatives and internationalization | 1 app/i18n.js, app/gnome.js and docs/languages/, 2 docs/GUIDE.md, 3 native/ and src/platform/, 4 docs/i18n/ and src/localdive/a11y/, 5 app/ and clients/ | Current grammar and Windows desktop shell | Partially adapted. Localized UI and macOS/Linux shell and accessibility parity remain open. |
+| Demos, site assets, private exports and separate projects | 1 demo/ and design/, 2 site/ and benchmarks/, 3 site/, 4 docs/brand/, 5 assets/ and benchmarks/, 6 docs/research.md | Synthetic fixtures and public handoff | Intentionally excluded from the shipping app. SkellMind, SkellVision, private chats and model training remain separate. |
 
-This is the active product-level list, not a claim that every source feature is already implemented. Source and provenance remain in [Consolidation](CONSOLIDATION.md), [Import progress](IMPORT_PROGRESS.md), and [Draft compatibility](DRAFT_COMPATIBILITY.md). The six original archives stay intact. SkellMind integration and unrelated knowledge changes remain deferred.
+## Runtime boundaries
 
-## Acceptance
+Electron owns the native windows, permission prompts, tray, hotkey and shutdown. The isolated Workspace and bar renderers own the task, approval and result UI. The Workspace preload carries task intake and an audio-only permission request. Python owns authenticated loopback routing, guide retrieval, template validation/storage and the optional Ollama stream. Windows UI Automation runs in a time-bounded read-only child process. A dedicated Studio worker reads local files, and leaving Studio or canceling terminates that worker.
 
-The Workspace opens to one Workflow start screen. It does not send intake text until the user explicitly submits from a tool; the Studio and Practice choices do not pass intake text into file processing or command fields. The tool choices, returning to Workflow, and fallback behavior are tested.
-
-68 automated checks passed (49 Node and 19 Python). The 390px Chromium smokes covered Workflow navigation, private local suggestions, documentation/action separation, both Studio privacy tools, return and clear, and legacy template rehearsal and speech markers. Real Windows launch remains unverified.
+See [draft compatibility](DRAFT_COMPATIBILITY.md), [privacy checks](SCREENSHOT_PRIVACY.md) and [desktop qualification](DESKTOP.md).

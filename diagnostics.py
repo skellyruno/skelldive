@@ -35,6 +35,14 @@ _MAX_TAGS = 512 * 1024
 _LOCAL_NAME = re.compile(r"[a-zA-Z0-9_.-][a-zA-Z0-9_.:/-]{0,95}")
 
 
+def ollama_port():
+    return _OLLAMA_PORT
+
+
+def local_model_name(value):
+    return isinstance(value, str) and bool(_LOCAL_NAME.fullmatch(value)) and 'cloud' not in value.lower()
+
+
 def local_model_inventory():
     conn = http.client.HTTPConnection("127.0.0.1", _OLLAMA_PORT, timeout=2)
     try:
@@ -54,8 +62,7 @@ def local_model_inventory():
             if not isinstance(item, dict):
                 continue
             name = item.get("name")
-            if (not isinstance(name, str) or not _LOCAL_NAME.fullmatch(name)
-                    or "cloud" in name.lower() or item.get("remote_host")
+            if (not local_model_name(name) or item.get("remote_host")
                     or item.get("remote_model") or name in seen):
                 continue
             models.append(name)

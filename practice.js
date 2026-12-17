@@ -1,15 +1,17 @@
 // Practice Board: local simulation only. No OS, network, or model calls.
 const freshBoard = () => ({title:'Untitled', selected:false, starred:false, accent:false})
 const demoWorkflow = 'click Title; type {{project}}; click Star; expect Starred'
+const boardSyntax = typeof module==='undefined' ? globalThis.practiceSyntax : require('./practice_syntax.json')
+const boardPatterns = Object.entries(boardSyntax.steps).map(([kind,pattern])=>[kind,new RegExp('^(?:'+pattern+')$','i')])
 function compileBoard(input) {
-  if (typeof input !== 'string' || input.length > 1900) throw Error('Use no more than 1,900 characters.')
+  if (typeof input !== 'string' || input.length > boardSyntax.maxSource) throw Error('Use no more than 1,900 characters.')
   const commands = input.split(';').map(x=>x.trim())
-  if (!commands.length || commands.length > 12) throw Error('Use 1–12 steps.')
+  if (!commands.length || commands.length > boardSyntax.maxSteps) throw Error('Use 1–12 steps.')
   return commands.map((s,i)=>{
-    if (/^click (title|star|color)$/i.test(s)) return {kind:'click',key:s.slice(6).toLowerCase()}
-    const field=/^type \{\{([a-z][a-z0-9_]{0,31})\}\}$/i.exec(s)
-    if (field) return {kind:'type',field:field[1]}
-    if (/^expect (starred|unstarred|green|purple)$/i.test(s)) return {kind:'expect',key:s.slice(7).toLowerCase()}
+    for(const [kind,pattern] of boardPatterns){
+      const match=pattern.exec(s)
+      if(match)return kind==='type'?{kind,field:match[1]}:{kind,key:match[1].toLowerCase()}
+    }
     throw Error('Step '+(i+1)+': use click Title/Star/Color, type {{field}}, or expect Starred/Unstarred/Green/Purple.')
   })
 }

@@ -119,6 +119,49 @@ class PreviewTests(unittest.TestCase):
             with patch('diagnostics._OLLAMA_PORT', unused.getsockname()[1]):
                 self.assertEqual(self.ask(kind="models"), {"status": "unreachable", "models": []})
 
+    def test_generation_cancel_closes_the_model_connection_before_first_token(self):
+        started, closed = threading.Event(), threading.Event()
+        request_id = 'a' * 32
+        outcome = []
+
+        class Model(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"models":[{"name":"offline:latest"},{"name":"proxy","remote_host":"remote"}]}')
+
+            def do_POST(self):
+                data = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                if data['model'] != 'offline':
+                    return
+                self.connection.settimeout(3)
+                started.set()
+                if self.rfile.read(1) == b'':
+                    closed.set()
+
+        with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Model) as model:
+            model_thread = threading.Thread(target=model.serve_forever, daemon=True)
+            model_thread.start()
+            try:
+                with patch('diagnostics._OLLAMA_PORT', model.server_port):
+                    self.assertIn('offline model', self.ask('hello', kind='chat', model='proxy')['text'])
+                    request = threading.Thread(target=lambda: outcome.append(self.request(
+                        {'kind':'chat','model':'offline','job':request_id,'q':'hello'})), daemon=True)
+                    request.start()
+                    self.assertTrue(started.wait(2))
+                    self.ask(kind='cancel-generation', job='b' * 32)
+                    self.assertFalse(closed.wait(.1))
+                    self.ask(kind='cancel-generation', job=request_id)
+                    self.assertTrue(closed.wait(1))
+                    request.join(2)
+                    self.assertEqual(outcome, [(200, b'')])
+            finally:
+                model.shutdown()
+                model_thread.join(2)
+
     def test_batch_migration_is_storage_only(self):
         with patch('core.execute') as execute:
             a = {"name": "From older draft", "source": "click Title; type {{project}}"}
@@ -143,7 +186,7 @@ class PreviewTests(unittest.TestCase):
     def test_static_studio_and_existing_routes(self):
         status, html = self.request(route='/')
         self.assertEqual(status, 200)
-        self.assertIn(b'/studio.js', html)
+        self.assertNotIn(b'/studio.js', html)  # Only the Studio worker needs it.
         self.assertNotIn(b'EMBLEM', html)
         self.assertIn(b'analyzeWave', self.request(route='/studio.js')[1])
         self.assertIn('hits', self.ask('Skell Master crackling'))

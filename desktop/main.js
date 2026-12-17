@@ -12,7 +12,7 @@ const python=!app.isPackaged&&process.env.SKELLDIVE_DEV_PYTHON ||
   (process.platform==='win32'?path.join(runtime,'python.exe'):'python3')
 const bounds=new BarBounds()
 let backend,ep,bar,workspace,openingWorkspace,tray,quitting=false,keyReady=false
-let pending,requesting=false
+let pending,requesting=false,microphoneUntil=0
 
 function locked(win,allowed){
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
@@ -27,6 +27,14 @@ function preferences(preload){
 function trusted(e){
   return bar&&!bar.isDestroyed()&&e.sender===bar.webContents&&
     e.senderFrame===bar.webContents.mainFrame&&e.senderFrame.url===BAR
+}
+function workspaceMain(event){
+  return workspace&&!workspace.isDestroyed()&&event.sender===workspace.webContents&&
+    event.senderFrame===workspace.webContents.mainFrame&&new URL(event.senderFrame.url).origin===ep?.origin
+}
+function microphoneAllowed(contents){
+  return workspace&&!workspace.isDestroyed()&&contents===workspace.webContents&&
+    workspace.isFocused()&&Date.now()<microphoneUntil
 }
 function fit(w,h){
   if(!bar||bar.isDestroyed()||!Number.isFinite(w)||!Number.isFinite(h))return
@@ -102,8 +110,17 @@ else{
   if(process.platform==='win32')app.setAppUserModelId('uno.skelly.skelldive')
   const emblem=(await fs.readFile(path.join(runtime,'emblem.b64'),'utf8')).trim()
   const icon=nativeImage.createFromBuffer(Buffer.from(emblem,'base64'))
-  session.defaultSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false))
-  session.defaultSession.setPermissionCheckHandler(()=>false)
+  session.defaultSession.setPermissionRequestHandler((contents,permission,callback,details)=>{
+    callback(permission==='media'&&details.isMainFrame&&details.mediaTypes?.length===1&&
+      details.mediaTypes[0]==='audio'&&Boolean(microphoneAllowed(contents)))
+  })
+  session.defaultSession.setPermissionCheckHandler((contents,permission,origin,details)=>
+    permission==='media'&&origin===ep?.origin&&details.mediaType==='audio'&&Boolean(microphoneAllowed(contents)))
+  ipcMain.handle('workspace:microphone',event=>{
+    if(!workspaceMain(event)||!workspace.isFocused())return false
+    microphoneUntil=Date.now()+15000
+    return true
+  })
   bar=new BrowserWindow({...bounds.place(screen.getPrimaryDisplay().workArea,null,{width:432,height:48}),
     frame:false,transparent:true,alwaysOnTop:true,resizable:false,show:false,icon,
     webPreferences:preferences('preload.js')})

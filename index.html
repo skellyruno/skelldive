@@ -12,6 +12,15 @@
 <div class="row"><input id="flow-task" type="text" maxlength="2000" autocomplete="off" placeholder="Compare my WAVs, inspect a window, or find a guide"><button id="flow-suggest" type="button">Suggest a tool</button></div>
 <p id="flow-route" role="status">Choose a tool below or ask for a suggestion. Nothing starts until you choose.</p>
 <div id="flow-tools" class="flow-tools"></div>
+<details id="voice-note" hidden><summary>Record a local voice note</summary>
+<p>Mic audio stays in Workspace until you save or discard it. This records audio only.</p>
+<div class="row"><button type="button" id="voice-start">Record microphone</button>
+<button type="button" id="voice-stop" disabled>Stop recording</button>
+<button type="button" id="voice-clear">Discard recording</button></div>
+<p id="voice-status" role="status">Ready.</p>
+<audio id="voice-playback" controls hidden style="max-width:100%"></audio>
+<a id="voice-save" download="SkellDive-voice-note.webm" hidden>Save recording</a>
+</details>
 <details><summary>What’s included from the drafts?</summary>
 <ul>
 <li>Opensky: floating bar and reusable Practice templates.</li>
@@ -26,7 +35,7 @@
 </details></div>
 <p id="flow-return" hidden><button id="flow-back" type="button">Back to workflow</button> <span id="flow-step"></span></p>
 <div class="row" id="setup"><datalist id="installed"></datalist><input list="installed" id="model" placeholder="Local model name" aria-label="Installed Ollama model"><button id="detect">Check local models</button><small id="model-check" role="status">Not checked. This does not run a model.</small><select id="mode" aria-label="Agent mode"><option value="ask">Local controls</option><option value="screen">Screen preview</option><option value="voice">Voice preview</option><option value="live">Live screen</option><option value="voice-live">Live voice</option></select></div>
-<form><input id="q" autocomplete="off" aria-label="Request" autofocus><button id="go">Search</button></form>
+<form><input id="q" autocomplete="off" aria-label="Request" autofocus><button id="go">Search</button><button type="button" id="request-cancel" hidden>Cancel request</button></form>
 <div class="row" id="chips"></div><div class="row" id="work"><button id="save">Export steps</button><label class="file">Load steps<input id="import" type="file" accept=".json"></label><button id="handoff">Review in Desktop</button></div><div id="studio" class="row"><label class="file">Choose WAV or VST3<input type="file" id="file" accept=".wav,.vst3"></label><small>READ ONLY · IN THIS TAB</small><div class="row studio-compare"><label>A · Reference WAV <input type="file" id="studio-a" accept=".wav"></label><label>B · Candidate WAV <input type="file" id="studio-b" accept=".wav"></label><button id="studio-compare">Compare WAVs</button><button id="studio-speech">Find regions in A</button></div><button id="studio-cancel" hidden>Cancel analysis</button>
 <details id="privacy-panel"><summary>Redact a support screenshot</summary>
 <p>Choose a PNG and black out sensitive areas yourself before sharing. No capture, upload, or automatic detection.</p>
@@ -75,5 +84,5 @@
 <label>Filter saved templates <input id="board-template-filter" type="search" maxlength="48"></label>
 <label>Saved templates <select id="boardSaved"><option value="">None selected</option></select></label>
 <button id="boardLoad" disabled>Load template</button><button id="boardDelete" disabled>Delete template</button>
-</div><div id="legacy-status" role="status"></div><div id="boardStatus" role="status"></div></div></section><div id="result" aria-live="polite"></div><footer><small>SKELLY &nbsp; / &nbsp; WINDOWS PREVIEW</small> &nbsp; · &nbsp; Win + H for dictation &nbsp; · &nbsp; Esc clears a pending review</footer></main>
-<script src="/controls.js"></script><script src="/shortcuts.js"></script><script src="/practice.js"></script><script src="/practice_verify.js"></script><script src="/practice_annotation.js"></script><script src="/context_window.js"></script><script src="/legacy_practice.js"></script><script src="/studio.js"></script><script src="/image_privacy.js"></script><script src="/image_privacy_ui.js"></script><script src="/speech_intent.js"></script><script src="/text_privacy.js"></script><script src="/unified_workflow.js"></script><script src="/ui.js"></script></html>
+</div><div id="legacy-status" role="status"></div><div id="boardStatus" role="status"></div></div></section><div id="result" aria-live="polite"></div><footer><small>SKELLY &nbsp; / &nbsp; WINDOWS PREVIEW</small> &nbsp; · &nbsp; Esc clears a pending review</footer></main>
+<script src="/controls.js"></script><script src="/shortcuts.js"></script><script src="/practice-syntax.js"></script><script src="/practice.js"></script><script src="/practice_verify.js"></script><script src="/practice_annotation.js"></script><script src="/context_window.js"></script><script src="/legacy_practice.js"></script><script src="/image_privacy.js"></script><script src="/image_privacy_ui.js"></script><script src="/speech_intent.js"></script><script src="/text_privacy.js"></script><script src="/unified_workflow.js"></script><script src="/voice_capture.js"></script><script src="/ui.js"></script></html>

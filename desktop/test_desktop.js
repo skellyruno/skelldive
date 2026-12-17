@@ -38,7 +38,6 @@ test('startup environment keeps Windows paths regardless of case and drops custo
 test('spawned Python does not inherit unknown variables or Python injection settings',async t=>{
  const fs=require('node:fs'),os=require('node:os')
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'skelldive-env-'))
- t.after(()=>fs.rmSync(tmp,{force:true,recursive:true}))
  fs.writeFileSync(path.join(tmp,'app.py'),[
   'import os,runpy,sys',
   'assert "SYNTHETIC_PROVIDER_VALUE" not in os.environ',
@@ -56,7 +55,10 @@ test('spawned Python does not inherit unknown variables or Python injection sett
  }finally{
   for(const [k,v] of Object.entries(prior)){if(v===undefined)delete process.env[k];else process.env[k]=v}
  }
- t.after(backend.stop)
+ t.after(async()=>{
+   await backend.stop()
+   fs.rmSync(tmp,{force:true,recursive:true,maxRetries:5,retryDelay:100})
+ })
  const result=await localPost(await backend.endpoint,{kind:'ask',q:'support report'})
  assert.equal(JSON.parse(result.text).product,'SkellDive')
 })

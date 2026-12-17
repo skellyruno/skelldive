@@ -3,6 +3,7 @@
 Bound values are never written. Storage accepts only synthetic board commands.
 """
 import json
+from functools import lru_cache
 import os
 import re
 import tempfile
@@ -13,9 +14,12 @@ from pathlib import Path
 
 MAX_TEMPLATES = 64
 KEY = re.compile(r"[0-9a-f]{32}")
-STEP = re.compile(
-    r"click (?:title|star|color)|expect (?:starred|unstarred|green|purple)|"
-    r"type \{\{[a-z][a-z0-9_]{0,31}\}\}", re.IGNORECASE | re.ASCII)
+
+@lru_cache(maxsize=1)
+def practice_syntax():
+    spec = json.loads(Path(__file__).with_name('practice_syntax.json').read_text('utf8'))
+    step = re.compile("|".join(spec['steps'].values()), re.IGNORECASE | re.ASCII)
+    return spec, step
 
 
 class TemplateError(ValueError):
@@ -29,10 +33,11 @@ def normalize_template(name, source):
     if not 1 <= len(name) <= 48 or any(unicodedata.category(c).startswith("C") for c in name):
         raise TemplateError("Use a printable name up to 48 characters.")
     steps = [part.strip() for part in source.split(";")]
-    if len(source) > 1900 or not 1 <= len(steps) <= 12:
+    spec, command = practice_syntax()
+    if len(source) > spec['maxSource'] or not 1 <= len(steps) <= spec['maxSteps']:
         raise TemplateError("Use 1–12 board steps.")
     for i, step in enumerate(steps, 1):
-        if not STEP.fullmatch(step):
+        if not command.fullmatch(step):
             raise TemplateError(f"Step {i} is not a board template command. Use named fields, not literal text.")
     return name, "; ".join(steps)
 

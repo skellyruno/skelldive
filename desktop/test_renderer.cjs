@@ -43,9 +43,8 @@ const {startBackend,localPost}=require('./backend')
    await p.getByText('No action taken.').waitFor()
    await p.getByRole('button',{name:'Open workspace'}).click()
    assert.equal(workspaces,1)
-   await p.getByRole('button',{name:'Close result'}).click()
    await p.locator('#sheet').waitFor({state:'hidden'})
    assert.deepEqual(errors,[])
    console.log('Chromium renderer passed (mock IPC bridge, real local service): search, fit, explicit review/cancel, Workspace button.')
- }finally{await browser?.close();backend.stop()}
+ }finally{await browser?.close();await backend.stop()}
 })().catch(e=>{console.error(e);process.exitCode=1})

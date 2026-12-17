@@ -18,8 +18,8 @@ DESKTOP_FILES = ("package.json", "main.js", "backend.js", "preload.js", "workspa
                  "draft-imports.json")
 RUNTIME_FILES = ("app.py", "core.py", "index.html", "ui.js", "practice.js", "practice_verify.js",
                  "diagnostics.py", "practice_library.py", "practice_annotation.js", "context_window.js", "legacy_practice.js", "image_privacy.js", "image_privacy_ui.js", "text_privacy.js", "unified_workflow.js", "studio.js", "studio_worker.js", "vst_report.js", "speech_boundary.js", "speech_intent.js", "controls.js", "shortcuts.js", "shortcuts.json",
-                 "emblem.b64", "knowledge.md", "agent.py", "grounding.py", "inspect.ps1",
-                 "local.toml", "winfocus.py", "windows-requirements.txt")
+                 "emblem.b64", "knowledge.md", "agent.py", "grounding.py", "inspect.ps1", "voice_capture.js", "local_generation.py",
+                 "local.toml", "winfocus.py", "windows-requirements.txt", "practice_syntax.json")
 DOCS = ("README.md", "HANDOFF.md", "ROADMAP.md", "CONSOLIDATION.md", "DESKTOP.md", "IMPORT_PROGRESS.md", "STUDIO_QA.md", "DRAFT_COMPATIBILITY.md", "SCREENSHOT_PRIVACY.md", "UNIFIED_WORKFLOW.md")
 
 

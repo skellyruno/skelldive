@@ -1,7 +1,8 @@
-import http.server, sys, webbrowser, subprocess
-from core import ROOT, Session, stream, threading, time, json, os, secrets, re
-from diagnostics import local_model_inventory
-from practice_library import PracticeLibrary, TemplateError
+import contextlib, http.server, json, os, re, secrets, subprocess, sys, threading, time, webbrowser
+from core import ROOT, Session
+from diagnostics import local_model_inventory, local_model_name
+from local_generation import LocalGenerations
+from practice_library import PracticeLibrary, TemplateError, practice_syntax
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self,*args):
@@ -12,7 +13,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             data=json.dumps(data).encode()
         self.send_response(200)
         self.send_header('Cache-Control','no-store')
-        self.send_header('Content-Security-Policy',"default-src 'none'; img-src data:; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.send_header('Content-Security-Policy',"default-src 'none'; img-src data:; media-src blob:; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
         self.send_header('Referrer-Policy','no-referrer')
         self.send_header('Content-Type',mime+'; charset=utf-8')
         self.send_header('Content-Length',str(len(data)))
@@ -59,6 +60,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 except OSError:
                     return self.send({'error':'Local template storage is unavailable.'})
             if kind=='quit':
+                srv.generations.cancel()
                 self.send({'text':'Session closed.'})
                 return srv.shutdown()
             q=data.get('q','').strip()
@@ -72,8 +74,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(srv.session.ask(q,data.get('confirm'),data.get('snapshot')))
             if kind=='models':
                 return self.send(local_model_inventory())
+            if kind=='cancel-generation':
+                request_id=data.get('job')
+                if not isinstance(request_id,str) or not request_id:
+                    return self.send_error(400)
+                srv.generations.cancel(request_id)
+                return self.send({})
             model=data['model']
-            if not re.fullmatch(r'[a-zA-Z0-9_.-][a-zA-Z0-9_.:/-]{0,95}',model) or 'cloud' in model.lower():
+            if not local_model_name(model):
                 return self.send({'text':'Enter an installed local model name.'})
             if kind in ('screen','voice','live','voice-live'):
                 if sys.platform!='win32':
@@ -102,19 +110,45 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if len(history) % 2:
                 history=history[1:]
             context='\n'.join(f'{"User" if i%2==0 else "Assistant"}: {t[:800]}' for i,t in enumerate(history))
-            hits=srv.session.index.search(q)
-            self.send_response(200)
-            self.send_header('Content-Type','text/plain; charset=utf-8')
-            self.send_header('Cache-Control','no-store')
-            self.end_headers()
+            request_id=data.get('job',secrets.token_hex(16))
+            if not isinstance(request_id,str) or not re.fullmatch(r'[a-f0-9-]{32,36}',request_id):
+                return self.send_error(400)
+            job=srv.generations.begin(request_id)
             try:
-                for chunk in stream(context+'\n'+q,hits,model):
-                    self.wfile.write(chunk.encode())
-                    self.wfile.flush()
-            except Exception:
-                self.wfile.write(b'\nLocal generation stopped. Check Ollama and the installed model.')
+                self.generate(job, context, q, model)
+            finally:
+                srv.generations.finish(job)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
         except Exception:
             self.send({'text':'Could not complete request. Check the command, Windows permissions or local files.'})
+
+    def generate(self, job, context, q, model):
+        inventory = local_model_inventory()
+        if job.cancelled.is_set():
+            return self.send_error(409)
+        names = inventory['models']
+        if model not in names and (':' in model.rsplit('/',1)[-1] or model+':latest' not in names):
+            text = ('Ollama is unavailable on this computer.' if inventory['status']=='unreachable' else
+                    'Choose an installed offline model and try again.')
+            return self.send({'text':text})
+        hits = self.server.session.index.search(q)
+        if job.cancelled.is_set():
+            return self.send_error(409)
+        self.send_response(200)
+        self.send_header('Content-Type','text/plain; charset=utf-8')
+        self.send_header('Cache-Control','no-store')
+        self.end_headers()
+        try:
+            with contextlib.closing(job.stream(context+'\n'+q,hits,model)) as chunks:
+                for chunk in chunks:
+                    self.wfile.write(chunk.encode())
+                    self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            job.cancel()
+        except (OSError, ValueError, http.client.HTTPException, AttributeError, TypeError):
+            if not job.cancelled.is_set():
+                self.wfile.write(b'\nLocal generation stopped. Check Ollama and the installed model.')
 
 from pathlib import Path
 
@@ -122,7 +156,7 @@ _SCRIPTS = frozenset('/'+name for name in (
     'ui.js','controls.js','shortcuts.js','studio.js','studio_worker.js','vst_report.js',
     'speech_boundary.js','speech_intent.js','practice.js','practice_verify.js',
     'practice_annotation.js','context_window.js','legacy_practice.js','image_privacy.js',
-    'image_privacy_ui.js','text_privacy.js','unified_workflow.js'))
+    'image_privacy_ui.js','text_privacy.js','unified_workflow.js','voice_capture.js','practice-syntax.js'))
 
 
 class WorkspaceAssets:
@@ -140,6 +174,9 @@ class WorkspaceAssets:
                     emblem = (ROOT/'emblem.b64').read_text().strip()
                     page = page.replace('EMBLEM', emblem)
                     self.cache[route] = page.encode(), 'text/html'
+                elif route == '/practice-syntax.js':
+                    syntax, _ = practice_syntax()
+                    self.cache[route] = ('globalThis.practiceSyntax = '+json.dumps(syntax)).encode(), 'text/javascript'
                 else:
                     self.cache[route] = (ROOT/route[1:]).read_bytes(), 'text/javascript'
             return self.cache[route]
@@ -151,6 +188,7 @@ def server(template_directory=None):
     srv.token=secrets.token_urlsafe(32)
     srv.last=time.monotonic()
     srv.session=Session()
+    srv.generations=LocalGenerations()
     srv.templates=PracticeLibrary(template_directory)
     srv.assets=WorkspaceAssets()
     srv.worker=None
@@ -167,6 +205,7 @@ def main():
             srv.shutdown()
         def parent_lifetime():
             sys.stdin.buffer.read(1)
+            srv.generations.cancel()
             srv.shutdown()
         threading.Thread(target=parent_lifetime if desktop else expire,daemon=True).start()
         if sys.stdout:

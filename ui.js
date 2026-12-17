@@ -2,7 +2,8 @@ const $=id=>document.getElementById(id), token=location.hash.slice(1)||sessionSt
 if(token)sessionStorage.setItem('dive',token)
 history.replaceState(null,'','/')
 const contextWindow=new ContextWindow()
-let tab=5, generation=0, request, currentReview, studioJob
+const clearVoice=voiceCapture()
+let tab=5, generation=0, request, currentReview, reviewTimer, studioJob, generationJob
 const tabs=[
  ['SKELL KNOWLEDGE','What are you working on?','Search the bundled Skelly guides and your local notes. Choose Local AI for a generated answer.','Search','Try “Skell Master crackling”',['Skell Master crackling','Skell Preset','SkellForge','Windows VST3 release','reload']],
  ['DESKTOP AGENT','Inspect your workspace','List windows, then choose Inspect or Review focus. Typed commands still work. Screen modes send frames to your local Ollama vision model. Voice also needs local Whisper. Live runs require console approval.','Review','Enter a command or screen task',['windows','open VST3','open notepad','open calculator','shortcuts','support report']],
@@ -13,9 +14,28 @@ const tabs=[
 ]
 function btn(text,fn,parent=output){let b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b}
 function card(title,text=''){let a=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('div');h.textContent=title;p.textContent=text;a.append(h,p);output.append(a);return p}
-function post(body,signal){return fetch('/api',{method:'POST',headers:{'X-Dive':token,'Content-Type':'application/json'},body:JSON.stringify(body),signal}).then(r=>{if(!r.ok)throw Error();return r})}
-function reset(){generation++;request?.abort();stopStudio();output.replaceChildren();field.value='';$('go').disabled=false;$('status').textContent='● LOCAL';if(currentReview)post({kind:'cancel',confirm:currentReview}).catch(()=>{});currentReview=null}
+function post(body,signal,keepalive=false){return fetch('/api',{method:'POST',headers:{'X-Dive':token,'Content-Type':'application/json'},body:JSON.stringify(body),signal,keepalive}).then(r=>{if(!r.ok)throw Error();return r})}
+function stopRequest(){
+ request?.abort()
+ if(generationJob)post({kind:'cancel-generation',job:generationJob},undefined,true).catch(()=>{})
+ generationJob=null
+ $('request-cancel').hidden=true
+}
+function clearReview(){
+ clearTimeout(reviewTimer)
+ if(currentReview)post({kind:'cancel',confirm:currentReview},undefined,true).catch(()=>{})
+ currentReview=null
+}
+function reset(){generation++;stopRequest();stopStudio();output.replaceChildren();field.value='';$('go').disabled=false;$('status').textContent='● LOCAL';clearReview()}
+function dismiss(){
+ const draft=field.value
+ const active=Boolean(currentReview || generationJob || studioJob || !$('request-cancel').hidden)
+ reset();field.value=draft
+ if(active)card('Canceled')
+}
+window.addEventListener('pagehide',()=>{clearReview();stopRequest()})
 function choose(i){
+ if(tab===5&&i!==5)clearVoice()
  if(tab===3&&i!==3){window.clearSkellImagePrivacy?.();clearSupportText()}
  if(tab===2&&i!==2){clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value=''}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
  for(let [id,v] of Object.entries({tag:t,heading:h,desc:d,go:g}))$(id).textContent=v
@@ -30,10 +50,13 @@ async function send(confirm,snapshot){
  const input=field.value.trim(), kind=tab===4?'chat':tab===1?$('mode').value:tab===0?'guides':'ask'
  if(!input&&!kind.includes('voice')&&!confirm)return
  if(!['ask','chat','guides'].includes(kind)&&!window.confirm('Start '+kind+' in a separate console? Screen frames go to Ollama, voice to local Whisper. Close sensitive windows first. Esc twice stops live input.'))return
- currentReview=null;reset();field.value=input;const id=generation;request=new AbortController();$('go').disabled=true;$('status').textContent='WORKING'
+ if(confirm)currentReview=null
+ reset();field.value=input;const id=generation;request=new AbortController();$('go').disabled=true;$('status').textContent='WORKING'
+ $('request-cancel').hidden=Boolean(confirm)
+ if(kind==='chat')generationJob=crypto.randomUUID()
  try{
  let q=tab===2?'practice '+input:input
- let r=await post({q,kind,confirm,snapshot,history:tab===4?contextWindow.messages():[],model:$('model').value.trim()},request.signal)
+ let r=await post({q,kind,confirm,snapshot,job:generationJob||undefined,history:tab===4?contextWindow.messages():[],model:$('model').value.trim()},request.signal)
  if(id!==generation)return
  if(r.headers.get('Content-Type').startsWith('text/plain')){
  let p=card('SkellDive'),reader=r.body.pipeThrough(new TextDecoderStream()).getReader()
@@ -54,15 +77,25 @@ async function send(confirm,snapshot){
  else if(a.hits){if(!a.hits.length)card('No matching guide','Try another keyword or add a section to personal.md.');for(const [title,text] of a.hits)card(title,text)}
  else if(a.controls){const items=a.controls.filter(x=>cleanName(x.name));card('Visible labels',items.map((x,i)=>(i+1)+'   '+x.role+'   '+x.name+(x.enabled?'':' (disabled)')).join('\n')||'No eligible labels.')}
  else card(a.review?'Confirm within 20 seconds':tab===2?'Practice':'SkellDive',a.text)
- if(a.review){currentReview=a.review;btn('Confirm',()=>{if(currentReview===a.review)send(a.review)});btn('Cancel',reset)}
+ if(a.review){
+   currentReview=a.review
+   const approval=btn('Confirm',()=>{if(currentReview===a.review)send(a.review)})
+   const cancel=btn('Cancel',dismiss)
+   reviewTimer=setTimeout(()=>{
+     clearReview();approval.disabled=cancel.disabled=true
+     $('status').textContent='REVIEW EXPIRED'
+   },20000)
+   $('status').textContent='AWAITING CONFIRMATION'
+ }
  if(tab===2){field.value=input;let k=shortcut(input.toLowerCase(),'win32');if(k)card('Shortcut reference',JSON.stringify(k))}
  }catch(e){if(id===generation)card('Disconnected','Reopen SkellDive.exe to start a fresh session.')}
- finally{if(id===generation){$('go').disabled=false;$('status').textContent='● LOCAL'}}
+ finally{if(id===generation){$('go').disabled=false;$('request-cancel').hidden=true;generationJob=null;if(!currentReview)$('status').textContent='● LOCAL'}}
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
-$('clear').onclick=()=>{$('flow-task').value='';clearFlowSuggestion();clearSupportText();contextWindow.clear();window.clearSkellImagePrivacy?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
+$('clear').onclick=()=>{$('flow-task').value='';clearFlowSuggestion();clearSupportText();clearVoice();contextWindow.clear();window.clearSkellImagePrivacy?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
 $('quit').onclick=async()=>{reset();clearInterval(heartbeat);await post({kind:'quit'});document.querySelector('main').textContent='SkellDive closed. Separate agent consoles remain independent.'}
-document.onkeydown=e=>{if(e.key==='Escape')reset()}
+$('request-cancel').onclick=dismiss
+document.onkeydown=e=>{if(e.key==='Escape'){clearVoice();dismiss()}}
 const heartbeat=window.skellWorkspace?null:setInterval(()=>post({kind:'ping'}).catch(()=>$('status').textContent='OFFLINE'),30000)
 choose(5)
 let boardState=freshBoard(), preparedBoard=null, showHint=false

@@ -1,0 +1,9 @@
+{
+  "steps": {
+    "click": "click (title|star|color)",
+    "type": "type \\{\\{([a-z][a-z0-9_]{0,31})\\}\\}",
+    "expect": "expect (starred|unstarred|green|purple)"
+  },
+  "maxSteps": 12,
+  "maxSource": 1900
+}

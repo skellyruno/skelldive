@@ -6,12 +6,6 @@ onmessage=async ({data})=>{
   if(data.kind==='pair'){
    if(files.some(f=>!/\.wav$/i.test(f.name)))throw new Error('Choose two WAV files.')
    importScripts('/studio.js')
-   if(typeof FileReaderSync==='function'){
-    const reader=new FileReaderSync()
-    const sources=files.map(file=>({size:file.size,read:(start,length)=>
-     new DataView(reader.readAsArrayBuffer(file.slice(start,start+length)))}))
-    postMessage({report:formatWavePair(compareWaveSources(...sources))});return
-   }
    const [a,b]=await Promise.all(files.map(f=>f.arrayBuffer()))
    postMessage({report:wavePairReport(a,b)});return
   }

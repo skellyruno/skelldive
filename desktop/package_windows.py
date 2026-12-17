@@ -74,7 +74,7 @@ def assemble(args):
       f"Electron 45.8.1 official Windows x64 archive SHA-256: {ELECTRON_SHA}\n"
       f"Portable runtime input SHA-256: {args.runtime_sha256}\n"
       "Run SkellDive.exe from the extracted folder. No system browser is used by default.\n"
-      "Unsigned preview. Windows desktop execution, global hotkey and FL Studio are not yet verified.\n"
+      "Unsigned SkellDive preview. See the repository's Windows benchmark and smoke-test evidence for host qualification.\n"
     )
     with zipfile.ZipFile(args.electron) as electron, zipfile.ZipFile(args.runtime) as old, \
          zipfile.ZipFile(args.output, "x", zipfile.ZIP_DEFLATED, compresslevel=5) as out:
@@ -89,6 +89,8 @@ def assemble(args):
                         continue
                     if any(x in p.parts for x in ("personal.md","private-drafts",".env")):
                         raise ValueError("Private input found in runtime")
+                    if "__pycache__" in p.parts or p.suffix == ".pyc":
+                        continue
                     if len(p.parts)>1 and p.parts[1] in ("freefall", "localdive"):
                         continue
                 dest="SkellDive.exe" if archive is electron and p.as_posix()=="electron.exe" else p.as_posix()

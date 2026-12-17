@@ -53,6 +53,23 @@ async function run() {
 
     // Capture uses a synthetic Chromium input with real Windows Electron permission IPC.
     await workspace.getByText('Record a local voice note',{exact:true}).click()
+    const withoutConsent = await workspace.evaluate(async()=>{
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({audio:true})
+        stream.getTracks().forEach(track=>track.stop())
+        return 'granted'
+      } catch (error) { return error.name }
+    })
+    assert.equal(withoutConsent,'NotAllowedError')
+    await workspace.evaluate(()=>{
+      const original=navigator.mediaDevices.getUserMedia
+      navigator.mediaDevices.getUserMedia=function(){
+        this.getUserMedia=original
+        return Promise.reject(new DOMException('Synthetic missing input','NotFoundError'))
+      }
+    })
+    await workspace.locator('#voice-start').click()
+    await workspace.getByText(/No microphone found/).waitFor()
     await workspace.locator('#voice-start').click()
     await workspace.getByText(/Recording locally/).waitFor({timeout:8000})
     await workspace.waitForTimeout(400)
@@ -95,7 +112,7 @@ async function run() {
     await bar.locator('#quit').click()
     assert.equal(await exit,0)
     assert.deepEqual(errors,[])
-    console.log('Portable Windows smoke passed at '+scale+': bar, keyboard, cancel, Workspace intake, microphone stop/discard/interrupt, fresh/stale UIA, re-open and exit')
+    console.log('Portable Windows smoke passed at '+scale+': bar, keyboard, cancel, Workspace intake, microphone permission/no-device/stop/discard/interrupt, fresh/stale UIA, re-open and exit')
   } finally {
     await app.close().catch(()=>{})
     fs.rmSync(profile,{recursive:true,force:true,maxRetries:8,retryDelay:200})

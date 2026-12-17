@@ -1,55 +1,45 @@
 // The selected file stays in this tab. No audio is played, uploaded or modified.
-function waveLayout(size, readAt) {
+function readWave(bytes) {
+  const view = new DataView(bytes)
   const invalid = () => { throw new Error('Unsupported WAV') }
-  if (size < 12) invalid()
-  const riff = readAt(0, 12)
-  if (riff.getUint32(0, true) !== 0x46464952 || riff.getUint32(8, true) !== 0x45564157) invalid()
-  const end = riff.getUint32(4, true) + 8
-  if (end < 12 || end > size) invalid()
-  let fmt, fmtSize = 0, data = -1, length = 0
+  const u32 = p => view.getUint32(p, true), u16 = p => view.getUint16(p, true)
+  if (view.byteLength < 12 || u32(0) !== 0x46464952 || u32(8) !== 0x45564157) invalid()
+  const end = u32(4) + 8
+  if (end < 12 || end > view.byteLength) invalid()
+  let fmt = -1, fmtSize = 0, data = -1, length = 0
   for (let p = 12; p < end;) {
     if (end - p < 8) invalid()
-    const chunk = readAt(p, 8)
-    const id = chunk.getUint32(0, true), chunkSize = chunk.getUint32(4, true), start = p + 8
-    if (start + chunkSize + (chunkSize & 1) > end) invalid()
+    const id = u32(p), size = u32(p + 4), start = p + 8
+    if (start + size + (size & 1) > end) invalid()
     if (id === 0x20746d66) {
-      if (fmt || chunkSize < 16) invalid()
-      fmt = readAt(start, Math.min(chunkSize, 40)); fmtSize = chunkSize
+      if (fmt >= 0 || size < 16) invalid()
+      fmt = start; fmtSize = size
     }
     if (id === 0x61746164) {
-      if (data >= 0 || chunkSize === 0) invalid()
-      data = start; length = chunkSize
+      if (data >= 0 || size === 0) invalid()
+      data = start; length = size
     }
-    p = start + chunkSize + (chunkSize & 1)
+    p = start + size + (size & 1)
   }
-  if (!fmt || data < 0) invalid()
-  const u16 = p => fmt.getUint16(p, true), u32 = p => fmt.getUint32(p, true)
-  let format = u16(0)
-  const channels = u16(2), rate = u32(4), bits = u16(14)
+  if (fmt < 0 || data < 0) invalid()
+  let format = u16(fmt)
+  const channels = u16(fmt + 2), rate = u32(fmt + 4), bits = u16(fmt + 14)
   if (format === 0xfffe) {
-    if (fmtSize < 40 || u16(16) < 22 || u16(16) + 18 > fmtSize ||
-        u16(18) !== bits || u16(26) !== 0 || u32(28) !== 0x00100000 ||
-        u32(32) !== 0xaa000080 || u32(36) !== 0x719b3800) invalid()
-    format = u16(24)
+    if (fmtSize < 40 || u16(fmt + 16) < 22 || u16(fmt + 16) + 18 > fmtSize ||
+        u16(fmt + 18) !== bits || u16(fmt + 26) !== 0 || u32(fmt + 28) !== 0x00100000 ||
+        u32(fmt + 32) !== 0xaa000080 || u32(fmt + 36) !== 0x719b3800) invalid()
+    format = u16(fmt + 24)
   }
   const float = format === 3
   if (![1, 2].includes(channels) || !rate || !(float ? bits === 32 : format === 1 && [16, 24, 32].includes(bits))) invalid()
   const sampleBytes = bits / 8, stride = channels * sampleBytes, frames = length / stride
-  if (!Number.isInteger(frames) || u16(12) !== stride || u32(8) !== rate * stride) invalid()
-  return {channels, rate, bits, float, frames, sampleBytes, stride, data, length, scale:2 ** (bits - 1)}
-}
-function waveSampleReader(view, {float, bits, scale}) {
-  return float ? p => view.getFloat32(p, true)
+  if (!Number.isInteger(frames) || u16(fmt + 12) !== stride || u32(fmt + 8) !== rate * stride) invalid()
+  const scale = 2 ** (bits - 1)
+  const read = float ? p => view.getFloat32(p, true)
     : bits === 16 ? p => view.getInt16(p, true) / scale
-    : bits === 24 ? p => (view.getUint16(p, true) + 65536 * view.getInt8(p + 2)) / scale
+    : bits === 24 ? p => (u16(p) + 65536 * view.getInt8(p + 2)) / scale
     : p => view.getInt32(p, true) / scale
-}
-function bufferSource(bytes) {
-  return { size:bytes.byteLength, read:(start,length)=>new DataView(bytes,start,length) }
-}
-function readWave(bytes) {
-  const wave = waveLayout(bytes.byteLength,bufferSource(bytes).read)
-  return {...wave,read:waveSampleReader(new DataView(bytes),wave)}
+  return {channels, rate, bits, float, frames, sampleBytes, stride, data, length, scale, read}
 }
 function analyzeWave(bytes) {
   const {channels, rate, bits, float, frames, sampleBytes, stride, data, length, scale, read} = readWave(bytes)
@@ -90,67 +80,45 @@ function waveReport(bytes) {
   ].join('\n')
 }
 
-function bufferedHeaders(source) {
-  let from=-1, cache
-  return (start,length)=>{
-    if(!cache || start<from || start+length>from+cache.byteLength){
-      from=start
-      cache=source.read(start,Math.min(65536,source.size-start))
-    }
-    return new DataView(cache.buffer,cache.byteOffset+start-from,length)
-  }
-}
-function compareWaveSources(aSource,bSource) {
-  const a=waveLayout(aSource.size,bufferedHeaders(aSource))
-  const b=waveLayout(bSource.size,bufferedHeaders(bSource))
+function compareWaves(aBytes, bBytes) {
+  const a=readWave(aBytes), b=readWave(bBytes)
   if(a.rate!==b.rate || a.channels!==b.channels)
     throw new Error('Export A and B at the same sample rate and channel count.')
-  const frames=Math.min(a.frames,b.frames), values=frames*a.channels
-  const blockSamples=524288, validate=a.float||b.float
-  let aa=0, bb=0, ab=0, diff=0, peakA=0, peakB=0, ratio=null
-  function visitBlocks(visit){
-    for(let start=0;start<values;start+=blockSamples){
-      const count=Math.min(blockSamples,values-start)
-      const ar=waveSampleReader(aSource.read(a.data+start*a.sampleBytes,count*a.sampleBytes),a)
-      const br=waveSampleReader(bSource.read(b.data+start*b.sampleBytes,count*b.sampleBytes),b)
-      visit(ar,br,count)
-    }
+  const frames=Math.min(a.frames,b.frames)
+  const values=frames*a.channels
+  let aa=0, bb=0, ab=0, diff=0, peakA=0, peakB=0
+  const ar=a.read, br=b.read
+  const validate=a.float||b.float
+  const firstRatio=ar(a.data)/br(b.data)
+  // A positive power of two scales every supported sample exactly in binary64.
+  // A gain-only pair can skip the residual scan once every sample agrees.
+  let exactScale=Number.isFinite(firstRatio)&&firstRatio>0&&firstRatio===2**Math.round(Math.log2(firstRatio))?firstRatio:0
+  for(let i=0,pa=a.data,pb=b.data;i<values;i++,pa+=a.sampleBytes,pb+=b.sampleBytes){
+    const av=ar(pa),bv=br(pb)
+    if(validate&&(!Number.isFinite(av)||!Number.isFinite(bv)))throw new Error('WAV contains non-finite samples.')
+    aa+=av*av;bb+=bv*bv;ab+=av*bv;diff+=(av-bv)**2
+    peakA=Math.max(peakA,Math.abs(av));peakB=Math.max(peakB,Math.abs(bv))
+    if(exactScale&&av!==exactScale*bv)exactScale=0
   }
-  visitBlocks((ar,br,count)=>{
-    if(ratio===null){
-      const candidate=ar(0)/br(0)
-      ratio=Number.isFinite(candidate)&&candidate>0&&candidate===2**Math.round(Math.log2(candidate))?candidate:0
-    }
-    for(let i=0,pa=0,pb=0;i<count;i++,pa+=a.sampleBytes,pb+=b.sampleBytes){
-      const av=ar(pa),bv=br(pb)
-      if(validate&&(!Number.isFinite(av)||!Number.isFinite(bv)))throw new Error('WAV contains non-finite samples.')
-      aa+=av*av;bb+=bv*bv;ab+=av*bv;diff+=(av-bv)**2
-      peakA=Math.max(peakA,Math.abs(av));peakB=Math.max(peakB,Math.abs(bv))
-      if(ratio && av!==ratio*bv)ratio=0
-    }
-  })
   const gain=aa&&bb?Math.sqrt(aa/bb):null
   let matchedDiff=null
   if(gain===1)matchedDiff=diff
-  else if(gain!==null&&gain===ratio)matchedDiff=0
+  else if(gain!==null&&gain===exactScale)matchedDiff=0
   else if(gain!==null){
     matchedDiff=0
-    visitBlocks((ar,br,count)=>{
-      for(let i=0,pa=0,pb=0;i<count;i++,pa+=a.sampleBytes,pb+=b.sampleBytes){
-        // Direct subtraction preserves small residuals between similar files.
-        const delta=ar(pa)-gain*br(pb)
-        matchedDiff+=delta*delta
-      }
-    })
+    for(let i=0,pa=a.data,pb=b.data;i<values;i++,pa+=a.sampleBytes,pb+=b.sampleBytes){
+      // Direct subtraction avoids the cancellation in aa + gain²*bb - 2*gain*ab.
+      const delta=ar(pa)-gain*br(pb)
+      matchedDiff+=delta*delta
+    }
   }
   return {rate:a.rate,channels:a.channels,frames,framesA:a.frames,framesB:b.frames,peakA,peakB,
     rmsA:Math.sqrt(aa/values),rmsB:Math.sqrt(bb/values),differenceRms:Math.sqrt(diff/values),
     matchedDifferenceRms:matchedDiff===null?null:Math.sqrt(matchedDiff/values),
     gainToB:gain,similarity:aa&&bb?Math.max(-1,Math.min(1,ab/Math.sqrt(aa*bb))):null}
 }
-function compareWaves(a,b){return compareWaveSources(bufferSource(a),bufferSource(b))}
-function wavePairReport(a,b){return formatWavePair(compareWaves(a,b))}
-function formatWavePair(w){
+function wavePairReport(a,b){
+  const w=compareWaves(a,b)
   const db=v=>v===null?'—':v?(20*Math.log10(v)).toFixed(2)+' dBFS':'−∞ dBFS'
   const signed=v=>(v>0?'+':'')+v.toFixed(2)+' dB'
   const delta=w.rmsA&&w.rmsB?signed(20*Math.log10(w.rmsB/w.rmsA)):'—'
@@ -167,4 +135,4 @@ function formatWavePair(w){
     'Export the same take from the same start point. No delay alignment, LUFS, or true-peak measurement.'
   ].join('\n')
 }
-if (typeof module !== 'undefined') module.exports = {analyzeWave, waveReport, compareWaves, wavePairReport, compareWaveSources}
+if (typeof module !== 'undefined') module.exports = {analyzeWave, waveReport, compareWaves, wavePairReport}

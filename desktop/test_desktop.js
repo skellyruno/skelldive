@@ -23,6 +23,8 @@ test('real Python service starts headless and accepts authenticated local reques
  assert.equal(JSON.parse(r.text).product,'SkellDive')
  const guides=await localPost(ep,{kind:'ask',q:'Skell Master crackling'})
  assert.ok(guides.hits.length)
+ await backend.stop()
+ await assert.rejects(localPost(ep,{kind:'ping'}))
 })
 
 test('startup environment keeps Windows paths regardless of case and drops custom credentials',()=>{

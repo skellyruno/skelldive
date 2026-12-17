@@ -1,6 +1,6 @@
 const {test}=require('node:test')
 const a=require('node:assert/strict')
-const {compareWaves,wavePairReport,compareWaveSources}=require('./studio')
+const {compareWaves,wavePairReport}=require('./studio')
 function wav(values,{rate=48000,channels=1}={}){
  const bytes=new ArrayBuffer(44+values.length*4)
  const d=new DataView(bytes)
@@ -23,6 +23,13 @@ test('gain-only change nulls after matching without reversing polarity',()=>{
  a.equal(q.gainToB,2);a.equal(q.matchedDifferenceRms,0);a.ok(q.differenceRms>0)
  a.equal(compareWaves(x,inverted).similarity,-1);a.ok(compareWaves(x,inverted).matchedDifferenceRms>0)
 })
+test('a nearly gain-only pair preserves an audible or sub-sample residual',()=>{
+ const x=wav([.5,-.25,.5,-.25])
+ const y=wav([.25,-.125,.25,-.1249999])
+ const report=compareWaves(x,y)
+ a.ok(report.matchedDifferenceRms>0)
+ a.ok(report.matchedDifferenceRms<.000001)
+})
 test('format mismatch rejects; shared duration is named; silence match undefined',()=>{
  const x=wav([0,0,0]),y=wav([0,0])
  a.throws(()=>compareWaves(x,wav([0,0],{rate:44100})),/same sample rate/)
@@ -31,19 +38,4 @@ test('format mismatch rejects; shared duration is named; silence match undefined
  a.equal(compareWaves(x,y).gainToB,null)
  a.equal(compareWaves(x,y).similarity,null)
  a.throws(()=>compareWaves(x,wav([NaN,0])),/non-finite/)
-})
-test('range reads preserve an exact two-pass residual across block boundaries',()=>{
- const values=Array.from({length:524300},(_,i)=>i%2===0?.5:-.25)
- const x=wav(values),y=wav(values.map(v=>.6*v))
- new DataView(y).setFloat32(44+524290*4,-.1,true)
- let reads=0
- const source=buffer=>({size:buffer.byteLength,read:(start,length)=>{
-  reads++
-  a.ok(length<=2*1024*1024)
-  return new DataView(buffer,start,length)
- }})
- const result=compareWaveSources(source(x),source(y))
- a.deepEqual(result,compareWaves(x,y))
- a.ok(reads>=10)
- a.ok(result.matchedDifferenceRms>0)
 })

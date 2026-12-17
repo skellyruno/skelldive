@@ -18,10 +18,16 @@ while ($todo.Count -and $left -gt 0) {
   if (!$info.IsPassword -and !$info.IsOffscreen) {
    $todo.Enqueue($child)
    $role=$info.ControlType.ProgrammaticName.Split('.')[-1]
-   if ($role -in 'Button','TabItem','MenuItem','CheckBox','Hyperlink','RadioButton') {
+   if ($role -in 'Button','TabItem','MenuItem','CheckBox','Hyperlink','RadioButton','ComboBox','Edit') {
+    if ($role -in 'Edit','ComboBox') {
+     # Use an associated label, never an editable value or a provider's fallback name.
+     $label=$info.LabeledBy
+     if (!$label -or $label.Current.IsPassword) { $child=$walker.GetNextSibling($child); continue }
+     $name=$label.Current.Name
+    } else { $name=$info.Name }
     $r=$info.BoundingRectangle
     if ($r.IsEmpty) { $child=$walker.GetNextSibling($child); continue }
-    [PSCustomObject]@{role=$role;name=$info.Name;enabled=$info.IsEnabled;x=[int]$r.X;y=[int]$r.Y;width=[int]$r.Width;height=[int]$r.Height} | ConvertTo-Json -Compress
+    [PSCustomObject]@{role=$role;name=$name;enabled=$info.IsEnabled;x=[int]$r.X;y=[int]$r.Y;width=[int]$r.Width;height=[int]$r.Height} | ConvertTo-Json -Compress
    }
   }
   $child=$walker.GetNextSibling($child)

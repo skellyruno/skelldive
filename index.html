@@ -17,6 +17,15 @@
 <div class="row"><button id="flow-stop" hidden>Stop reply</button><select id="flow-voice" aria-label="Installed local voice" hidden></select><button id="flow-read" hidden>Read aloud</button><button id="flow-reuse" hidden>Use reply as draft</button><button id="flow-copy" hidden>Copy answer</button><button id="flow-forget">Clear chat</button></div>
 </div>
 <div id="flow-tools" class="flow-tools"></div>
+<details id="app-notes">
+<summary>Notes for an app or project</summary>
+<p>Saved locally as plain text. Choose a note to add it to your draft. Nothing goes to chat automatically.</p>
+<div class="row"><input id="notes-name" maxlength="256" aria-label="App or project" placeholder="App or project">
+<input id="notes-line" maxlength="200" aria-label="New note" placeholder="One short note">
+<button id="notes-add">Save note</button></div>
+<small>Up to 10 apps and 5 notes per app</small>
+<div id="notes-list"></div><p role="status" id="notes-status"></p>
+</details>
 <details id="voice-note" hidden><summary>Record a local voice note</summary>
 <p>Record up to 20 seconds. Transcribe offline adds words to your editable request. Review them before choosing Chat or a tool.</p>
 <div class="row"><select id="voice-device" aria-label="Recording device"><option value="">Default microphone</option></select>
@@ -93,7 +102,7 @@
 <textarea id="privacy-text-output" rows="5" readonly spellcheck="false"></textarea>
 </details></div>
 <div id="board" hidden><details id="speech-review-panel"><summary>Try a voice transcript</summary>
-<p>Paste text to see how the original draft would classify it. No microphone, model or action is used.</p>
+<p>Preview stop, clear, new conversation, yes, no and follow-up phrases in 14 languages. No microphone, model or action is used.</p>
 <label for="speech-text">Transcript text</label>
 <input id="speech-text" type="text" maxlength="2000" autocomplete="off" placeholder="SkellDive, can you show the mixer?">
 <label>Input mode <select id="speech-review-mode"><option value="address">Addressed to SkellDive</option><option value="held">Simulated push-to-talk</option></select></label>

@@ -1,5 +1,12 @@
 const test=require('node:test'),assert=require('node:assert/strict')
-const {reviewSpeech}=require('./speech_intent')
+const {reviewSpeech,fixedSpeech}=require('./speech_intent')
+test('LocalDive intent vocabulary previews whole utterances only',()=>{
+ for(const text of ['停止','dur','arrête','रुको','止めて','simama','취소','توقف'])assert.equal(fixedSpeech(text),'stop')
+ assert.equal(fixedSpeech('Please clear the screen'),'clear')
+ assert.equal(fixedSpeech('Do not stop now'),null)
+ assert.equal(fixedSpeech('yes'),'yes')
+ assert.equal(fixedSpeech('then open Mail'),'follow-up')
+})
 test('address must be a whole prefix and the reviewed text is unchanged',()=>{
  assert.deepEqual(reviewSpeech('SkellDive， Can you name it "Mix A"?'),{kind:'ignore'})
  assert.deepEqual(reviewSpeech('skell dive: Can you rename it "Mix A"?'),{kind:'request',text:'Can you rename it "Mix A"?'})

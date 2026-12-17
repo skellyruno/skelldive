@@ -24,14 +24,29 @@ async function highlight(box){
   dismissMark()
   if(!box||!['x','y','width','height'].every(k=>Number.isSafeInteger(box[k])&&Math.abs(box[k])<65536)
     ||box.width<3||box.height<3)return false
-  const rect=screen.screenToDipRect(null,box)
+  const {x,y,width,height}=box
+  const rect=screen.screenToDipRect(null,{x,y,width,height})
   const b=screen.getDisplayMatching(rect).bounds
   if(rect.x<b.x||rect.y<b.y||rect.x+rect.width>b.x+b.width||rect.y+rect.height>b.y+b.height)return false
-  const win=mark=new BrowserWindow({...rect,show:false,frame:false,transparent:true,focusable:false,
+  const shape=['box','circle','point','arrow'].includes(box.shape)?box.shape:'box'
+  const target={...rect}
+  if(shape==='point'||shape==='arrow'){
+    target.width=target.height=Math.min(40,b.width,b.height)
+    target.x=Math.max(b.x,Math.min(b.x+b.width-target.width,Math.round(rect.x+(rect.width-target.width)/2)))
+    target.y=Math.max(b.y,Math.min(b.y+b.height-target.height,Math.round(rect.y+(rect.height-target.height)/2)))
+  }
+  const win=mark=new BrowserWindow({...target,show:false,frame:false,transparent:true,focusable:false,
     resizable:false,skipTaskbar:true,alwaysOnTop:true,hasShadow:false,webPreferences:preferences()})
   win.setIgnoreMouseEvents(true)
   win.setMenu(null)
-  await win.loadURL('data:text/html,'+encodeURIComponent('<title>SkellDive highlight</title><style>body{margin:0;border:3px solid #55ff36;box-shadow:inset 0 0 0 2px #102915;height:100vh;box-sizing:border-box;border-radius:6px}</style>'))
+  const css={
+    box:'border-radius:6px',
+    circle:'border-radius:50%',
+    point:'border-radius:50%;background:radial-gradient(circle,#55ff36 18%,transparent 20%)',
+    arrow:'border:none;box-shadow:none;background:#55ff36;clip-path:polygon(8% 80%,40% 48%,24% 32%,72% 32%,72% 80%,56% 64%,24% 96%)'
+  }[shape]
+  const html='<title>SkellDive highlight</title><style>body{margin:0;border:3px solid #55ff36;box-shadow:inset 0 0 0 2px #102915;height:100vh;box-sizing:border-box;'+css+'}</style>'
+  await win.loadURL('data:text/html,'+encodeURIComponent(html))
   if(win!==mark||win.isDestroyed())return false
   win.showInactive()
   setTimeout(()=>{if(mark===win)dismissMark()},3000)

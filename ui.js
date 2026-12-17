@@ -44,7 +44,7 @@ function dismiss(){
 }
 window.addEventListener('pagehide',()=>{clearReview();stopRequest()})
 function choose(i){
- if(tab===5&&i!==5)clearVoice()
+ if(tab===5&&i!==5){clearVoice();closeNotes()}
  if(tab===3&&i!==3){window.clearSkellImagePrivacy?.();window.clearSkellStillComparison?.();clearSupportText()}
  if(tab===2&&i!==2){discardSteps();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value=''}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
  for(let [id,v] of Object.entries({tag:t,heading:h,desc:d,go:g}))$(id).textContent=v
@@ -101,7 +101,7 @@ async function send(confirm,snapshot){
  finally{if(id===generation){$('go').disabled=false;$('request-cancel').hidden=true;generationJob=null;if(!currentReview)$('status').textContent='● LOCAL'}}
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
-$('clear').onclick=()=>{discardSteps();forgetChat();$('flow-task').value='';clearFlowSuggestion();clearSupportText();clearVoice();contextWindow.clear();window.clearSkellImagePrivacy?.();window.clearSkellStillComparison?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
+$('clear').onclick=()=>{closeNotes();discardSteps();forgetChat();$('flow-task').value='';clearFlowSuggestion();clearSupportText();clearVoice();contextWindow.clear();window.clearSkellImagePrivacy?.();window.clearSkellStillComparison?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
 $('quit').onclick=async()=>{reset();clearInterval(heartbeat);await post({kind:'quit'});document.querySelector('main').textContent='SkellDive closed. Separate agent consoles remain independent.'}
 $('request-cancel').onclick=dismiss
 document.onkeydown=e=>{if(e.key==='Escape'){discardSteps();clearVoice();dismiss()}}
@@ -138,7 +138,7 @@ function updateRecording(){
  $('boardRecord').textContent=active?'Finish recording':'Record board clicks'
  $('boardRecord').setAttribute('aria-pressed',String(active))
  $('boardCheck').hidden=$('boardUndo').hidden=!active
- $('boardRecording').textContent=active?'Recording board only · '+recordingSteps.length+'/12 · '+recordingSteps.join('; '):''
+ $('boardRecording').textContent=active?'Recording board only · '+recordingSteps.length+'/40 · '+recordingSteps.join('; '):''
 }
 function discardSteps(){recordingSteps=null;updateRecording()}
 $('boardRecord').onclick=()=>{
@@ -159,7 +159,7 @@ $('boardRecord').onclick=()=>{
  updateRecording()
 }
 $('boardCheck').onclick=()=>{
- if(recordingSteps.length>10){$('boardStatus').textContent='Two free steps needed.';return}
+ if(recordingSteps.length>38){$('boardStatus').textContent='Two free steps needed.';return}
  recordingSteps.push(boardState.starred?'expect starred':'expect unstarred',boardState.accent?'expect purple':'expect green')
  updateRecording()
 }
@@ -171,7 +171,7 @@ $('boardUndo').onclick=()=>{
 }
 for(const k of ['Title','Star','Color'])$('board'+(k==='Title'?'Select':k)).onclick=()=>{
  if(recordingSteps){
-   if(recordingSteps.length>=12){$('boardStatus').textContent='Finish or undo a step first.';return}
+   if(recordingSteps.length>=40){$('boardStatus').textContent='Finish or undo a step first.';return}
    recordingSteps.push('click '+k)
    updateRecording()
  }
@@ -185,7 +185,8 @@ $('boardPrepare').onclick=()=>{
  try{
   const plan=compileBoard(field.value);preparedBoard={plan,source:field.value}
   for(const k of new Set(plan.map(s=>s.field).filter(Boolean))){
-    const label=document.createElement('label'),input=document.createElement('input');label.textContent=k+' ';input.maxLength=60;input.dataset.field=k;label.append(input);$('boardFields').append(label)
+    const label=document.createElement('label'),input=document.createElement('input');label.textContent=k+' ';input.maxLength=60
+    if(plan.some(step=>step.kind==='target'&&step.field===k))input.placeholder='Board label, e.g. Star';input.dataset.field=k;label.append(input);$('boardFields').append(label)
   }
   $('boardRun').hidden=false;$('boardStatus').textContent=plan.length+' steps ready for local simulation.'
   $('boardFields').querySelector('input')?.focus()
@@ -200,7 +201,7 @@ $('boardRun').onclick=()=>{
   let elapsed=0
   boardState=runBoard(plan,inputs,step=>{if(step.kind==='wait')elapsed+=400})
   displayBoard()
-  const result=verifyPractice(freshBoard(),boardState,{assertions:plan.filter(s=>['expect','waitFor'].includes(s.kind)).length,mutating:plan.some(s=>s.kind!=='expect')})
+  const result=verifyPractice(freshBoard(),boardState,{assertions:plan.filter(s=>['expect','waitFor'].includes(s.kind)||(s.kind==='target'&&s.verb!=='click')).length,mutating:plan.some(s=>s.kind!=='expect')})
   const message=result.status==='assertions-passed'
     ? result.assertions+' board check(s) passed.'
     : result.status==='changed'?'Verified board changes: '+result.changed.join(', ')+'.':'No board change verified.'
@@ -401,6 +402,12 @@ function clearSpeechReview(){
 }
 $('speech-text').oninput=$('speech-review-mode').onchange=()=>$('speech-review-result').textContent=''
 $('speech-review').onclick=()=>{
+ const fixed=fixedSpeech($('speech-text').value)
+ if(fixed){
+   const label={stop:'Stop phrase',clear:'Clear drawings',new:'New conversation',yes:'Affirmative',no:'Negative','follow-up':'Follow-up request'}[fixed]
+   $('speech-review-result').textContent=label+'. Preview only. No approval or action.'
+   return
+ }
  const result=reviewSpeech($('speech-text').value,{held:$('speech-review-mode').value==='held'})
  $('speech-review-result').textContent=result.kind==='stop'?'Stop phrase. Nothing was running or stopped.':
    result.kind==='request'?'Would request review: '+result.text:'Ignored by the draft’s transcript rule.'
@@ -468,6 +475,55 @@ window.skellWorkspace?.onIntake(task=>{
  $('flow-suggest').click()
  $('flow-task').focus()
 })
+// Freefall notes are local user data. Reading or saving never starts a task.
+let notesVersion=0
+function closeNotes(){
+ notesVersion++
+ $('app-notes').open=false
+ $('notes-list').replaceChildren()
+ $('notes-name').value=$('notes-line').value=$('notes-status').textContent=''
+ $('notes-add').disabled=false
+}
+async function updateNotes(kind,app,line){
+ const version=++notesVersion
+ const status=$('notes-status')
+ $('notes-add').disabled=true
+ try{
+   const result=await (await post({kind,app,line})).json()
+   if(version!==notesVersion)return
+   if(result.error){status.textContent=result.error;return}
+   const list=$('notes-list')
+   list.replaceChildren()
+   for(const [name,lines] of Object.entries(result.notes)){
+     const title=document.createElement('h3')
+     title.textContent=name
+     list.append(title)
+     for(const note of lines){
+       const row=document.createElement('div')
+       row.className='row window-row'
+       row.textContent=note
+       btn('Add to draft',()=>{
+         const task=$('flow-task')
+         const draft=[task.value.trim(),name+' — '+note].filter(Boolean).join(' ')
+         if(draft.length>task.maxLength){status.textContent='Shorten the draft first.';return}
+         task.value=draft
+         clearFlowSuggestion()
+         task.focus()
+       },row)
+       list.append(row)
+     }
+     btn('Forget notes for '+name,()=>{
+       if(window.confirm('Delete all notes for '+name+'?'))updateNotes('notes-remove',name)
+     },list)
+   }
+   if(kind==='notes-add'&&$('notes-line').value===line)$('notes-line').value=''
+   status.textContent=list.childElementCount?'Saved on this computer.':'No saved notes.'
+ }catch{if(version===notesVersion)status.textContent='Local notes unavailable.'}
+ finally{if(version===notesVersion)$('notes-add').disabled=false}
+}
+$('app-notes').ontoggle=()=>{if($('app-notes').open)updateNotes('notes-list');else closeNotes()}
+$('notes-add').onclick=()=>updateNotes('notes-add',$('notes-name').value,$('notes-line').value)
+
 function forgetChat(){
  stopRequest()
  window.skellWorkspace?.clearLocal?.()
@@ -567,7 +623,11 @@ function showLabels(result,query,id){
  search.placeholder='Find a label or type “point to Save”'
  search.setAttribute('aria-label','Find an accessible label')
  status.setAttribute('role','status')
- list.append(search,status,rows)
+ const shape=document.createElement('select')
+ shape.setAttribute('aria-label','Highlight shape')
+ for(const key of ['box','circle','arrow','point'])shape.add(new Option(key,key))
+ shape.hidden=!window.skellWorkspace?.highlight
+ list.append(search,shape,status,rows)
  const canMark=result.snapshot&&window.skellWorkspace?.highlight
  async function point(item){
    status.textContent='Checking the current window…'
@@ -580,14 +640,15 @@ function showLabels(result,query,id){
        return
      }
      const {x,y,width,height}=matches[0]
-     status.textContent=await window.skellWorkspace.highlight({x,y,width,height})?
+     status.textContent=await window.skellWorkspace.highlight({x,y,width,height,shape:shape.value})?
        'Highlighted for three seconds. No click was sent.':'Control is outside the visible display.'
    }catch{status.textContent='Could not verify the control. Inspect again.'}
  }
  function filter(){
    rows.replaceChildren()
-   const value=search.value.trim(),label=pointTarget(value)?.label||value
-   const visible=items.filter(x=>x.name.toLowerCase().includes(label.toLowerCase()))
+   const value=search.value.trim(),target=pointTarget(value),label=target?.label||value
+   if(target?.shape)shape.value=target.shape
+   const visible=items.filter(x=>(x.name+' '+roleHint(x.role)).toLowerCase().includes(label.toLowerCase()))
    status.textContent=visible.length+' matching controls'
    for(const item of visible){
      const row=document.createElement('div')

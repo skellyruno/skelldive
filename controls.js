@@ -87,7 +87,12 @@ function hit(items, x, y) {
 
 function pointTarget(text, language = "auto", limit = 96) {
   if (typeof text !== "string") return;
-  const command = text.trim();
+  const command = text.trim().replace(/^(?:can|could|would|will) you (?:please )?/i,'');
+  const mark=/^(circle|box|draw an arrow to|point at|point to) (?:the )?(.{1,96}?)\s*[.?!]?$/iu.exec(command)
+  if(mark&&!/\b(and|then|or|not|never|unless|if|but|instead|without|before|after)\b/i.test(mark[2])){
+    const verb=mark[1].toLowerCase()
+    return {label:mark[2],shape:verb.startsWith('point')?'point':verb.startsWith('draw')?'arrow':verb}
+  }
   const label =
     /^(?:point (?:to|at)|highlight) (?:the )?(.{1,160}?)\s*[.?]?$/i.exec(
       command,
@@ -105,6 +110,9 @@ function pointTarget(text, language = "auto", limit = 96) {
     return;
   return { label: button + match[2], button };
 }
+function roleHint(role) {
+  return ({TabItem:'tab',Hyperlink:'link',MenuItem:'menu',RadioButton:'radio',Edit:'field',ComboBox:'field'})[role]||role.toLowerCase()
+}
 function findLabel(items, { label, button }) {
   const query = label.toLowerCase().trim();
   const shortName = button?.toLowerCase();
@@ -114,7 +122,7 @@ function findLabel(items, { label, button }) {
       return (
         role === "button" && (fullName === shortName || fullName === query)
       );
-    return fullName === query || fullName + " " + role === query;
+    return fullName === query || fullName + " " + roleHint(role) === query;
   });
   return matches.length === 1 ? matches[0] : null;
 }

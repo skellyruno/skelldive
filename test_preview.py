@@ -17,6 +17,14 @@ class PreviewTests(unittest.TestCase):
         self.thread.start()
         self.addCleanup(self.close_server)
 
+    def test_app_notes_are_explicit_and_separate_from_guides(self):
+        self.assertEqual(self.ask(kind='notes-list'), {'notes':{}})
+        notes = self.ask(kind='notes-add',app='Mixer',line='synthfixturexy')
+        self.assertEqual(notes['notes'], {'Mixer':['synthfixturexy']})
+        self.assertIn('error', self.ask(kind='notes-add',app='Mixer',line='synthfixturexy'))
+        self.assertNotIn('synthfixturexy', str(self.ask('synthfixturexy',kind='guides')))
+        self.assertEqual(self.ask(kind='notes-remove',app='Mixer'), {'notes':{}})
+
     def close_server(self):
         self.server.shutdown()
         self.thread.join(3)

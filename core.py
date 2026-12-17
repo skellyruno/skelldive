@@ -104,6 +104,14 @@ class Session:
                 self.pending = None
         return {'text':'Review cleared.'}
 
+    def guides(self, q):
+        """Only local documentation; never interprets guide text as a command."""
+        with self.lock:
+            if q.casefold() == "reload":
+                self.index = load()
+                return {"text": f"{len(self.index.docs)} sections indexed."}
+            return {"hits": self.index.search(q), "text": "Local references"}
+
     def ask(self, q, confirm=None, snapshot_id=None):
         with self.lock:
             old = self.pending

@@ -66,6 +66,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 raise ValueError()
             if kind=='cancel':
                 return self.send(srv.session.cancel_review(data.get('confirm')))
+            if kind=='guides':
+                return self.send(srv.session.guides(q))
             if kind=='ask':
                 return self.send(srv.session.ask(q,data.get('confirm'),data.get('snapshot')))
             if kind=='models':
@@ -124,7 +126,7 @@ def server(template_directory=None):
     srv.templates=PracticeLibrary(template_directory)
     page=(ROOT/'index.html').read_text('utf8').replace('EMBLEM',(ROOT/'emblem.b64').read_text().strip())
     srv.assets={'/':(page.encode(),'text/html')}
-    for name in ('ui.js','controls.js','shortcuts.js','studio.js','studio_worker.js','vst_report.js','speech_boundary.js','speech_intent.js','practice.js','practice_verify.js','practice_annotation.js','context_window.js','legacy_practice.js','image_privacy.js','image_privacy_ui.js','text_privacy.js'):
+    for name in ('ui.js','controls.js','shortcuts.js','studio.js','studio_worker.js','vst_report.js','speech_boundary.js','speech_intent.js','practice.js','practice_verify.js','practice_annotation.js','context_window.js','legacy_practice.js','image_privacy.js','image_privacy_ui.js','text_privacy.js','unified_workflow.js'):
         srv.assets['/'+name]=((ROOT/name).read_bytes(),'text/javascript')
     srv.worker=None
     srv.worker_lock=threading.Lock()

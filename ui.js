@@ -2,13 +2,14 @@ const $=id=>document.getElementById(id), token=location.hash.slice(1)||sessionSt
 if(token)sessionStorage.setItem('dive',token)
 history.replaceState(null,'','/')
 const contextWindow=new ContextWindow()
-let tab=0, generation=0, request, currentReview, studioJob
+let tab=5, generation=0, request, currentReview, studioJob
 const tabs=[
  ['SKELL KNOWLEDGE','What are you working on?','Search the bundled Skelly guides and your local notes. Choose Local AI for a generated answer.','Search','Try “Skell Master crackling”',['Skell Master crackling','Skell Preset','SkellForge','Windows VST3 release','reload']],
  ['DESKTOP AGENT','Inspect your workspace','List windows, then choose Inspect or Review focus. Typed commands still work. Screen modes send frames to your local Ollama vision model. Voice also needs local Whisper. Live runs require console approval.','Review','Enter a command or screen task',['windows','open VST3','open notepad','open calculator','shortcuts','support report']],
  ['SIMULATOR','Rehearse a workflow','Separate steps with semicolons. Practice shows planned commands on a simulated display. No input is sent.','Simulate','scroll down; click; type hello',['scroll down; click; type hello','press control+s','open notepad; type Skelly','zoom in']],
  ['STUDIO TOOLS','Check a file locally','Measure WAV peak, RMS, DC offset, crest factor and stereo balance or inspect a Windows VST3 binary and calculate its SHA-256. Inside a bundle, select the binary in Contents / x86_64-win. Files stay in this tab.','','',[]],
- ['LOCAL INFERENCE','Ask SkellDive','Use a locally installed Ollama model. Relevant notes and recent turns go to the local server. Choose an offline model. Generated text cannot operate your PC.','Ask','Ask about a Skelly project…',['How do I test Skellay tails?','Plan a SkellNative CPU benchmark']]
+ ['LOCAL INFERENCE','Ask SkellDive','Use a locally installed Ollama model. Relevant notes and recent turns go to the local server. Choose an offline model. Generated text cannot operate your PC.','Ask','Ask about a Skelly project…',['How do I test Skellay tails?','Plan a SkellNative CPU benchmark']],
+ ['ONE SKELLDIVE WORKFLOW','Start here','One place to move from your request to a checked result. Use only the tools your task needs.','','',[]]
 ]
 function btn(text,fn,parent=output){let b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b}
 function card(title,text=''){let a=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('div');h.textContent=title;p.textContent=text;a.append(h,p);output.append(a);return p}
@@ -18,15 +19,17 @@ function choose(i){
  if(tab===3&&i!==3){window.clearSkellImagePrivacy?.();clearSupportText()}
  if(tab===2&&i!==2){clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value=''}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
  for(let [id,v] of Object.entries({tag:t,heading:h,desc:d,go:g}))$(id).textContent=v
- document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('active',j===i))
- $('board').hidden=i!==2;if(i===2){renderBoardTemplates();loadBoardTemplates()};$('work').hidden=i!==2;$('setup').hidden=i!==1&&i!==4;$('mode').hidden=i!==1;$('studio').hidden=i!==3;document.querySelector('form').hidden=i===3;field.placeholder=p;$('chips').replaceChildren()
+ document.querySelectorAll('nav button').forEach((b,j)=>{const active=(j===0?5:j-1)===i;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})
+ $('unified-workflow').hidden=i!==5;$('flow-return').hidden=i===5
+ $('flow-step').textContent=i===5?'':'Review and finish: '+WORKFLOW_TOOLS.find(t=>t.tab===i).title
+ $('board').hidden=i!==2;if(i===2){renderBoardTemplates();loadBoardTemplates()};$('work').hidden=i!==2;$('setup').hidden=i!==1&&i!==4;$('mode').hidden=i!==1;$('studio').hidden=i!==3;document.querySelector('form').hidden=i===3||i===5;field.placeholder=p;$('chips').replaceChildren()
  for(const c of cs)btn(c,()=>{field.value=c;if(i===1)$('mode').value='ask';if(i===4)field.focus();else send()},$('chips'))
 }
-document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>choose(i))
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>choose(i===0?5:i-1))
 async function send(confirm,snapshot){
- const input=field.value.trim(), kind=tab===4?'chat':tab===1?$('mode').value:'ask'
+ const input=field.value.trim(), kind=tab===4?'chat':tab===1?$('mode').value:tab===0?'guides':'ask'
  if(!input&&!kind.includes('voice')&&!confirm)return
- if(!['ask','chat'].includes(kind)&&!window.confirm('Start '+kind+' in a separate console? Screen frames go to Ollama, voice to local Whisper. Close sensitive windows first. Esc twice stops live input.'))return
+ if(!['ask','chat','guides'].includes(kind)&&!window.confirm('Start '+kind+' in a separate console? Screen frames go to Ollama, voice to local Whisper. Close sensitive windows first. Esc twice stops live input.'))return
  currentReview=null;reset();field.value=input;const id=generation;request=new AbortController();$('go').disabled=true;$('status').textContent='WORKING'
  try{
  let q=tab===2?'practice '+input:input
@@ -57,11 +60,11 @@ async function send(confirm,snapshot){
  finally{if(id===generation){$('go').disabled=false;$('status').textContent='● LOCAL'}}
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
-$('clear').onclick=()=>{contextWindow.clear();window.clearSkellImagePrivacy?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
+$('clear').onclick=()=>{$('flow-task').value='';clearFlowSuggestion();clearSupportText();contextWindow.clear();window.clearSkellImagePrivacy?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
 $('quit').onclick=async()=>{reset();clearInterval(heartbeat);await post({kind:'quit'});document.querySelector('main').textContent='SkellDive closed. Separate agent consoles remain independent.'}
 document.onkeydown=e=>{if(e.key==='Escape')reset()}
 const heartbeat=setInterval(()=>post({kind:'ping'}).catch(()=>$('status').textContent='OFFLINE'),30000)
-choose(0)
+choose(5)
 let boardState=freshBoard(), preparedBoard=null, showHint=false
 function displayBoard(){
  $('boardTitle').textContent=boardState.title;$('board').classList.toggle('purple',boardState.accent)
@@ -341,3 +344,30 @@ $('privacy-download-text').onclick=()=>{
  link.href=url;link.download='SkellDive-reviewed-support.txt';link.click()
  setTimeout(()=>URL.revokeObjectURL(url),3000)
 }
+
+function clearFlowSuggestion(){
+ $('flow-route').textContent='Choose a tool below or ask for a suggestion. Nothing starts until you choose.'
+ for(const b of $('flow-tools').children)b.removeAttribute('aria-current')
+}
+for(const tool of WORKFLOW_TOOLS){
+ const b=document.createElement('button'),name=document.createElement('b'),help=document.createElement('span')
+ b.type='button';b.dataset.flowTool=tool.id;name.textContent=tool.title;help.textContent=tool.help;b.append(name,help)
+ b.onclick=()=>{
+  const draft=$('flow-task').value.trim()
+  choose(tool.tab)
+  // Do not prefill text into Studio or the Practice command simulator.
+  if([0,4].includes(tool.tab)){field.value=draft;field.focus()}
+  if(tool.tab===1){$('mode').value='ask';field.focus()}
+ }
+ $('flow-tools').append(b)
+}
+$('flow-back').onclick=()=>{choose(5);$('flow-task').focus()}
+$('flow-task').oninput=clearFlowSuggestion
+$('flow-suggest').onclick=()=>{
+ clearFlowSuggestion()
+ if(!$('flow-task').value.trim()){$('flow-route').textContent='Enter what you want to do first.';return}
+ const item=recommendWorkflow($('flow-task').value)
+ $('flow-route').textContent='Suggested: '+item.title+'. '+item.help+' Choose it below when you’re ready.'
+ $('flow-tools').querySelector('[data-flow-tool="'+item.id+'"]').setAttribute('aria-current','true')
+}
+$('flow-task').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('flow-suggest').click()}}

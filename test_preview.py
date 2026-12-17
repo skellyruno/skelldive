@@ -131,6 +131,15 @@ class PreviewTests(unittest.TestCase):
             self.assertEqual(self.ask(kind="templates-list")["items"], first["items"])
             execute.assert_not_called()
 
+    def test_guides_never_turn_a_search_into_a_desktop_review(self):
+        with patch('core.execute') as execute, patch('core.windows') as windows:
+            for query in ('open calculator', 'windows', 'inspect 1', 'Skell Master crackling'):
+                response = self.ask(query, kind='guides')
+                self.assertIn('hits', response)
+                self.assertNotIn('review', response)
+            execute.assert_not_called()
+            windows.assert_not_called()
+
     def test_static_studio_and_existing_routes(self):
         status, html = self.request(route='/')
         self.assertEqual(status, 200)

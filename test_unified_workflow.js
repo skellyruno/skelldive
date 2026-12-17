@@ -1,0 +1,12 @@
+const test=require('node:test'),a=require('node:assert/strict')
+const {recommendWorkflow,WORKFLOW_TOOLS}=require('./unified_workflow')
+test('one suggestion per request; Studio and Practice aren’t sent to an action route',()=>{
+ for(const [q,id] of [['redact a screenshot','studio'],['compare WAVs','studio'],['combine draft templates','practice'],
+  ['list open windows','desktop'],['ask my local model','answer'],['Skell Master crackling','guides'],['open calculator','guides']]){
+  a.equal(recommendWorkflow(q).id,id)
+ }
+})
+test('all established tool routes are reachable with no duplicate IDs',()=>{
+ a.deepEqual(WORKFLOW_TOOLS.map(t=>t.tab),[0,1,2,3,4])
+ a.equal(new Set(WORKFLOW_TOOLS.map(t=>t.id)).size,5)
+})

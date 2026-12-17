@@ -64,3 +64,5 @@ The Practice importer now has a [bulk migration and export round trip](DRAFT_COM
 Draft 3 and Draft 5 support-text privacy now share the Studio file-review workflow with Draft 3 screenshot privacy. See [local support text review](SCREENSHOT_PRIVACY.md#local-support-text-review-drafts-3-and-5).
 
 Practice can now [combine several source template files in one review](DRAFT_COMPATIBILITY.md#combine-separate-template-files-into-one-library) and download one portable library without local installation.
+
+The active app flow and across-draft coverage are now indexed together in [One SkellDive workflow](UNIFIED_WORKFLOW.md).

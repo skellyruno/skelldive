@@ -15,7 +15,16 @@ const tabs=[
 function btn(text,fn,parent=output){let b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b}
 function card(title,text=''){let a=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('div');h.textContent=title;p.textContent=text;a.append(h,p);output.append(a);return p}
 function post(body,signal,keepalive=false){return fetch('/api',{method:'POST',headers:{'X-Dive':token,'Content-Type':'application/json'},body:JSON.stringify(body),signal,keepalive}).then(r=>{if(!r.ok)throw Error();return r})}
+let localChat = false
 function stopRequest(){
+ if(localChat){
+   localChat=false
+   window.skellWorkspace.stopLocal()
+   $('flow-stop').hidden=true
+   $('flow-chat').disabled=false
+   $('flow-answer').textContent='Reply stopped.'
+ }
+ window.speechSynthesis?.cancel()
  request?.abort()
  if(generationJob)post({kind:'cancel-generation',job:generationJob},undefined,true).catch(()=>{})
  generationJob=null
@@ -92,7 +101,7 @@ async function send(confirm,snapshot){
  finally{if(id===generation){$('go').disabled=false;$('request-cancel').hidden=true;generationJob=null;if(!currentReview)$('status').textContent='● LOCAL'}}
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
-$('clear').onclick=()=>{$('flow-task').value='';clearFlowSuggestion();clearSupportText();clearVoice();contextWindow.clear();window.clearSkellImagePrivacy?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
+$('clear').onclick=()=>{forgetChat();$('flow-task').value='';clearFlowSuggestion();clearSupportText();clearVoice();contextWindow.clear();window.clearSkellImagePrivacy?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
 $('quit').onclick=async()=>{reset();clearInterval(heartbeat);await post({kind:'quit'});document.querySelector('main').textContent='SkellDive closed. Separate agent consoles remain independent.'}
 $('request-cancel').onclick=dismiss
 document.onkeydown=e=>{if(e.key==='Escape'){clearVoice();dismiss()}}
@@ -411,3 +420,65 @@ window.skellWorkspace?.onIntake(task=>{
  $('flow-suggest').click()
  $('flow-task').focus()
 })
+function forgetChat(){
+ stopRequest()
+ window.skellWorkspace?.clearLocal?.()
+ $('flow-conversation').hidden=true
+ $('flow-answer').textContent=''
+ $('flow-turns').replaceChildren()
+}
+if(window.skellWorkspace?.chat){
+ const host=window.skellWorkspace, task=$('flow-task'), answer=$('flow-answer')
+ const chat=$('flow-chat'), read=$('flow-read'), stop=$('flow-stop')
+ chat.hidden=false
+ host.onReply(text=>{if(localChat)answer.textContent=text})
+ $('flow-forget').onclick=forgetChat
+ stop.onclick=stopRequest
+ read.onclick=()=>{
+   const synth=window.speechSynthesis
+   if(synth.speaking){synth.cancel();return}
+   const voice=synth.getVoices().find(v=>v.localService&&v.lang.startsWith('en'))
+   if(!voice){$('flow-route').textContent='No local English voice available.';return}
+   const utterance=new SpeechSynthesisUtterance(answer.textContent)
+   utterance.voice=voice
+   utterance.onstart=()=>read.textContent='Stop reading'
+   utterance.onend=utterance.onerror=()=>read.textContent='Read aloud'
+   synth.speak(utterance)
+ }
+ chat.onclick=async()=>{
+   const q=task.value.trim()
+   if(!q||localChat){task.focus();return}
+   clearVoice()
+   stopRequest()
+   const id=++generation
+   const turns=$('flow-turns')
+   if(turns.lastElementChild)turns.lastElementChild.hidden=false
+   const line=document.createElement('p')
+   line.textContent='You · '+q
+   turns.append(line)
+   while(turns.childElementCount>3)turns.firstChild.remove()
+   localChat=chat.disabled=read.hidden=true
+   $('flow-conversation').hidden=stop.hidden=false
+   task.value=''
+   clearFlowSuggestion()
+   answer.textContent='Thinking locally…'
+   task.focus()
+   try{
+     const result=await host.chat(q)
+     if(id!==generation||!localChat)return
+     answer.textContent=result.text||result.error
+     if(result.text){
+       read.hidden=!window.speechSynthesis
+       window.speechSynthesis?.getVoices()
+       const reply=document.createElement('p')
+       reply.textContent='SkellDive · '+result.text
+       reply.hidden=true
+       turns.append(reply)
+     }else if(!task.value)task.value=q
+   }catch{if(id===generation)answer.textContent='Local chat unavailable.'}
+   finally{
+     if(id===generation){localChat=chat.disabled=false;stop.hidden=true}
+   }
+ }
+ task.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();chat.click()}}
+}

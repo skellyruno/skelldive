@@ -9,14 +9,19 @@
 <div id="unified-workflow" hidden>
 <ol class="flow-lane"><li>Describe what you want</li><li>Choose a tool</li><li>Review before acting</li><li>Use or save the result</li></ol>
 <label for="flow-task">What do you want to do?</label>
-<div class="row"><input id="flow-task" type="text" maxlength="2000" autocomplete="off" placeholder="Compare my WAVs, inspect a window, or find a guide"><button id="flow-suggest" type="button">Suggest a tool</button></div>
+<div class="row"><input id="flow-task" type="text" maxlength="2000" autocomplete="off" placeholder="Compare my WAVs, inspect a window, or find a guide"><button type="button" hidden id="flow-chat">Chat locally</button><button id="flow-suggest" type="button">Suggest a tool</button></div>
 <p id="flow-route" role="status">Choose a tool below or ask for a suggestion. Nothing starts until you choose.</p>
+<div id="flow-conversation" hidden>
+<div id="flow-turns" aria-label="Recent conversation"></div>
+<p id="flow-answer" role="status"></p>
+<div class="row"><button id="flow-stop" hidden>Stop reply</button><button id="flow-read" hidden>Read aloud</button><button id="flow-forget">Clear chat</button></div>
+</div>
 <div id="flow-tools" class="flow-tools"></div>
 <details id="voice-note" hidden><summary>Record a local voice note</summary>
-<p>Mic audio stays in Workspace until you save or discard it. This records audio only.</p>
+<p>Record up to 20 seconds. Transcribe offline adds words to your editable request. Review them before choosing Chat or a tool.</p>
 <div class="row"><button type="button" id="voice-start">Record microphone</button>
 <button type="button" id="voice-stop" disabled>Stop recording</button>
-<button type="button" id="voice-clear">Discard recording</button></div>
+<button type="button" id="voice-transcribe" hidden>Transcribe offline</button><button type="button" id="voice-clear">Discard recording</button></div>
 <p id="voice-status" role="status">Ready.</p>
 <audio id="voice-playback" controls hidden style="max-width:100%"></audio>
 <a id="voice-save" download="SkellDive-voice-note.webm" hidden>Save recording</a>

@@ -1,5 +1,7 @@
 const $=id=>document.getElementById(id)
 const bar=$('bar'), input=$('prompt'), sheet=$('sheet'), reply=$('reply'), api=window.skellBar
+let chatting=false
+api?.onReply?.(text=>{if(chatting)announce(text)})
 let review=null, busy=false, serial=0, reviewTimer=null
 const fit=()=>{if(api)api.fit(432,Math.ceil(bar.getBoundingClientRect().height)+1)}
 new ResizeObserver(fit).observe(bar)
@@ -44,10 +46,17 @@ async function send(work){
   catch{if(id===serial)announce('The local service did not respond. Reopen SkellDive if it stopped.')}
   finally{busy=false;$('go').disabled=false;$('approve').disabled=false;fit()}
 }
-$('command').onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(q)send(async()=>{await clearReview();return api.ask(q)})}
+$('command').onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(q)send(async()=>{await clearReview();const result=await api.ask(q)
+  if(!api.chat||result?.hits?.length!==0||sheet.hidden)return result
+  chatting=true
+  announce('Thinking locally…')
+  try{
+    const answer=await api.chat(q)
+    return {text:answer.text||answer.error}
+  }finally{chatting=false}})}
 $('approve').onclick=()=>{if(review&&!busy){const token=review;setReview(null);send(()=>api.confirm(token))}}
 $('cancel').onclick=()=>{clearReview('No action taken.');input.focus()}
-function closeResult(){++serial;clearReview();sheet.hidden=true;input.focus();requestAnimationFrame(fit)}
+function closeResult(){++serial;chatting=false;api?.stopLocal?.();reply.replaceChildren();clearReview();sheet.hidden=true;input.focus();requestAnimationFrame(fit)}
 $('close').onclick=closeResult
 $('workspace').onclick=async()=>{
   closeResult()
@@ -62,7 +71,7 @@ $('hide').onclick=()=>{closeResult();api.hide()}
 $('quit').onclick=()=>api.quit()
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeResult()}})
 if(api){
-  api.onHide?.(closeResult)
+  api.onHide?.(()=>{closeResult();input.value=''})
   api.options().then(opts=>{
     if(!opts)return
     $('emblem').src=opts.emblem;$('hide').hidden=!opts.canHide

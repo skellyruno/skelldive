@@ -10,6 +10,7 @@ const BAR=pathToFileURL(path.join(__dirname,'bar.html')).href
 const runtime=app.isPackaged?path.join(path.dirname(process.execPath),'runtime'):path.dirname(__dirname)
 const python=!app.isPackaged&&process.env.SKELLDIVE_DEV_PYTHON ||
   (process.platform==='win32'?path.join(runtime,'python.exe'):'python3')
+const local=require('./offline').offline(path.join(runtime,'..','engines'))
 const bounds=new BarBounds()
 let backend,ep,bar,workspace,openingWorkspace,tray,quitting=false,keyReady=false
 let pending,requesting=false,microphoneUntil=0
@@ -44,6 +45,7 @@ function reveal(){revealBar(bar,fit)}
 function hideBar(){
   if(!bar||bar.isDestroyed())return
   cancelCurrent()
+  local.clear()
   bar.webContents.send('bar:hidden')
   bar.hide()
 }
@@ -73,6 +75,8 @@ async function openWorkspace(task=''){
       const win=new BrowserWindow({width:1080,height:760,minWidth:355,minHeight:450,show:false,
         title:'SkellDive Workspace',backgroundColor:'#080c0a',webPreferences:preferences('workspace-preload.js')})
       workspace=win
+      const owner=win.webContents
+      owner.once('destroyed',()=>local.clear())
       locked(win,url=>{try{return new URL(url).origin===endpoint.origin}catch{return false}})
       win.on('closed',()=>{if(workspace===win)workspace=null})
       try{await win.loadURL(endpoint.origin+'/#'+endpoint.token)}
@@ -100,6 +104,7 @@ else{
  app.on('before-quit',event=>{
    if(quitting)return
    quitting=true
+   local.clear()
    globalShortcut.unregisterAll()
    if(backend){
      event.preventDefault()
@@ -116,6 +121,17 @@ else{
   })
   session.defaultSession.setPermissionCheckHandler((contents,permission,origin,details)=>
     permission==='media'&&origin===ep?.origin&&details.mediaType==='audio'&&Boolean(microphoneAllowed(contents)))
+  ipcMain.handle('offline:chat',(e,text)=>{
+    if((trusted(e)||workspaceMain(e))&&typeof text==='string'&&text.trim()&&text.length<=2000)
+      return local.run(e.sender,null,text)
+    return {error:'Enter up to 2,000 characters.'}
+  })
+  ipcMain.handle('offline:audio',(e,audio)=>{
+    if(workspaceMain(e)&&workspace.isFocused())return local.run(e.sender,audio)
+    return {error:'Return to Workspace and try again.'}
+  })
+  ipcMain.on('offline:stop',e=>local.cancel(e.sender))
+  ipcMain.on('offline:clear',e=>{if(trusted(e)||workspaceMain(e))local.clear()})
   ipcMain.handle('workspace:microphone',event=>{
     if(!workspaceMain(event)||!workspace.isFocused())return false
     microphoneUntil=Date.now()+15000
@@ -125,7 +141,10 @@ else{
     frame:false,transparent:true,alwaysOnTop:true,resizable:false,show:false,icon,
     webPreferences:preferences('preload.js')})
   locked(bar,(url)=>url===BAR)
-  bar.once('ready-to-show',()=>revealBar(bar,fit,{initial:true}))
+  bar.once('ready-to-show',()=>{
+    revealBar(bar,fit,{initial:true})
+    if(app.isPackaged&&!quitting)service().catch(()=>{})
+  })
   try{
     tray=new Tray(icon.resize({width:16,height:16}))
     tray.setToolTip('SkellDive')

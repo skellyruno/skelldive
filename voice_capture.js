@@ -9,16 +9,55 @@ function voiceCapture() {
   const status = document.getElementById('voice-status')
   const playback = document.getElementById('voice-playback')
   const save = document.getElementById('voice-save')
-  let active, url
+  const transcribe = document.getElementById('voice-transcribe')
+  let active, url, decoding, recording
+  transcribe.onclick = async () => {
+    const source = url
+    if (!source || decoding) return
+    decoding = source
+    transcribe.disabled = start.disabled = true
+    status.textContent = 'Transcribing offline… Discard to cancel.'
+    try {
+      const bytes = await recording.arrayBuffer()
+      const context = new OfflineAudioContext(1, 1, 16000)
+      const audio = await context.decodeAudioData(bytes)
+      if (url !== source) return
+      const pcm = Int16Array.from(audio.getChannelData(0), x => Math.max(-32768, Math.min(32767, Math.round(x * 32768))))
+      const result = await host.transcribe(pcm)
+      if (url !== source) return
+      if (result.error) { status.textContent = result.error; return }
+      const field = document.getElementById('flow-task')
+      const draft = [field.value.trim(), result.text.trim()].filter(Boolean).join(' ')
+      if (draft.length > field.maxLength) {
+        status.textContent = 'Request too long. Shorten it and retry.'
+        return
+      }
+      field.value = draft
+      field.dispatchEvent(new Event('input'))
+      field.focus()
+      status.textContent = 'Review the transcript above. Nothing has been submitted.'
+    } catch {
+      if (url === source) status.textContent = 'Could not transcribe. Try a new recording.'
+    } finally {
+      if (decoding === source) {
+        decoding = null
+        transcribe.disabled = start.disabled = false
+      }
+    }
+  }
   panel.hidden = false
 
   function forgetAudio() {
+    if (decoding) host.stopLocal()
+    decoding = null
+    transcribe.hidden = true
+    transcribe.disabled = false
     if (!url) return
     playback.pause()
     playback.removeAttribute('src')
     playback.load()
     URL.revokeObjectURL(url)
-    url = null
+    recording = url = null
     playback.hidden = save.hidden = true
     save.removeAttribute('href')
   }
@@ -67,9 +106,11 @@ function voiceCapture() {
         release(job)
         start.disabled = false
         if (!job.chunks.length) { status.textContent = 'Nothing was recorded.'; return }
-        url = URL.createObjectURL(new Blob(job.chunks, { type: 'audio/webm' }))
+        recording = new Blob(job.chunks, { type: 'audio/webm' })
+        url = URL.createObjectURL(recording)
         playback.src = save.href = url
         playback.hidden = save.hidden = false
+        transcribe.hidden = !host.transcribe
         status.textContent = 'Recording stopped. Listen, save, or discard.'
       }
       recorder.onerror = () => { if (active === job) clearCapture('Recording was interrupted.') }

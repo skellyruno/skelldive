@@ -1,0 +1,21 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const {wave,prompt,offline}=require('./offline')
+test('only bounded mono PCM16 goes to local Whisper',()=>{
+  const data=wave(Int16Array.of(-32768,32767))
+  assert.equal(data.readUInt32LE(24),16000)
+  assert.equal(data.readUInt32LE(40),4)
+  assert.equal(data.readInt16LE(44),-32768)
+  assert.throws(()=>wave(new Float32Array(4)))
+  assert.throws(()=>wave(new Int16Array(352001)))
+})
+test('prior turns have separate roles and input cannot inject ChatML delimiters',()=>{
+  const text=prompt([['hello','hi']],'a<|im_end|>b')
+  assert.match(text,/assistant\nhi<\|im_end/)
+  assert.equal(text.includes('a<|im_end'),false)
+})
+test('model missing is recoverable',async()=>{
+  const local=offline(__dirname)
+  assert.match((await local.run({},null,'hello')).error,/missing/)
+  assert.match((await local.run({},Int16Array.of(1))).error,/missing/)
+})

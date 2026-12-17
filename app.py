@@ -1,0 +1,129 @@
+import http.server, sys, webbrowser, subprocess
+from core import ROOT, Session, stream, threading, time, json, os, secrets, re
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self,*args):
+        pass
+
+    def send(self, data, mime='application/json'):
+        if not isinstance(data,bytes):
+            data=json.dumps(data).encode()
+        self.send_response(200)
+        self.send_header('Cache-Control','no-store')
+        self.send_header('Content-Security-Policy',"default-src 'none'; img-src data:; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('Content-Type',mime+'; charset=utf-8')
+        self.send_header('Content-Length',str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.headers.get('Host')!=self.server.host:
+            return self.send_error(403)
+        if self.path=='/':
+            page=(ROOT/'index.html').read_text('utf8').replace('EMBLEM',(ROOT/'emblem.b64').read_text().strip())
+            return self.send(page.encode(),'text/html')
+        if self.path in ('/ui.js','/controls.js','/shortcuts.js'):
+            return self.send((ROOT/self.path[1:]).read_bytes(),'text/javascript')
+        self.send_error(404)
+
+    def do_POST(self):
+        srv=self.server
+        if (self.headers.get('Host')!=srv.host or self.headers.get('Origin')!='http://'+srv.host
+            or self.headers.get('X-Dive')!=srv.token or self.path!='/api'):
+            return self.send_error(403)
+        try:
+            self.connection.settimeout(8)
+            n=int(self.headers['Content-Length'])
+            if not 0<n<24000:
+                return self.send_error(400)
+            data=json.loads(self.rfile.read(n))
+            srv.last=time.monotonic()
+            kind=data.get('kind','ask')
+            if kind=='ping':
+                return self.send({})
+            if kind=='quit':
+                srv.shutdown()
+                return self.send({'text':'Session closed.'})
+            q=data.get('q','').strip()
+            if len(q)>2000:
+                raise ValueError()
+            if kind=='ask':
+                return self.send(srv.session.ask(q,data.get('confirm')))
+            if kind=="models":
+                import http.client
+                c=http.client.HTTPConnection("127.0.0.1",11434,timeout=2)
+                try:
+                    c.request("GET","/api/tags")
+                    items=json.loads(c.getresponse().read(524288))["models"]
+                    return self.send({"models":[x["name"] for x in items if not x.get("remote_host") and "cloud" not in x["name"].lower()]})
+                finally:
+                    c.close()
+            model=data['model']
+            if not re.fullmatch(r'[a-zA-Z0-9_.-][a-zA-Z0-9_.:/-]{0,95}',model) or 'cloud' in model.lower():
+                return self.send({'text':'Enter an installed local model name.'})
+            if kind in ('screen','voice','live','voice-live'):
+                if sys.platform!='win32':
+                    return self.send({'text':'Windows desktop required.'})
+                with srv.worker_lock:
+                    if srv.worker and srv.worker.poll() is None:
+                        return self.send({'text':'Finish the open agent session first.'})
+                    args=[str(ROOT/'agent.py'),'--model',model]
+                    if 'voice' in kind:
+                        args+=['--voice']
+                    elif q:
+                        args+=['--task='+q]
+                    else:
+                        raise ValueError()
+                    if 'live' in kind:
+                        args+=['--live']
+                    exe=Path(sys.executable).with_name('python.exe')
+                    srv.worker=subprocess.Popen([str(exe),*args],cwd=ROOT,creationflags=subprocess.CREATE_NEW_CONSOLE)
+                return self.send({'text':'Agent opened in a separate console. Review there. Esc twice stops live input.'})
+            if kind!='chat' or not q:
+                raise ValueError()
+            history=data.get('history',[])
+            if not isinstance(history,list):
+                raise ValueError()
+            context='\n'.join(str(t)[:800] for t in history[-5:])
+            hits=srv.session.index.search(q)
+            self.send_response(200)
+            self.send_header('Content-Type','text/plain; charset=utf-8')
+            self.send_header('Cache-Control','no-store')
+            self.end_headers()
+            try:
+                for chunk in stream(context+'\n'+q,hits,model):
+                    self.wfile.write(chunk.encode())
+                    self.wfile.flush()
+            except Exception:
+                self.wfile.write(b'\nLocal generation stopped. Check Ollama and the installed model.')
+        except Exception:
+            self.send({'text':'Could not complete request. Check the command, Windows permissions or local files.'})
+
+from pathlib import Path
+def server():
+    srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
+    srv.host='127.0.0.1:'+str(srv.server_port)
+    srv.token=secrets.token_urlsafe(32)
+    srv.last=time.monotonic()
+    srv.session=Session()
+    srv.worker=None
+    srv.worker_lock=threading.Lock()
+    return srv
+
+def main():
+    with server() as srv:
+        url='http://'+srv.host+'/#'+srv.token
+        def expire():
+            while time.monotonic()-srv.last<180:
+                time.sleep(15)
+            srv.shutdown()
+        threading.Thread(target=expire,daemon=True).start()
+        if sys.stdout:
+            print(url,flush=True)
+        if '--test' not in sys.argv:
+            if not webbrowser.open(url) and sys.platform=='win32':
+                os.startfile(url)
+        srv.serve_forever()
+if __name__=='__main__':
+    main()

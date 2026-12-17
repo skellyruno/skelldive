@@ -1,0 +1,11 @@
+private-drafts/
+personal.md
+runs/
+*.exe
+*.zip
+*.ico
+__pycache__/
+.pytest_cache/
+*.jsonl
+*.sqlite*
+.env*

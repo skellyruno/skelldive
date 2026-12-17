@@ -1,0 +1,11 @@
+Linux x86_64 3.12.16
+equal thumbnails: 19.832 → 2.640 us, 7.51x
+different thumbnails: 23.443 → 16.045 us, 1.46x
+14 rows, both representations prepared in 1.38 ms
+Skell Master crackling: 7.186 → 6.938 us, 1.04x
+Skellay: 3.526 → 3.156 us, 1.12x
+Windows VST3: 5.646 → 4.924 us, 1.15x
+3014 rows, both representations prepared in 56.73 ms
+Skell Master crackling: 213.974 → 6.205 us, 34.48x
+Skellay: 107.894 → 3.299 us, 32.70x
+Windows VST3: 215.256 → 5.133 us, 41.94x

@@ -1,0 +1,30 @@
+# SkellDive engineering handoff | 2026-12-17
+
+## Authority and recovery
+
+The empty public repository was initialized with 753084f. Continue on feature/windows-preview. Do not merge until qualified. The private source package contains the active code and private-drafts/skelldive/skelldivedraft1 through 6. All 1,918 original files were extracted and read back against the original ZIP. private-drafts/SHA256.json enumerates each. Recovery is independent of the active modules. Keep private drafts, captures, recordings, personal notes and logs out of Git. The supplied ZIP omits several original root build manifests. Do not infer that each draft is independently buildable.
+
+## Integration ledger
+
+| Draft | Used by the preview | Still outside the unified Windows path |
+|---|---|---|
+| 1 Opensky, 528 files | Shortcut map, Windows chord lookup, control-label filtering | Electron floating bar, coach, overlay, hotkey, native control worker, exact targeting, multilingual speech routing, recording, workflow fields, waits, assertions and deterministic replay, account/settings screens, model downloads and updater |
+| 2 OpenSkydive, 185 | Practice and confirmation design adapted | Swift panel and practice desktop, exact accessible label execution, Canopy, Dexter, Glass, model process, voice boundary and level UI, annotation layout, display lifecycle and Mac tests |
+| 3 Opendive, 171 | Small-region change detection adapted into draft 5, expiring numbered window selection | Screen secret-field mask, OCR, target-local stale checks, native bridge, platform key vault, island UI, mobile remote, full duplex, workflow verifier, model discovery and signed packaging |
+| 4 LocalDive, 259 | Seven-language command grammar, targeting helpers, position answer parser, accessibility types | Grounding model execution and calibration, accessibility traversal parity, safety policy reconciliation, model adapters, overlay, duplex daemon, hotkeys, MCP and Hermes |
+| 5 Freefall, 747 | Python engine imported, capture, action dispatch, provider registry, local decider, tasks, interrupts, voice and screen CLI through agent.py | Original companion apps, Swift and Rust clients, full MCP dependencies, provider account UI, live server clients, signed update chain, native installer and complete test matrix. Retained modules do not imply supported UI paths. |
+| 6 Altitude, 28 | Adapted rolling context compaction and incremental output | Swift runtime, streamed structured actions, disk cache, screen drawing, CLI backends, offline speech binaries, benchmarks and full agent parity |
+
+All unlisted files in the recovery manifest are preservation-only unless exercised by active imports. No exhaustive behavioral parity audit was completed. Browser workflows export, import and simulate steps. Desktop handoff sends task text to the planner. It does not guarantee exact replay. The clickable window list is not implemented. Use typed commands. Knowledge is curated retrieval, not training. Personal notes are excluded from the desktop worker's bundled guide. The speech backend is optional. The UI is browser-based.
+
+## Verification and failures
+
+Linux x64 Chromium exercised knowledge, cancellation, simulation, WAV correlation, PE inspection, missing local model and mobile width. Python tests used a copied Windows TCP fixture because Unix socket creation failed here. For reproduction, run the commands in verify-suite.sh in a scratch directory with tests and clients from draft 5 and the active source in SkellDive. The untouched original harness failed on unavailable sockets. A copied harness initially selected the wrong platform and test paths. After correction the first two selections passed 1,690 and 288 tests respectively, 12 skipped. Draft 4 grammar passed 725. These counts exclude later overlapping reruns. No physical Windows, FL Studio, live model, microphone, full screen action, native UIA, hotkey, audio device, multi-monitor, installer, signing or independent security qualification. No private audio was processed. Do not treat sample peak as true peak or the PE name check as host validation.
+
+benchmark.txt gives synthetic timings from bench.py on Linux. Equal and changed grayscale thumbnail MAD were compared with Pillow ImageStat. The first equality optimization slowed changing frames to 0.70x and was replaced by a difference bounding box and one histogram. Search compares equivalent pretokenized scoring on 14 guides and 3,000 synthetic rows. No assistant-wide speed claim.
+
+## Build notes
+
+Portable build used CPython 3.13.12 Windows amd64 embedded distribution, the wheels recorded in windows-requirements.txt installed directly in runtime, the active scripts beside pythonw.exe and the launcher one level above. Generate skelly.ico from the base64 PNG in emblem.b64 with Pillow sizes 16,32,48,64,128. Use Zig 0.13.0 cc -target x86_64-windows-gnu -Os -s -Wl,--subsystem,windows launcher.c launcher.rc -o SkellDive.exe. Inspect PE subsystem, resources and imports. Runtime dependencies and upstream license notices must travel with the application. Review third-party attribution and redistribution before commercial release. The public branch contains selected source and notices. The private package preserves original trees.
+
+Final combined rerun after the frame comparison change included CLI refocus tests. 2,074 passed, 12 skipped, one pytest dependency warning. With 725 separate grammar tests the total is 2,799 passed.

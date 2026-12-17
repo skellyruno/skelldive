@@ -3,6 +3,9 @@
 No logs, machine identifiers, paths, prompts, display state or environment
 values enter this report. Producing it does not send data anywhere.
 """
+import http.client
+import json
+import re
 import sys
 
 
@@ -24,3 +27,45 @@ def report():
             "generation": "optional local model",
         },
     }
+
+
+# Draft 4 doctor: report what was actually checked; inventory is not inference.
+_OLLAMA_PORT = 11434
+_MAX_TAGS = 512 * 1024
+_LOCAL_NAME = re.compile(r"[a-zA-Z0-9_.-][a-zA-Z0-9_.:/-]{0,95}")
+
+
+def local_model_inventory():
+    conn = http.client.HTTPConnection("127.0.0.1", _OLLAMA_PORT, timeout=2)
+    try:
+        conn.request("GET", "/api/tags")
+        response = conn.getresponse()
+        if response.status != 200:
+            return {"status": "invalid", "models": []}
+        payload = response.read(_MAX_TAGS + 1)
+        if len(payload) > _MAX_TAGS:
+            return {"status": "invalid", "models": []}
+        doc = json.loads(payload)
+        if not isinstance(doc, dict) or not isinstance(doc.get("models"), list):
+            return {"status": "invalid", "models": []}
+        models = []
+        seen = set()
+        for item in doc["models"]:
+            if not isinstance(item, dict):
+                continue
+            name = item.get("name")
+            if (not isinstance(name, str) or not _LOCAL_NAME.fullmatch(name)
+                    or "cloud" in name.lower() or item.get("remote_host")
+                    or item.get("remote_model") or name in seen):
+                continue
+            models.append(name)
+            seen.add(name)
+            if len(models) == 100:
+                break
+        return {"status": "listed" if models else "empty", "models": models}
+    except (ConnectionRefusedError, TimeoutError):
+        return {"status": "unreachable", "models": []}
+    except (OSError, http.client.HTTPException, ValueError, RecursionError):
+        return {"status": "invalid", "models": []}
+    finally:
+        conn.close()

@@ -1,4 +1,6 @@
 import http.client
+import http.server
+import socket
 import json
 import threading
 import tempfile
@@ -70,6 +72,52 @@ class PreviewTests(unittest.TestCase):
             self.assertEqual(self.ask(kind='templates-list')['items'], [record])
             self.assertEqual(self.ask(kind='templates-delete', id=record['id'])['items'], [])
             execute.assert_not_called()
+
+    def test_model_doctor_checks_real_loopback_without_inference(self):
+        seen = []
+        mode = {"code": 200, "payload": {}}
+
+        class Tags(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_GET(self):
+                seen.append(self.path)
+                output = mode["payload"]
+                body = output if isinstance(output, bytes) else json.dumps(output).encode()
+                self.send_response(mode["code"])
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tags) as fixture:
+            thread = threading.Thread(target=fixture.serve_forever, daemon=True)
+            thread.start()
+            try:
+                with patch('diagnostics._OLLAMA_PORT', fixture.server_port):
+                    mode["payload"] = {"models": [
+                        {"name": "local:7b"}, {"name": "local:7b"},
+                        {"name": "cloud:latest"}, {"name": "bridge", "remote_model": "REMOTE-CANARY"},
+                        {"name": "remote", "remote_host": "HOST-CANARY"}, {},
+                        {"name": "<unsafe>"}, {"name": 42}, "record"
+                    ]}
+                    self.assertEqual(self.ask(kind="models"), {"status": "listed", "models": ["local:7b"]})
+                    mode["payload"] = {"models": []}
+                    self.assertEqual(self.ask(kind="models"), {"status": "empty", "models": []})
+                    for payload, code in [(b"ERROR-CANARY", 200), ({"models": {}}, 200),
+                                           (b" " * (512 * 1024 + 1), 200), ({}, 302)]:
+                        mode.update(code=code, payload=payload)
+                        self.assertEqual(self.ask(kind="models"), {"status": "invalid", "models": []})
+                self.assertEqual(seen, ["/api/tags"] * 6)
+            finally:
+                fixture.shutdown()
+                thread.join(3)
+
+    def test_model_doctor_distinguishes_unreachable(self):
+        with socket.socket() as unused:
+            unused.bind(("127.0.0.1", 0))
+            with patch('diagnostics._OLLAMA_PORT', unused.getsockname()[1]):
+                self.assertEqual(self.ask(kind="models"), {"status": "unreachable", "models": []})
 
     def test_static_studio_and_existing_routes(self):
         status, html = self.request(route='/')

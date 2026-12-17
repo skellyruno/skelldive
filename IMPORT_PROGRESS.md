@@ -43,3 +43,11 @@ See [screenshot privacy](SCREENSHOT_PRIVACY.md) for the Draft 3 PNG blackout por
 Draft 3’s OCR word boxes now drive explicit screenshot-redaction suggestions from a matching local TSV. See [sidecar compatibility and limits](SCREENSHOT_PRIVACY.md#draft-3-compatibility-search-an-existing-ocr-sidecar).
 
 Draft 3’s minimal helper environment now protects the Desktop launcher’s Python service. See [Desktop backend environment](DESKTOP.md#desktop-backend-starts-with-a-minimal-environment).
+
+## Draft 4: local model readiness check
+
+**Local AI → Check local models** now distinguishes a reachable Ollama with listed models, an empty local catalog, an unreachable service and an unusable reply. It leaves an explicitly entered model unchanged. This ports the measured-versus-not-checked reporting rule from Localdive's `src/localdive/doctor.py` (SHA-256 `576187dcf9ad14c10b879f0352d362cceeffc634de4be56de5ae75136b107781`), restricted to the installed catalog on loopback. It does not run or download models, probe the desktop, or report raw errors. Installed is not inference-tested.
+
+53 automated checks passed (39 Node, 14 Python). The authenticated app API exercised a real local HTTP fixture for valid inventory, filtering, empty catalog, invalid and oversized replies, redirect refusal and connection refusal. Native Windows and Ollama inference remain unverified.
+
+Chromium at 390px exercised all four UI statuses with intercepted catalog responses, verified stale suggestions are cleared and preserved an explicit model selection.

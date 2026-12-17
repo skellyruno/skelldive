@@ -1,5 +1,6 @@
 import http.server, sys, webbrowser, subprocess
 from core import ROOT, Session, stream, threading, time, json, os, secrets, re
+from diagnostics import local_model_inventory
 from practice_library import PracticeLibrary, TemplateError
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -62,15 +63,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(srv.session.cancel_review(data.get('confirm')))
             if kind=='ask':
                 return self.send(srv.session.ask(q,data.get('confirm'),data.get('snapshot')))
-            if kind=="models":
-                import http.client
-                c=http.client.HTTPConnection("127.0.0.1",11434,timeout=2)
-                try:
-                    c.request("GET","/api/tags")
-                    items=json.loads(c.getresponse().read(524288))["models"]
-                    return self.send({"models":[x["name"] for x in items if not x.get("remote_host") and "cloud" not in x["name"].lower()]})
-                finally:
-                    c.close()
+            if kind=='models':
+                return self.send(local_model_inventory())
             model=data['model']
             if not re.fullmatch(r'[a-zA-Z0-9_.-][a-zA-Z0-9_.:/-]{0,95}',model) or 'cloud' in model.lower():
                 return self.send({'text':'Enter an installed local model name.'})

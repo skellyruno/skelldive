@@ -221,12 +221,21 @@ $('studio-compare').onclick=()=>{
  else{reset();card('Choose both WAVs','Use matching A and B exports from the same start point.')}
 }
 $('detect').onclick=async()=>{
+ const button=$('detect'), note=$('model-check'), field=$('model')
+ button.disabled=true
+ note.textContent='Checking the local model list…'
+ $('installed').replaceChildren()
  try{
- const {models}=await (await post({kind:'models'})).json()
- if(!models?.length)throw Error()
- $('installed').replaceChildren(...models.map(m=>new Option(m,m)));$('model').value=models[0]
- $('status').textContent=models.length+' MODELS'
- }catch{$('status').textContent='NO LOCAL MODELS FOUND'}
+  const {status,models}=await (await post({kind:'models'})).json()
+  if(status==='listed'&&Array.isArray(models)&&models.length){
+   $('installed').replaceChildren(...models.map(m=>new Option(m,m)))
+   if(!field.value.trim())field.value=models[0]
+   note.textContent=models.length+' local model(s) listed. Generation not checked.'
+  }else if(status==='empty')note.textContent='Ollama is reachable, but no local models were listed.'
+  else if(status==='unreachable')note.textContent='Could not reach Ollama on this computer. Open it and try again.'
+  else note.textContent='Ollama did not return a usable model list.'
+ }catch{note.textContent='Could not check models: SkellDive’s local service did not respond.'}
+ finally{button.disabled=false}
 }
 function workflow(){
  let steps=field.value.split(';').map(v=>v.trim())

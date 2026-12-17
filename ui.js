@@ -4,7 +4,7 @@ history.replaceState(null,'','/')
 let summary='', tab=0, generation=0, past=[], request, currentReview
 const tabs=[
  ['SKELL KNOWLEDGE','What are you working on?','Search the bundled Skelly guides and your local notes. Choose Local AI for a generated answer.','Search','Try “Skell Master crackling”',['Skell Master crackling','Skell Preset','SkellForge','Windows VST3 release','reload']],
- ['DESKTOP AGENT','Inspect your workspace','List windows, then choose Inspect or Review focus. Typed commands still work. Screen modes send frames to your local Ollama vision model. Voice also needs local Whisper. Live runs require console approval.','Review','Enter a command or screen task',['windows','open VST3','open notepad','open calculator','shortcuts']],
+ ['DESKTOP AGENT','Inspect your workspace','List windows, then choose Inspect or Review focus. Typed commands still work. Screen modes send frames to your local Ollama vision model. Voice also needs local Whisper. Live runs require console approval.','Review','Enter a command or screen task',['windows','open VST3','open notepad','open calculator','shortcuts','support report']],
  ['SIMULATOR','Rehearse a workflow','Separate steps with semicolons. Practice shows planned commands on a simulated display. No input is sent.','Simulate','scroll down; click; type hello',['scroll down; click; type hello','press control+s','open notepad; type Skelly','zoom in']],
  ['STUDIO TOOLS','Check a file locally','Measure WAV peak, RMS, DC offset, crest factor and stereo balance or inspect a Windows VST3 binary and calculate its SHA-256. Inside a bundle, select the binary in Contents / x86_64-win. Files stay in this tab.','','',[]],
  ['LOCAL INFERENCE','Ask SkellDive','Use a locally installed Ollama model. Relevant notes and recent turns go to the local server. Choose an offline model. Generated text cannot operate your PC.','Ask','Ask about a Skelly project…',['How do I test Skellay tails?','Plan a SkellNative CPU benchmark']]
@@ -84,7 +84,14 @@ $('boardPrepare').onclick=()=>{
 $('boardRun').onclick=()=>{
  if(!preparedBoard||field.value!==preparedBoard.source){clearBoardPlan();$('boardStatus').textContent='Prepare again after editing the steps.';return}
  const inputs=Object.fromEntries([...$('boardFields').querySelectorAll('input')].map(i=>[i.dataset.field,i.value]))
- try{boardState=runBoard(preparedBoard.plan,inputs);displayBoard();$('boardStatus').textContent='Simulation passed. No desktop action taken.'}
+ try{
+  const plan=preparedBoard.plan;boardState=runBoard(plan,inputs);displayBoard()
+  const result=verifyPractice(freshBoard(),boardState,{assertions:plan.filter(s=>s.kind==='expect').length,mutating:plan.some(s=>s.kind!=='expect')})
+  const message=result.status==='assertions-passed'
+    ? result.assertions+' board check(s) passed.'
+    : result.status==='changed'?'Verified board changes: '+result.changed.join(', ')+'.':'No board change verified.'
+  $('boardStatus').textContent=message+' No desktop action taken.'
+ }
  catch(e){$('boardStatus').textContent=e.message+' No desktop action taken.'}
 }
 async function pluginReport(bytes){

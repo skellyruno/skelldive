@@ -15,7 +15,7 @@ The empty public repository was initialized with 753084f. Continue on feature/wi
 | 5 Freefall, 747 | Python engine imported, capture, action dispatch, provider registry, local decider, tasks, interrupts, voice and screen CLI through agent.py | Original companion apps, Swift and Rust clients, full MCP dependencies, provider account UI, live server clients, signed update chain, native installer and complete test matrix. Retained modules do not imply supported UI paths. |
 | 6 Altitude, 28 | Adapted rolling context compaction and incremental output | Swift runtime, streamed structured actions, disk cache, screen drawing, CLI backends, offline speech binaries, benchmarks and full agent parity |
 
-All unlisted files in the recovery manifest are preservation-only unless exercised by active imports. No exhaustive behavioral parity audit was completed. Browser workflows export, import and simulate steps. Desktop handoff sends task text to the planner. It does not guarantee exact replay. The original preview used typed window commands; the [current pass](CONSOLIDATION.md) added a reviewed clickable list while keeping those commands. Knowledge is curated retrieval, not training. Personal notes are excluded from the desktop worker's bundled guide. The speech backend is optional. The UI is browser-based.
+All unlisted files in the recovery manifest are preservation-only unless exercised by active imports. No exhaustive behavioral parity audit was completed. Browser workflows export, import and simulate steps. Desktop handoff sends task text to the planner. It does not guarantee exact replay. The original preview used typed window commands; the [current pass](CONSOLIDATION.md) added a reviewed clickable list while keeping those commands. Knowledge is curated retrieval, not training. Personal notes are excluded from the desktop worker's bundled guide. The speech backend is optional. The original preview UI opened in the system browser. The in-progress desktop lane embeds the existing Workspace alongside a floating bar; see [desktop handoff](DESKTOP.md).
 
 ## Verification and failures
 
@@ -30,3 +30,5 @@ Portable build used CPython 3.13.12 Windows amd64 embedded distribution, the whe
 Final combined rerun after the frame comparison change included CLI refocus tests. 2,074 passed, 12 skipped, one pytest dependency warning. With 725 separate grammar tests the total is 2,799 passed.
 
 The original test totals above are historical. See [current verification and coverage](CONSOLIDATION.md) for this pass.
+
+The desktop preview uses the Electron packaging path in [DESKTOP.md](DESKTOP.md); the historical Zig launcher is not its Windows entry point. No original draft was removed.

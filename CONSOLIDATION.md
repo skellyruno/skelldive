@@ -23,3 +23,7 @@ A path-normalized Git-blob comparison against the baseline found 6 exact files f
 ## Verification
 
 Linux: 8 JavaScript unit tests, 3 authenticated-loopback HTTP tests, and 725 existing grammar tests passed. A real Chromium smoke at 390×844 exercised the Practice workflow, Clear, 32-bit float WAV import, Desktop's Linux fallback, and Exit with zero page errors. Windows focus behavior was simulated in HTTP tests; no physical Windows, FL Studio, live model, full Windows packaging, or signing was verified. The earlier portable ZIP is not this commit.
+
+## Desktop follow-up
+
+The [desktop preview](DESKTOP.md) wires the Draft 1 floating bar, Draft 3 practice verifier and Draft 5 support report into active product routes. The older test totals above describe their stated source pass, not Windows desktop execution. There is no full six-draft parity claim and no original draft has been retired.

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>SkellDive</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="bar.css">
+<link rel="stylesheet" href="skell.css">
+</head>
+<body class="win">
+<main id="bar" class="surface">
+<form id="command">
+<img id="emblem" alt="" title="Drag to move SkellDive">
+<input id="prompt" dir="auto" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="Ask SkellDive…" aria-label="Ask SkellDive">
+<button id="go" type="submit" aria-label="Search guides and local commands">Ask</button>
+<button id="workspace" type="button" title="Open SkellDive Workspace" aria-label="Open workspace">▦</button>
+<button id="hide" type="button" aria-label="Hide floating bar" hidden>−</button>
+<button id="quit" type="button" aria-label="Quit SkellDive" title="Quit SkellDive">×</button>
+</form>
+<section id="sheet" hidden aria-label="SkellDive result">
+<header><small id="mode">LOCAL · SKELLDIVE</small><button type="button" id="close">Close result</button></header>
+<div id="reply" class="reply" role="status"></div>
+<div class="actions" id="review" hidden><button type="button" id="approve">Confirm</button><button type="button" id="cancel">Cancel</button></div>
+</section>
+</main>
+<script src="bar.js"></script>
+</body>
+</html>

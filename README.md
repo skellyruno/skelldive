@@ -1,6 +1,6 @@
-# SkellDive | Windows x64 preview
+# SkellDive | Floating desktop preview
 
-Extract the entire portable ZIP to a short writable folder. Open SkellDive.exe. The embedded Python runtime starts an authenticated loopback service and opens your default browser. Exit stops the service. Agent consoles are independent. No installer is needed. This unsigned preview has not been run on Windows.
+Extract the entire **desktop** preview ZIP to a writable folder, then open **SkellDive.exe**. It starts a floating bar and opens the full Workspace in an embedded desktop window, not your default browser. The original browser preview remains separate. Quit stops the local Workspace service; separate agent consoles remain independent. No installer is needed. This unsigned desktop preview has not been run on Windows. See [desktop guide and qualification](DESKTOP.md).
 
 Knowledge, Practice, Studio and local Desktop commands need no model. Try Skell Master crackling, windows, inspect 1, focus 1 or open VST3. On Windows, the list also offers Inspect and Review focus; switching still requires confirmation. Personal notes are optional UTF-8 Markdown in runtime/personal.md. Enter reload to refresh. Keep notes below 64 KiB for the inherited redaction limit.
 

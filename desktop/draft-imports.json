@@ -1,0 +1,14 @@
+{
+  "bar-bounds.js": {
+    "source": "skelldivedraft1/app/bar-bounds.js",
+    "sha256": "c9cc45dc51378fb6de71a753e99076a9d91616115ecac65524c293f475397e31"
+  },
+  "bar.css": {
+    "source": "skelldivedraft1/app/bar.css",
+    "sha256": "0c8d84e538a37145a44ecdbcc21ade83f1d2e6dcaf2902b9c3a8c76c5f14835b"
+  },
+  "tokens.css": {
+    "source": "skelldivedraft1/app/tokens.css",
+    "sha256": "0c9ca0509c69598d52beff334eda83277f26e94fdec4986b9e6e619d7061e1b2"
+  }
+}

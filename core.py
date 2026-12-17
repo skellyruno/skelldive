@@ -112,6 +112,9 @@ class Session:
             self.pending = None
             if s in ('cancel','stop'):
                 return {'text':'Review cleared.'}
+            if s=='support report':
+                from diagnostics import report
+                return {'text':json.dumps(report(), indent=2, ensure_ascii=False)}
             if s=='reload':
                 self.index = load()
                 return {'text':f'{len(self.index.docs)} sections indexed.'}

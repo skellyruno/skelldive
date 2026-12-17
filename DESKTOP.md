@@ -1,0 +1,28 @@
+# SkellDive floating desktop preview
+
+Extract the complete Windows x64 ZIP into a writable folder and open **SkellDive.exe**. This package opens a floating SkellDive bar in a desktop window. It does not launch the system browser. Use the skull to drag the bar, **Ask** for local guides, or **▦** to open the full Workspace (Knowledge, Desktop, Practice, Studio, Local AI). The Workspace is an embedded Chromium window, not a native rewrite of the existing web UI. **Ctrl+Shift+Space** toggles the bar when Windows accepts the shortcut; otherwise use the tray or keep the bar open. The shortcut does not type or click in other apps.
+
+## What was actually imported
+
+- **Draft 1 Opensky:** exact floating-bar bounds logic and styles, checked against the archive bytes recorded in `desktop/draft-imports.json`. The layout, draggable anchor, expanding result sheet and show/hide shortcut are wired to SkellDive's existing local backend. The original preload, providers, voice capture and live control worker were not copied into this shell.
+- **Draft 2 OpenSkydive:** the existing simulated Title/Star/Color board remains in the Workspace. The original SwiftUI/AppKit panel and voice/audio adapter are still macOS-specific.
+- **Draft 3 Opendive:** completion evidence is now visible on the practice board. It reports passed assertions or changed fields, not success when an action made no observable change. It is not enabled for live replay.
+- **Draft 4 LocalDive:** the existing multilingual local grammar, target helpers and reference fixtures remain. No model calibration/grounding execution or orchestration parity claimed.
+- **Draft 5 Freefall:** `support report` works from the bar or Workspace. It emits fixed runtime metadata and capability labels only, with no paths, identities, logs, prompts, screenshots or transfer.
+- **Draft 6 Altitude:** existing in-memory text context and streaming output remain. Native engine, offline speech and structured action streams are not integrated.
+
+## Build and test
+
+Node tests: `node --test desktop/test_desktop.js test_practice.js test_practice_verify.js test_studio.js`. Python tests: `python -m unittest test_preview test_diagnostics`. For development, run Electron against `desktop/` with the repository-local Python service available (`SKELLDIVE_DEV_PYTHON` is an optional Linux dev override). The old developer browser entry point `python app.py` still works. The desktop shell launches the service with `--no-browser`.
+
+`desktop/package_windows.py` packages the official Electron 45.8.1 Windows x64 release, exact reviewed source, and the prior portable embedded Python runtime. Supply the exact revision and the runtime ZIP's verified SHA-256. The packager validates the Electron upstream checksum, member integrity, local-app bytes and x64 PE type and ships Electron license notices. The older portable browser-based ZIP is not this build.
+
+## Qualification and cleanup
+
+First Windows check: with your DAW open, run the complete ZIP, drag the bar, search for a guide, open Workspace, toggle the shortcut, use the tray recovery path, and Quit. No default browser should open. Next check high DPI, a second monitor, Windows denied-focus responses, and explicit focus review. Keep screen/voice/automation checks separate.
+
+The source uses an isolated renderer and narrow IPC. No new permission or live executor was enabled. Real Windows execution and the full Electron shell remain unverified from this Linux environment. The virtual display could be started over local TCP, but Electron's process-singleton socket was blocked by the workspace. Source, payload and simulated UI checks are not a replacement for that host run.
+
+Preserve the original private archives until each capability has a verified replacement and an original copy can still be recovered. No draft is eligible for retirement as a whole yet. Build archives, private captures, personal notes and old draft trees do not belong in the public product branch. See [consolidation coverage](CONSOLIDATION.md).
+
+Renderer smoke: `CHROMIUM_BIN=/path/to/chromium node desktop/test_renderer.cjs` (requires Playwright). Verified the real renderer and Python service with a simulated Electron IPC bridge: local search, expansion request, review cancellation, and Workspace action. This is not a test of window placement, tray behavior or the installed desktop hotkey.

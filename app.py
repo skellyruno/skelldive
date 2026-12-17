@@ -109,7 +109,7 @@ def server():
     srv.session=Session()
     page=(ROOT/'index.html').read_text('utf8').replace('EMBLEM',(ROOT/'emblem.b64').read_text().strip())
     srv.assets={'/':(page.encode(),'text/html')}
-    for name in ('ui.js','controls.js','shortcuts.js','studio.js','practice.js'):
+    for name in ('ui.js','controls.js','shortcuts.js','studio.js','practice.js','practice_verify.js'):
         srv.assets['/'+name]=((ROOT/name).read_bytes(),'text/javascript')
     srv.worker=None
     srv.worker_lock=threading.Lock()
@@ -125,7 +125,7 @@ def main():
         threading.Thread(target=expire,daemon=True).start()
         if sys.stdout:
             print(url,flush=True)
-        if '--test' not in sys.argv:
+        if '--test' not in sys.argv and '--no-browser' not in sys.argv:
             if not webbrowser.open(url) and sys.platform=='win32':
                 os.startfile(url)
         srv.serve_forever()

@@ -8,6 +8,12 @@ const format = values => ['median', 'p95'].map((_, i) => percentile(values, i ? 
 const useCPU = sources => sum(sources.map(p => p.cpu.cumulativeCPUUsage || 0))
 const memory = sources => sum(sources.map(p => p.memory.workingSetSize || 0)) / 1024
 const elapsedCPU = run => 100000 * (useCPU(run.idle.end) - useCPU(run.idle.start)) / run.idle.durationMs
+function stageCPU(run, stage) {
+  const frames = run.samples.filter(sample => sample.stage === stage)
+  const first = new Map(frames[0]?.processes.map(proc => [proc.pid, proc.cpu.cumulativeCPUUsage]))
+  return 1000 * sum((frames.at(-1)?.processes || []).map(proc =>
+    first.has(proc.pid) ? Math.max(0, proc.cpu.cumulativeCPUUsage - first.get(proc.pid)) : 0))
+}
 
 for (const path of paths) {
   const raw = fs.readFileSync(path)
@@ -25,6 +31,8 @@ for (const path of paths) {
     ['Electron exit wall time (ms)', r=>r.quitMs],
     ['Peak sampled Electron working set, whole scenario (MiB)', r=>Math.max(...r.samples.map(s=>memory(s.processes)))],
     ['Peak sampled Electron working set, WAV stage (MiB)', r=>Math.max(...r.samples.filter(s=>s.stage==='wav').map(s=>memory(s.processes)))],
+    ['Sampled Electron CPU, project-guide stage (core-ms)', r=>stageCPU(r,'project-guide')],
+    ['Sampled Electron CPU, WAV stage (core-ms)', r=>stageCPU(r,'wav')],
     ['Electron idle CPU (% of one core)', elapsedCPU]
   ]
   console.log('\n'+revision+' ('+runs.length+' runs), median / p95')

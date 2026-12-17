@@ -82,6 +82,8 @@ async function run(root, files, trial) {
       const workspace = await ready
       workspace.on('pageerror', error => errors.push(error.message))
       await workspace.getByRole('button', { name: 'Workflow', exact: true }).waitFor()
+      await workspace.waitForFunction(() => typeof choose === 'function' &&
+        document.querySelector('nav button[aria-current="page"]'))
       const window = await electron.browserWindow(workspace)
       while (!await window.evaluate(win => win.isVisible())) await delay(10)
       return workspace

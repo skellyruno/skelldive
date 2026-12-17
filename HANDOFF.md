@@ -1,5 +1,11 @@
 # SkellDive engineering handoff | 2026-12-17
 
+The current portable Windows checkpoint is source commit 82216514870cb0ed26ac51cc300d116d3294cb26, ZIP SHA-256 53ebee49a81fb9b279a8b290525db404e8a80b55ee205ec21af78f1058e65e06. Use [the current capability ledger](UNIFIED_WORKFLOW.md) and [the Windows traces](benchmarks/windows/README.md) for the current state. The entries below that predate this build are historical.
+
+## Continuation prompt
+
+> Continue draft PR #1 on feature/windows-preview. Recheck the remote head and preserve newer work. Read the capability list and Windows benchmark notes before changing the app. Run the exact portable executable on Windows with physical microphone, shortcut, tray, multiple monitors, mixed DPI and a long session. Trace first guide, Workspace open, WAV A/B and exit, with separate Python and Electron CPU and memory measurements. Keep the same hardware, builds and synthetic fixtures for before/after, report regressions and retain raw evidence. Continue original-draft ports through the existing Workspace, starting with a verified offline speech runtime that returns editable text for review. Preserve the private drafts, old workflows and user data. Leave the PR in draft and deliver a complete portable x64 build with the exact source revision and SHA-256.
+
 ## Authority and recovery
 
 The empty public repository was initialized with 753084f. Continue on feature/windows-preview. Do not merge until qualified. The private source package contains the active code and private-drafts/skelldive/skelldivedraft1 through 6. All 1,918 original files were extracted and read back against the original ZIP. private-drafts/SHA256.json enumerates each. Recovery is independent of the active modules. Keep private drafts, captures, recordings, personal notes and logs out of Git. The supplied ZIP omits several original root build manifests. Do not infer that each draft is independently buildable.

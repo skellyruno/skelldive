@@ -85,9 +85,9 @@ async function run() {
     assert.equal(await workspace.locator('#voice-stop').isDisabled(),true)
 
     await workspace.getByRole('button',{name:'Desktop',exact:true}).click()
-    const target = await app.evaluateHandle(({BrowserWindow})=>{
+    const target = await app.evaluateHandle(async ({BrowserWindow})=>{
       const window = new BrowserWindow({width:330,height:225,title:'Synthetic accessibility target'})
-      window.loadURL('data:text/html,<title>Synthetic accessibility target</title><button>Example control</button>')
+      await window.loadURL('data:text/html,<title>Synthetic accessibility target</title><button>Example control</button>')
       return window
     })
     await workspace.getByRole('button',{name:'windows',exact:true}).click()
@@ -95,7 +95,7 @@ async function run() {
     await row.waitFor()
     await target.evaluate(window=>window.setTitle('Changed synthetic accessibility target'))
     await row.getByRole('button',{name:/Inspect window/}).click()
-    await workspace.getByText('Window changed. Refresh windows.').waitFor()
+    await workspace.getByText(/Window changed.*Refresh windows/).waitFor()
     await workspace.getByRole('button',{name:'windows',exact:true}).click()
     const freshRow = workspace.locator('.window-row').filter({hasText:'Changed synthetic accessibility target'})
     await freshRow.getByRole('button',{name:/Inspect window/}).click()

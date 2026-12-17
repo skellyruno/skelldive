@@ -16,3 +16,13 @@ test('rejects wrong lengths, invalid dimensions, excessive size, or invalid tole
  for(const [a,b,w,h,t] of [[[],[],2,2,0],[[],[],0,1,0],[[],[],1,1.5,0],[[],[],4096,4096,12],[[],[],1,1,-1]])
   assert.throws(()=>compareStillPixels(a,b,w,h,t),/invalid/)
 })
+
+test('optional region includes right and bottom edges but never silently clips',()=>{
+ const {stillComparisonRegion}=require('./image_privacy')
+ assert.deepEqual(stillComparisonRegion(null,10,10),{x:0,y:0,width:10,height:10})
+ assert.deepEqual(stillComparisonRegion({x:6,y:7,width:4,height:3},10,10),{x:6,y:7,width:4,height:3})
+ for(const box of [{x:-1,y:0,width:1,height:1},{x:8,y:0,width:3,height:1},
+   {x:0,y:3.2,width:1,height:1},{x:0,y:0,width:0,height:1},{x:0,y:0,width:NaN,height:1}]){
+  assert.throws(()=>stillComparisonRegion(box,10,10),/entirely inside/)
+ }
+})

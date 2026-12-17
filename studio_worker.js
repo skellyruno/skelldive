@@ -1,5 +1,5 @@
 /* Local processing only. No file contents go to the Python service. */
-async function compareStillFiles(files,threshold){
+async function compareStillFiles(files,threshold,selection){
  if(!Array.isArray(files)||files.length!==2||files.some(f=>!(f instanceof File)||f.size>20*1024*1024||f.size<33))
   throw Error('Choose two PNGs up to 20 MiB each.')
  if(typeof OffscreenCanvas!=='function')throw Error('Pixel comparison is not available on this renderer.')
@@ -8,23 +8,27 @@ async function compareStillFiles(files,threshold){
  if(first.width!==second.width||first.height!==second.height)throw Error('Choose PNGs with the same dimensions; images are not resized.')
  const {width,height}=first
  if(width*height>8388608)throw Error('Choose PNGs up to 8,388,608 pixels each.')
+ const box=stillComparisonRegion(selection,width,height)
  async function pixels(file){
   const bitmap=await createImageBitmap(file)
-  const canvas=new OffscreenCanvas(width,height)
+  let canvas
+  try{canvas=new OffscreenCanvas(box.width,box.height)}catch(error){bitmap.close();throw error}
   try{
    if(bitmap.width!==width||bitmap.height!==height)throw Error('PNG dimensions could not be verified.')
    const ctx=canvas.getContext('2d',{willReadFrequently:true})
    if(!ctx)throw Error('Pixel comparison is not available.')
-   ctx.drawImage(bitmap,0,0)
-   return ctx.getImageData(0,0,width,height).data
+   ctx.drawImage(bitmap,box.x,box.y,box.width,box.height,0,0,box.width,box.height)
+   return ctx.getImageData(0,0,box.width,box.height).data
   }finally{bitmap.close();canvas.width=canvas.height=0}
  }
  const before=await pixels(files[0]),after=await pixels(files[1])
- return compareStillPixels(before,after,width,height,threshold)
+ const report=compareStillPixels(before,after,box.width,box.height,threshold)
+ if(report.bounds){report.bounds.x+=box.x;report.bounds.y+=box.y}
+ return report
 }
 onmessage=async ({data})=>{
  try{
-  if(data.kind==='still'){postMessage({report:await compareStillFiles(data.files,data.threshold)});return}
+  if(data.kind==='still'){postMessage({report:await compareStillFiles(data.files,data.threshold,data.box)});return}
   const files=data.files, max=128*1024*1024
   if(!Array.isArray(files)||files.length!==(data.kind==='pair'?2:1)||files.some(f=>!(f instanceof File)||f.size>max||f.size<1))throw new Error('Choose valid files up to 128 MiB each.')
   if(data.kind==='pair'){

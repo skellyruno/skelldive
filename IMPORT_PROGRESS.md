@@ -39,3 +39,5 @@ See [next Studio QA checkpoint](STUDIO_QA.md) for local A/B analysis and static 
 See [draft compatibility](DRAFT_COMPATIBILITY.md) for original workflow formats and the Draft 2 speech-boundary port.
 
 See [screenshot privacy](SCREENSHOT_PRIVACY.md) for the Draft 3 PNG blackout port.
+
+Draft 3’s OCR word boxes now drive explicit screenshot-redaction suggestions from a matching local TSV. See [sidecar compatibility and limits](SCREENSHOT_PRIVACY.md#draft-3-compatibility-search-an-existing-ocr-sidecar).

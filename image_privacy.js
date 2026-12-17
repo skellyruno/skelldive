@@ -30,4 +30,48 @@ function blackoutBitmap(bitmap,width,height,rects){
    }
  return boxes.length
 }
-if(typeof module!=='undefined')module.exports={pngDimensions,clippedBox,blackoutBitmap}
+
+// Draft 3's Tesseract word-box parser and Unicode token matching, narrowed
+// to explicit, exact search of a sidecar from the selected screenshot.
+const TSV_LIMIT=1024*1024
+function ocrToken(text){return text.normalize('NFKC').toLowerCase().normalize('NFD').replace(/\p{M}+/gu,'').replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu,'')}
+function parseScreenshotTsv(tsv,{width,height}){
+ if(typeof tsv!=='string'||tsv.length>TSV_LIMIT)throw Error('Choose a TSV no larger than 1 MiB.')
+ const [header,...rows]=tsv.replace(/^\uFEFF/,'').split(/\r?\n/)
+ if(header!=='level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext')
+  throw Error('Choose a Tesseract TSV with its column header.')
+ let page=false
+ const words=[]
+ for(const row of rows){
+  if(!row)continue
+  const c=row.split('\t')
+  if(c[0]==='1'){
+   if(page||c[1]!=='1'||c[6]!=='0'||c[7]!=='0'||Number(c[8])!==width||Number(c[9])!==height)
+    throw Error('Use a single-page TSV from this PNG at its original size.')
+   page=true;continue
+  }
+  if(c[0]!=='5')continue
+  if(!page||c[1]!=='1')throw Error('Use a single-page TSV from this PNG.')
+  if(c.length!==12||!c.slice(2,10).every(v=>/^\d{1,6}$/.test(v)))continue
+  const [block,par,line,ordinal,x,y,w,h]=c.slice(2,10).map(Number)
+  const conf=Number(c[10]),token=ocrToken(c[11].trim())
+  if(!block||!par||!line||!ordinal||w<3||h<3||x+w>width||y+h>height||!(conf>=25&&conf<=100)||!token||/\s/.test(token))continue
+  words.push({key:[block,par,line].join(':'),ordinal,x,y,width:w,height:h,token})
+ }
+ if(!page)throw Error('Could not verify the TSV page size.')
+ return words
+}
+function findScreenshotText(words,query){
+ const terms=query.trim().split(/\s+/).map(ocrToken).filter(Boolean)
+ if(!terms.length||terms.length>12||query.length>128)return []
+ const result=[]
+ for(let i=0;i<=words.length-terms.length&&result.length<32;i++){
+  const first=words[i]
+  if(!terms.every((t,j)=>words[i+j].token===t&&words[i+j].key===first.key&&words[i+j].ordinal===first.ordinal+j))continue
+  const nearby=words.slice(i,i+terms.length)
+  const x=Math.min(...nearby.map(b=>b.x)),y=Math.min(...nearby.map(b=>b.y))
+  result.push({x,y,width:Math.max(...nearby.map(b=>b.x+b.width))-x,height:Math.max(...nearby.map(b=>b.y+b.height))-y})
+ }
+ return result
+}
+if(typeof module!=='undefined')module.exports={pngDimensions,clippedBox,blackoutBitmap,parseScreenshotTsv,findScreenshotText}

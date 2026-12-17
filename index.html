@@ -19,7 +19,13 @@
 <label>Width <input id="privacy-width" type="number" step="1" min="1"></label><label>Height <input id="privacy-height" type="number" step="1" min="1"></label>
 <button id="privacy-add" type="button">Black out region</button><button id="privacy-undo" type="button" disabled>Undo region</button>
 <button id="privacy-save" type="button" disabled>Save redacted PNG</button>
-</div><p id="privacy-status" role="status">No screenshot selected.</p>
+<div class="row" style="flex-basis:100%">
+<label class="file">Choose matching OCR TSV<input type="file" id="privacy-tsv" accept=".tsv,text/tab-separated-values"></label>
+<label>Text to find <input id="privacy-query" type="search" maxlength="128"></label>
+<button id="privacy-find" type="button" disabled>Find text</button>
+<div id="privacy-matches" class="row" style="flex-basis:100%"></div>
+<p id="privacy-ocr-status" role="status">Optional: use a Tesseract TSV from this exact PNG. Matches are suggestions only.</p>
+</div></div><p id="privacy-status" role="status">No screenshot selected.</p>
 </details></div>
 <div id="board" hidden><small>PRACTICE BOARD · NO DESKTOP ACCESS</small><div id="boardCanvas"><h3 id="boardTitle">Untitled</h3><div class="row"><button id="boardSelect" aria-pressed="false">Title</button><button id="boardStar" aria-pressed="false">Star</button><button id="boardColor" aria-pressed="false">Color</button><button id="boardReset">Reset board</button><button id="boardShowHint" aria-pressed="false">Show coach hint</button></div><div id="boardHint" role="status" hidden></div></div><p>Try a named-input workflow on this simulated board. It never controls Windows.</p><div class="row"><button id="boardDemo">Load example</button><button id="boardPrepare">Prepare board run</button><button id="boardRun" hidden>Run on board</button></div><div class="row" id="boardFields"></div>
 <div id="boardLibrary" class="row"><label class="file">Review draft workflows<input id="legacy-workflows" type="file" accept=".json,application/json"></label><label id="legacy-pick-label" hidden>Reviewed draft workflow <select id="legacy-pick"><option value="">None selected</option></select></label><button id="legacy-load" hidden disabled>Load for practice</button>

@@ -5,8 +5,45 @@
  let image=null, boxes=[], start=null, preview=null, inputVersion=0, exporting=false
  const file=by('privacy-file'), status=by('privacy-status'), save=by('privacy-save'), undo=by('privacy-undo')
  const edit=by('privacy-edit'), coords=['x','y','width','height'].map(k=>by('privacy-'+k))
+ let ocrVersion=0, words=[]
+ const tsv=by('privacy-tsv'), query=by('privacy-query'), matches=by('privacy-matches'), find=by('privacy-find')
+ const note=by('privacy-ocr-status')
+ const initialNote=note.textContent
+ function clearSuggestions(){
+   matches.replaceChildren()
+   note.textContent=words.length?'Text search is ready. Select any matching areas you want to hide.':initialNote
+ }
+ function forgetOcr(){
+   ocrVersion++; words=[]; tsv.value=query.value=''; find.disabled=true; clearSuggestions()
+ }
+ tsv.onchange=async()=>{
+   const f=tsv.files[0], token=++ocrVersion
+   words=[];find.disabled=true;clearSuggestions()
+   if(!f||!image)return
+   try{
+     if(f.size>TSV_LIMIT)throw Error('Choose a TSV no larger than 1 MiB.')
+     const contents=await f.text()
+     if(token!==ocrVersion||!image)return
+     words=parseScreenshotTsv(contents,image)
+     find.disabled=!words.length
+     if(words.length)clearSuggestions()
+     else note.textContent='No usable text boxes. You can still redact manually.'
+   }catch(e){if(token===ocrVersion)note.textContent=e.message||'Could not read the TSV.'}
+ }
+ query.oninput=clearSuggestions
+ find.onclick=()=>{
+   clearSuggestions()
+   const areas=findScreenshotText(words,query.value)
+   note.textContent=areas.length?areas.length+' candidate region(s). Select individually, then review the PNG.':'No exact match. OCR can miss text; check the PNG manually.'
+   for(const [i,box] of areas.entries()){
+     const button=document.createElement('button')
+     button.type='button';button.textContent='Black out match '+(i+1)+' at '+box.x+', '+box.y
+     button.onclick=()=>{if(add(box))button.remove()}
+     matches.append(button)
+   }
+ }
  function empty(){
-   inputVersion++;image?.close();image=null;boxes=[];start=null;preview=null;exporting=false
+   forgetOcr();inputVersion++;image?.close();image=null;boxes=[];start=null;preview=null;exporting=false
    canvas.width=1;canvas.height=1;canvas.hidden=true;edit.hidden=true;file.value=''
    for(const c of coords)c.value=''
    status.textContent='No screenshot selected.'
@@ -26,7 +63,7 @@
   if(boxes.length>=32){status.textContent='At most 32 regions. Export this copy or undo a region.';return}
   const clipped=clippedBox(box,image.width,image.height,2)
   if(!clipped){status.textContent='Choose a nonempty region inside the image.';return}
-  boxes.push(clipped);status.textContent=boxes.length+' blacked-out region(s). Check the preview before saving.';display()
+  boxes.push(clipped);status.textContent=boxes.length+' blacked-out region(s). Check the preview before saving.';display();return true
  }
  file.onchange=async e=>{
   const f=e.target.files[0];empty();if(!f)return

@@ -106,6 +106,35 @@ def windows():
     u.EnumWindows(visit,0)
     return result
 
+# Opensky app/windows-apps.js. Only known local installation locations qualify.
+INSTALLS = {
+    'edge': ('Microsoft/Edge/Application/msedge.exe',),
+    'word': ('Microsoft Office/root/Office16/WINWORD.EXE', 'Microsoft Office/Office16/WINWORD.EXE'),
+    'excel': ('Microsoft Office/root/Office16/EXCEL.EXE', 'Microsoft Office/Office16/EXCEL.EXE'),
+    'vscode': ('Microsoft VS Code/Code.exe',),
+}
+
+
+def installed_app(name):
+    if os.name != 'nt' or name not in INSTALLS:
+        return None
+    candidates = [(key, rel) for key in ('ProgramFiles', 'ProgramW6432', 'ProgramFiles(x86)')
+                  for rel in INSTALLS[name]]
+    if name == 'vscode':
+        candidates.append(('LOCALAPPDATA', 'Programs/Microsoft VS Code/Code.exe'))
+    for key, rel in candidates:
+        root = Path(os.environ.get(key, ''))
+        target = root / rel
+        if not root.is_absolute() or len(root.drive) != 2 or '..' in root.parts:
+            continue
+        try:
+            if target.is_file() and target.resolve(strict=True) == target:
+                return target
+        except (OSError, RuntimeError):
+            continue
+    return None
+
+
 def execute(action):
     if os.name != 'nt':
         return 'Windows required. No action taken.'
@@ -117,6 +146,14 @@ def execute(action):
         if u.IsIconic(h):
             u.ShowWindowAsync(h,9)
         return 'Focus requested.' if u.SetForegroundWindow(h) else 'Windows denied focus.'
+    if action in INSTALLS:
+        import subprocess
+        target = installed_app(action)
+        if not target:
+            return 'App unavailable. Check the installation and try again.'
+        subprocess.Popen([str(target)], cwd=target.parent, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return 'Requested '+action
     path = {'documents':Path.home()/'Documents','vst3':Path(os.environ['CommonProgramFiles'])/'VST3'}
     target = Path(os.environ['SystemRoot'])/'System32'/APPS[action] if action in APPS else path[action]
     os.startfile(str(target))
@@ -195,6 +232,9 @@ class Session:
                 return {'text':json.dumps(report(), indent=2, ensure_ascii=False)}
             if s=='reload':
                 return self.reload_guides()
+            if s=='apps':
+                found = [name for name in INSTALLS if installed_app(name)]
+                return {'text':'Available commands · '+', '.join('open '+name for name in [*APPS, *found])}
             if s=='windows':
                 self.snapshot = windows()
                 self.until = now+60
@@ -214,6 +254,10 @@ class Session:
             action = None
             if s.startswith('open ') and s[5:] in (*APPS,'documents','vst3'):
                 action = s[5:]
+            elif s.startswith('open ') and s[5:] in INSTALLS:
+                if not installed_app(s[5:]):
+                    return {'text':'App not found in a standard Windows installation.'}
+                action = s[5:]
             elif re.fullmatch(r'focus [1-9]\d{0,3}',s):
                 i = int(s[6:])-1
                 if now>=self.until or i>=len(self.snapshot):
@@ -232,7 +276,7 @@ def inspect_window(item):
     shell = Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
     try:
         res = subprocess.run([str(shell),'-NoProfile','-NonInteractive','-File',str(ROOT/'inspect.ps1'),str(item[0]),str(item[1])],
-            capture_output=True,timeout=6,creationflags=subprocess.CREATE_NO_WINDOW,check=True)
+            capture_output=True,timeout=15,creationflags=subprocess.CREATE_NO_WINDOW,check=True)
         if not window_is_current(item):
             return {'text':'Window changed during inspection. Refresh windows.'}
         labels = [json.loads(line) for line in res.stdout.decode('utf-8-sig').splitlines() if line.startswith('{')]

@@ -94,6 +94,8 @@ def assemble(args):
                         continue
                     if any(x in p.parts for x in ("personal.md","private-drafts",".env")):
                         raise ValueError("Private input found in runtime")
+                    if p.name.startswith(("libportaudio32bit", "libportaudioarm64")) and p.suffix == ".dll":
+                        continue
                     if "__pycache__" in p.parts or p.suffix == ".pyc":
                         continue
                     if len(p.parts)>1 and p.parts[1] in ("freefall", "localdive"):

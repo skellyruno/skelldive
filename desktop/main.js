@@ -173,12 +173,23 @@ else{
   try{
     tray=new Tray(icon.resize({width:16,height:16}))
     tray.setToolTip('SkellDive')
-    tray.setContextMenu(Menu.buildFromTemplate([
+    const displays=()=>screen.getAllDisplays().map((display,index)=>({
+      label:display.label||'Display '+(index+1),
+      click:()=>{
+        const current=screen.getAllDisplays().find(d=>d.id===display.id)||screen.getPrimaryDisplay()
+        bar.setBounds(bounds.place(current.workArea,null,bar.getBounds()))
+        reveal()
+      }
+    }))
+    const refreshTray=()=>tray.setContextMenu(Menu.buildFromTemplate([
+      {label:'Move bar to display',submenu:displays()},
       {label:'Show floating bar',click:reveal},{label:'Open workspace',click:()=>{
         openWorkspace().catch(()=>{if(!quitting)dialog.showErrorBox('SkellDive','The local workspace could not load.')})
       }},
       {type:'separator'},{label:'Quit SkellDive',click:()=>app.quit()}
     ]))
+    refreshTray()
+    for(const name of ['display-added','display-removed','display-metrics-changed'])screen.on(name,refreshTray)
     tray.on('click',reveal)
   }catch{tray=null}
   try{keyReady=globalShortcut.register(KEY,()=>bar.isVisible()?hideBar():reveal())}catch{}

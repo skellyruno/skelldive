@@ -84,6 +84,15 @@ async function run() {
     await workspace.locator('#voice-start').waitFor()
     assert.equal(await workspace.locator('#voice-stop').isDisabled(),true)
 
+    await workspace.getByRole('button',{name:'Practice',exact:true}).click()
+    await workspace.locator('#boardRecord').click()
+    await workspace.locator('#boardStar').click()
+    await workspace.locator('#boardCheck').click()
+    await workspace.locator('#boardRecord').click()
+    assert.match(await workspace.locator('#q').inputValue(),/click Star; expect starred; expect green/)
+    await workspace.locator('#boardPrepare').click()
+    await workspace.locator('#boardRun').click()
+    await workspace.getByText(/2 board check.s. passed/).waitFor()
     await workspace.getByRole('button',{name:'Desktop',exact:true}).click()
     const target = await app.evaluateHandle(async ({BrowserWindow})=>{
       const window = new BrowserWindow({width:330,height:225,title:'Synthetic accessibility target'})
@@ -99,7 +108,10 @@ async function run() {
     await workspace.getByRole('button',{name:'windows',exact:true}).click()
     const freshRow = workspace.locator('.window-row').filter({hasText:'Changed synthetic accessibility target'})
     await freshRow.getByRole('button',{name:/Inspect window/}).click()
-    await workspace.getByText('Visible labels',{exact:true}).waitFor()
+    await workspace.getByText('Visible labels',{exact:true}).waitFor().catch(async error=>{
+      console.error('Inspection result',await workspace.locator('#result').innerText())
+      throw error
+    })
     await workspace.getByText(/Example control/).waitFor()
     const label=workspace.getByLabel('Find an accessible label')
     await label.fill('point to Example control')

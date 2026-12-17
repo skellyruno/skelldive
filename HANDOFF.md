@@ -1,6 +1,8 @@
 # SkellDive engineering handoff | 2026-12-17
 
-The current portable Windows checkpoint is source commit 82216514870cb0ed26ac51cc300d116d3294cb26, ZIP SHA-256 53ebee49a81fb9b279a8b290525db404e8a80b55ee205ec21af78f1058e65e06. Use [the current capability ledger](UNIFIED_WORKFLOW.md) and [the Windows traces](benchmarks/windows/README.md) for the current state. The entries below that predate this build are historical.
+See the Windows import update in UNIFIED_WORKFLOW.md for offline chat, voice, Practice, accessible highlighting and new package inputs. PREVIEW-BUILD.txt inside the extracted package identifies its exact source revision. The following portable checkpoint is historical.
+
+The preceding portable Windows checkpoint is source commit 82216514870cb0ed26ac51cc300d116d3294cb26, ZIP SHA-256 53ebee49a81fb9b279a8b290525db404e8a80b55ee205ec21af78f1058e65e06. Use [the current capability ledger](UNIFIED_WORKFLOW.md) and [the Windows traces](benchmarks/windows/README.md) for the current state. The entries below that predate this build are historical.
 
 ## Continuation prompt
 

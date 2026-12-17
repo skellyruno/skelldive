@@ -1,13 +1,16 @@
 import http.client
 import json
 import threading
+import tempfile
 import unittest
 from unittest.mock import patch
 import app
 
 class PreviewTests(unittest.TestCase):
     def setUp(self):
-        self.server = app.server()
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.server = app.server(directory.name)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.addCleanup(self.close_server)
@@ -56,6 +59,17 @@ class PreviewTests(unittest.TestCase):
         self.assertIn('expired', self.ask(confirm=old)['text'])
         self.assertEqual(self.ask(confirm=new)['text'], 'Opened')
         execute.assert_called_once_with('notepad')
+
+    def test_template_routes_are_local_and_do_not_execute_commands(self):
+        with patch('core.execute') as execute:
+            invalid = self.ask(kind='templates-save', name='Reject', source='open calculator')
+            self.assertIn('error', invalid)
+            saved = self.ask(kind='templates-save', name='Skelly', source='click Title; type {{project}}')
+            [record] = saved['items']
+            self.assertIn('{{project}}', record['source'])
+            self.assertEqual(self.ask(kind='templates-list')['items'], [record])
+            self.assertEqual(self.ask(kind='templates-delete', id=record['id'])['items'], [])
+            execute.assert_not_called()
 
     def test_static_studio_and_existing_routes(self):
         status, html = self.request(route='/')

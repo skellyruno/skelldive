@@ -26,3 +26,5 @@ The source uses an isolated renderer and narrow IPC. No new permission or live e
 Preserve the original private archives until each capability has a verified replacement and an original copy can still be recovered. No draft is eligible for retirement as a whole yet. Build archives, private captures, personal notes and old draft trees do not belong in the public product branch. See [consolidation coverage](CONSOLIDATION.md).
 
 Renderer smoke: `CHROMIUM_BIN=/path/to/chromium node desktop/test_renderer.cjs` (requires Playwright). Verified the real renderer and Python service with a simulated Electron IPC bridge: local search, expansion request, review cancellation, and Workspace action. This is not a test of window placement, tray behavior or the installed desktop hotkey.
+
+See [the latest import and benchmark checkpoint](IMPORT_PROGRESS.md) for named Practice templates, Coach hints, and bounded local context.

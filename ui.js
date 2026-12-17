@@ -1,7 +1,8 @@
 const $=id=>document.getElementById(id), token=location.hash.slice(1)||sessionStorage.getItem('dive'), output=$('result'), field=$('q')
 if(token)sessionStorage.setItem('dive',token)
 history.replaceState(null,'','/')
-let summary='', tab=0, generation=0, past=[], request, currentReview
+const contextWindow=new ContextWindow()
+let tab=0, generation=0, request, currentReview
 const tabs=[
  ['SKELL KNOWLEDGE','What are you working on?','Search the bundled Skelly guides and your local notes. Choose Local AI for a generated answer.','Search','Try “Skell Master crackling”',['Skell Master crackling','Skell Preset','SkellForge','Windows VST3 release','reload']],
  ['DESKTOP AGENT','Inspect your workspace','List windows, then choose Inspect or Review focus. Typed commands still work. Screen modes send frames to your local Ollama vision model. Voice also needs local Whisper. Live runs require console approval.','Review','Enter a command or screen task',['windows','open VST3','open notepad','open calculator','shortcuts','support report']],
@@ -17,7 +18,7 @@ function choose(i){
  if(tab===2&&i!==2)clearBoardPlan();reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
  for(let [id,v] of Object.entries({tag:t,heading:h,desc:d,go:g}))$(id).textContent=v
  document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('active',j===i))
- $('board').hidden=i!==2;$('work').hidden=i!==2;$('setup').hidden=i!==1&&i!==4;$('mode').hidden=i!==1;$('studio').hidden=i!==3;document.querySelector('form').hidden=i===3;field.placeholder=p;$('chips').replaceChildren()
+ $('board').hidden=i!==2;if(i===2)loadBoardTemplates();$('work').hidden=i!==2;$('setup').hidden=i!==1&&i!==4;$('mode').hidden=i!==1;$('studio').hidden=i!==3;document.querySelector('form').hidden=i===3;field.placeholder=p;$('chips').replaceChildren()
  for(const c of cs)btn(c,()=>{field.value=c;if(i===1)$('mode').value='ask';if(i===4)field.focus();else send()},$('chips'))
 }
 document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>choose(i))
@@ -28,12 +29,12 @@ async function send(confirm,snapshot){
  currentReview=null;reset();field.value=input;const id=generation;request=new AbortController();$('go').disabled=true;$('status').textContent='WORKING'
  try{
  let q=tab===2?'practice '+input:input
- let r=await post({q,kind,confirm,snapshot,history:tab===4?[summary,...past]:[],model:$('model').value.trim()},request.signal)
+ let r=await post({q,kind,confirm,snapshot,history:tab===4?contextWindow.messages():[],model:$('model').value.trim()},request.signal)
  if(id!==generation)return
  if(r.headers.get('Content-Type').startsWith('text/plain')){
  let p=card('SkellDive'),reader=r.body.pipeThrough(new TextDecoderStream()).getReader()
  while(true){let {done,value}=await reader.read();if(done)break;p.append(value)}
- if(generation===id){past.push(input.slice(0,600),p.textContent.slice(0,500));while(past.length>4){summary=(summary+' · '+past.shift().slice(0,80)).slice(-860);past.shift()}};return
+ if(generation===id)contextWindow.append(input,p.textContent);return
  }
  let a=await r.json();if(id!==generation)return
  if(Array.isArray(a.windows)&&tab===1){
@@ -55,16 +56,35 @@ async function send(confirm,snapshot){
  finally{if(id===generation){$('go').disabled=false;$('status').textContent='● LOCAL'}}
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
-$('clear').onclick=()=>{past=[];summary='';reset();boardState=freshBoard();clearBoardPlan();displayBoard()}
+$('clear').onclick=()=>{contextWindow.clear();reset();boardState=freshBoard();clearBoardPlan();displayBoard()}
 $('quit').onclick=async()=>{reset();clearInterval(heartbeat);await post({kind:'quit'});document.querySelector('main').textContent='SkellDive closed. Separate agent consoles remain independent.'}
 document.onkeydown=e=>{if(e.key==='Escape')reset()}
 const heartbeat=setInterval(()=>post({kind:'ping'}).catch(()=>$('status').textContent='OFFLINE'),30000)
 choose(0)
-let boardState=freshBoard(), preparedBoard=null
+let boardState=freshBoard(), preparedBoard=null, showHint=false
 function displayBoard(){
  $('boardTitle').textContent=boardState.title;$('board').classList.toggle('purple',boardState.accent)
- $('boardSelect').setAttribute('aria-pressed',String(boardState.selected));$('boardStar').setAttribute('aria-pressed',String(boardState.starred));$('boardColor').setAttribute('aria-pressed',String(boardState.accent))
+ $('boardSelect').setAttribute('aria-pressed',String(boardState.selected));$('boardStar').setAttribute('aria-pressed',String(boardState.starred));$('boardColor').setAttribute('aria-pressed',String(boardState.accent));renderHint()
 }
+function renderHint(){
+ const hint=$('boardHint'),canvas=$('boardCanvas')
+ hint.hidden=!showHint
+ if(!showHint||$('board').hidden)return
+ const target=boardState.selected?$('boardStar'):$('boardSelect')
+ hint.textContent=boardState.selected?'Star the practice note':'Select the practice title'
+ hint.classList.remove('fallback')
+ const rect=(e)=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height}}
+ const region=rect(canvas)
+ const obstacles=['boardTitle','boardSelect','boardStar','boardColor','boardReset','boardShowHint'].map(id=>rect($(id)))
+ const placed=annotationCallout(region,{width:hint.offsetWidth,height:hint.offsetHeight},rect(target),obstacles)
+ if(placed?.clear){hint.style.left=(placed.x-region.x)+'px';hint.style.top=(placed.y-region.y)+'px'}
+ else{hint.classList.add('fallback')}
+}
+$('boardShowHint').onclick=()=>{
+ showHint=!showHint;$('boardShowHint').setAttribute('aria-pressed',String(showHint))
+ $('boardShowHint').textContent=showHint?'Hide coach hint':'Show coach hint';renderHint()
+}
+new ResizeObserver(renderHint).observe($('boardCanvas'))
 for(const k of ['Title','Star','Color'])$('board'+(k==='Title'?'Select':k)).onclick=()=>{boardState=applyBoard(boardState,{kind:'click',key:k.toLowerCase()});displayBoard()}
 function clearBoardPlan(){preparedBoard=null;$('boardRun').hidden=true;$('boardFields').replaceChildren();$('boardStatus').textContent=''}
 $('boardReset').onclick=()=>{boardState=freshBoard();clearBoardPlan();displayBoard()}
@@ -93,6 +113,43 @@ $('boardRun').onclick=()=>{
   $('boardStatus').textContent=message+' No desktop action taken.'
  }
  catch(e){$('boardStatus').textContent=e.message+' No desktop action taken.'}
+}
+let boardTemplates=[], templateBusy=false, templateGeneration=0
+function templateButtons(){
+ const selected=$('boardSaved').value
+ $('boardSave').disabled=templateBusy
+ $('boardLoad').disabled=templateBusy||!selected
+ $('boardDelete').disabled=templateBusy||!selected
+}
+async function loadBoardTemplates(kind='templates-list', data={}){
+ if(templateBusy && kind!=='templates-list')return
+ const mine=++templateGeneration
+ if(kind!=='templates-list'){templateBusy=true;templateButtons()}
+ try{
+  const result=await (await post({kind,...data})).json()
+  if(mine!==templateGeneration || tab!==2)return
+  if(result.error||!Array.isArray(result.items))throw Error(result.error||'Local templates unavailable.')
+  const chosen=$('boardSaved').value
+  boardTemplates=result.items
+  $('boardSaved').replaceChildren(new Option('None selected',''),...boardTemplates.map(e=>new Option(e.name,e.id)))
+  if(boardTemplates.some(e=>e.id===chosen))$('boardSaved').value=chosen
+  if(kind==='templates-save'){$('boardSaveName').value='';$('boardStatus').textContent='Template saved locally. No entered values were saved.'}
+  if(kind==='templates-delete')$('boardStatus').textContent='Template deleted.'
+ }catch(e){if(mine===templateGeneration&&tab===2)$('boardStatus').textContent=e.message||'Local templates unavailable.'}
+ finally{if(kind!=='templates-list')templateBusy=false;templateButtons()}
+}
+$('boardSaved').onchange=templateButtons
+$('boardSave').onclick=()=>{
+ try{compileBoard(field.value);if(!$('boardSaveName').value.trim())throw Error('Enter a template name.');loadBoardTemplates('templates-save',{name:$('boardSaveName').value,source:field.value})}
+ catch(e){$('boardStatus').textContent=e.message}
+}
+$('boardLoad').onclick=()=>{
+ const entry=boardTemplates.find(e=>e.id===$('boardSaved').value);if(!entry)return
+ clearBoardPlan();field.value=entry.source;$('boardStatus').textContent='Template loaded. Prepare to preview the steps.';field.focus()
+}
+$('boardDelete').onclick=()=>{
+ const entry=boardTemplates.find(e=>e.id===$('boardSaved').value)
+ if(entry&&window.confirm('Delete local template “'+entry.name+'”?'))loadBoardTemplates('templates-delete',{id:entry.id})
 }
 async function pluginReport(bytes){
  const d=new DataView(bytes),u=i=>d.getUint32(i,true),s=i=>d.getUint16(i,true),p=u(60),o=p+24

@@ -1,5 +1,6 @@
 import http.server, sys, webbrowser, subprocess
 from core import ROOT, Session, stream, threading, time, json, os, secrets, re
+from practice_library import PracticeLibrary, TemplateError
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self,*args):
@@ -40,6 +41,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             kind=data.get('kind','ask')
             if kind=='ping':
                 return self.send({})
+            if kind in ('templates-list','templates-save','templates-delete'):
+                try:
+                    if kind=='templates-save':
+                        srv.templates.save(data.get('name'),data.get('source'))
+                    elif kind=='templates-delete':
+                        srv.templates.remove(data.get('id'))
+                    return self.send({'items':srv.templates.list()})
+                except TemplateError as exc:
+                    return self.send({'error':str(exc)})
+                except OSError:
+                    return self.send({'error':'Local template storage is unavailable.'})
             if kind=='quit':
                 srv.shutdown()
                 return self.send({'text':'Session closed.'})
@@ -83,9 +95,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if kind!='chat' or not q:
                 raise ValueError()
             history=data.get('history',[])
-            if not isinstance(history,list):
+            if not isinstance(history,list) or any(not isinstance(t,str) for t in history):
                 raise ValueError()
-            context='\n'.join(str(t)[:800] for t in history[-5:])
+            history=history[-4:]
+            if len(history) % 2:
+                history=history[1:]
+            context='\n'.join(f'{"User" if i%2==0 else "Assistant"}: {t[:800]}' for i,t in enumerate(history))
             hits=srv.session.index.search(q)
             self.send_response(200)
             self.send_header('Content-Type','text/plain; charset=utf-8')
@@ -101,15 +116,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send({'text':'Could not complete request. Check the command, Windows permissions or local files.'})
 
 from pathlib import Path
-def server():
+def server(template_directory=None):
     srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
     srv.host='127.0.0.1:'+str(srv.server_port)
     srv.token=secrets.token_urlsafe(32)
     srv.last=time.monotonic()
     srv.session=Session()
+    srv.templates=PracticeLibrary(template_directory)
     page=(ROOT/'index.html').read_text('utf8').replace('EMBLEM',(ROOT/'emblem.b64').read_text().strip())
     srv.assets={'/':(page.encode(),'text/html')}
-    for name in ('ui.js','controls.js','shortcuts.js','studio.js','practice.js','practice_verify.js'):
+    for name in ('ui.js','controls.js','shortcuts.js','studio.js','practice.js','practice_verify.js','practice_annotation.js','context_window.js'):
         srv.assets['/'+name]=((ROOT/name).read_bytes(),'text/javascript')
     srv.worker=None
     srv.worker_lock=threading.Lock()

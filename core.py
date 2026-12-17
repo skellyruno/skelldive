@@ -1,5 +1,6 @@
-import collections, ctypes, difflib, http.client, json, math, os, re, secrets, threading, time
+import collections, ctypes, difflib, heapq, http.client, json, math, os, re, secrets, threading, time
 from pathlib import Path
+from functools import lru_cache
 from localdive.agent.targets import fold
 from freefall.redact import redact
 
@@ -26,17 +27,23 @@ class Index:
                 for term, n in counts.items():
                     self.post[term].append((len(self.docs),1+math.log(n)))
                 self.docs.append(doc)
+        size = len(self.docs)
+        for term, hits in self.post.items():
+            weight = math.log1p(size / (1 + len(hits)))
+            self.post[term] = tuple((i, tf * weight) for i, tf in hits)
+        self._nearest = lru_cache(maxsize=128)(self._uncached_nearest)
+
+    def _uncached_nearest(self, term):
+        return next(iter(difflib.get_close_matches(term, self.post, 1, .79)), term)
 
     def search(self, query):
-        scores = collections.Counter()
+        scores = {}
         for term in dict.fromkeys(tokens(query)):
             if term not in self.post and 5 <= len(term) <= 32 and term.startswith('sk'):
-                term = next(iter(difflib.get_close_matches(term,self.post,1,.79)),term)
-            hits = self.post.get(term,())
-            weight = math.log1p(len(self.docs)/(1+len(hits)))
-            for i,tf in hits:
-                scores[i] += tf*weight
-        return [self.docs[i] for i,_ in scores.most_common(3)]
+                term = self._nearest(term)
+            for i, weight in self.post.get(term, ()):
+                scores[i] = scores.get(i, 0) + weight
+        return [self.docs[i] for i in heapq.nlargest(3, scores, key=scores.__getitem__)]
 
 def load():
     text = (ROOT/'knowledge.md').read_text('utf8')

@@ -1,0 +1,27 @@
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const {ContextWindow}=require('./context_window')
+test('evicts whole pairs, newest first retained chronologically',()=>{
+ const w=new ContextWindow()
+ w.append('a','1'); w.append('b','2'); w.append('c','3')
+ assert.deepEqual(w.messages(),['b','2','c','3'])
+})
+test('hard budget counts UTF-8 and preserves complete Unicode characters',()=>{
+ const w=new ContextWindow({maxTokens:10,maxTurnTokens:5})
+ w.append('😀'.repeat(99),'é'.repeat(99))
+ assert.deepEqual(w.messages(),['😀'.repeat(4),'é'.repeat(8)])
+ assert.equal(w.estimatedTokens,10)
+ w.append('new','reply')
+ assert.deepEqual(w.messages(),['new','reply'])
+})
+test('clear, rejected incomplete replies, and snapshot independence',()=>{
+ const w=new ContextWindow()
+ assert.equal(w.append('ok',' '),false)
+ assert.equal(w.append('ok','yes'),true)
+ w.messages()[0]='changed externally'
+ assert.deepEqual(w.messages(),['ok','yes'])
+ w.clear()
+ assert.deepEqual(w.messages(),[])
+ assert.equal(w.estimatedTokens,0)
+ assert.throws(()=>new ContextWindow({maxTokens:1}),RangeError)
+})

@@ -1,0 +1,46 @@
+import collections
+import difflib
+import math
+import random
+import unittest
+
+from core import Index, tokens
+
+
+def legacy_search(index, query):
+    scores = collections.Counter()
+    posts = collections.defaultdict(list)
+    for i, (title, body) in enumerate(index.docs):
+        counts = collections.Counter(tokens(title + " " + body))
+        for term in set(tokens(title)):
+            counts[term] += 6
+        for term, freq in counts.items():
+            posts[term].append((i, 1 + math.log(freq)))
+    for term in dict.fromkeys(tokens(query)):
+        if term not in posts and 5 <= len(term) <= 32 and term.startswith('sk'):
+            term = next(iter(difflib.get_close_matches(term, posts, 1, .79)), term)
+        hits = posts.get(term, ())
+        weight = math.log1p(len(index.docs) / (1 + len(hits)))
+        for i, tf in hits:
+            scores[i] += tf * weight
+    return [index.docs[i] for i, _ in scores.most_common(3)]
+
+
+class IndexTests(unittest.TestCase):
+    def test_ranking_is_unchanged_for_exact_typo_and_tie_inputs(self):
+        data = ["SkellForge UI", "Skell Spacer", "Skell Master", "Skellay tails", "Skell Studio", "Skelly Choir"]
+        rnd = random.Random(42)
+        text = '\n'.join('# ' + title + '\n' + ' '.join(rnd.choices(data, k=24)) for title in data)
+        index = Index(text)
+        queries = data + ["skellforg UI", "skellforgee UI", "skellforg skellforgee", "unmatched", ""]
+        queries += [' '.join(rnd.choices(data, k=3)) for _ in range(100)]
+        for query in queries:
+            self.assertEqual(index.search(query), legacy_search(index, query))
+
+    def test_typo_cache_is_bounded_and_not_shared_between_indexes(self):
+        first = Index('# SkellForge\nCurrent tool')
+        second = Index('# SkellForte\nNew tool')
+        self.assertNotEqual(first.search('skellforg'), second.search('skellforg'))
+        for i in range(200):
+            first.search('skellprefix'+str(i))
+        self.assertLessEqual(first._nearest.cache_info().currsize, 128)

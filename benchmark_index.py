@@ -1,0 +1,20 @@
+import sys
+if len(sys.argv)!=2: raise SystemExit("Usage: python benchmark_index.py /path/to/baseline/core.py")
+import importlib.util, random, statistics, timeit
+from pathlib import Path
+from core import Index
+spec=importlib.util.spec_from_file_location("old", sys.argv[1])
+old=importlib.util.module_from_spec(spec);spec.loader.exec_module(old)
+base=Path('knowledge.md').read_text()
+rnd=random.Random(9)
+synthetic=base+"\n"+"\n".join(f"# Skellbench{i}\n"+" ".join(rnd.choices(["chorus","release","stereo","vst3","window","latency","skellforge"],k=8)) for i in range(3000))
+exact=["windows vst3","skellforge","stereo chorus","latency release"]
+typos=["skellforg","skellforg windows","skellbenc0","skellbenc3"]
+for n,label,text,queries in [(1800,'built-in exact',base,exact),(180,'large exact',synthetic,exact),(18,'large repeated typo',synthetic,typos)]:
+ a,b=old.Index(text),Index(text)
+ assert [a.search(q) for q in queries]==[b.search(q) for q in queries]
+ for idx in (a,b):
+  for q in queries: idx.search(q)
+ def f(x):return statistics.median(timeit.repeat(lambda:[x.search(q) for q in queries],number=n,repeat=5))*1e6/n/len(queries)
+ x,y=f(a),f(b)
+ print(f"{label}: {x:.2f} -> {y:.2f} us/query ({x/y:.2f}x)")

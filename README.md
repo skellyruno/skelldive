@@ -11,3 +11,5 @@ In **Practice**, Load example → Prepare board run → fill the project name �
 For source development run python app.py with Python 3.12+ from this directory. See HANDOFF.md and ROADMAP.md for scope and remaining work. Run python import_drafts.py PATH_TO_ORIGINAL_ZIP to recover all six original trees privately. Never publish the recovery directory.
 
 Run preview regressions with `node --test test_practice.js test_studio.js` (Node 20+) and `python -m unittest test_preview`. See [the current coverage ledger](CONSOLIDATION.md) before interpreting a preserved module as a working feature.
+
+See [the latest import and benchmark checkpoint](IMPORT_PROGRESS.md) for named Practice templates, Coach hints, and bounded local context.

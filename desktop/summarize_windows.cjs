@@ -41,6 +41,20 @@ for (const path of paths) {
     ['Sampled Electron CPU, WAV stage (core-ms)', r=>stageCPU(r,'wav')],
     ['Electron idle CPU (% of one core)', elapsedCPU]
   ]
+  if(!workspaceFirst&&runs.every(r=>r.lifecycle?.workspace?.length===2&&r.pythonAfterGuide?.index&&r.pythonIdleEnd?.workingBytes)){
+    metrics.push(
+      ['Python process spawned (ms)', r=>r.lifecycle.spawnMs],
+      ['Python ready including spawn (ms)', r=>r.lifecycle.readyMs],
+      ['First guide index wall (ms)', r=>r.pythonAfterGuide.index.wallMs],
+      ['First guide index CPU (core-ms)', r=>r.pythonAfterGuide.index.cpuMs],
+      ['First Workspace construction (ms)',r=>r.lifecycle.workspace[0].constructMs],
+      ['First Workspace renderer load (ms)',r=>r.lifecycle.workspace[0].loadMs],
+      ['Reopen renderer load (ms)',r=>r.lifecycle.workspace[1].loadMs],
+      ['Python teardown (ms)',r=>r.lifecycle.stopMs],
+      ['Python peak working set (MiB)',r=>r.pythonIdleEnd.peakBytes/1048576],
+      ['Python idle working set (MiB)',r=>r.pythonIdleEnd.workingBytes/1048576],
+      ['Python idle CPU (% of one core)',r=>100*(r.pythonIdleEnd.cpuMs-r.pythonIdleStart.cpuMs)/r.idle.durationMs])
+  }
   const runLabel = scenario === 'workspace-first' ? ' workspace-first runs' : ' runs'
   console.log('\n'+revision+' ('+runs.length+runLabel+'), median / p95')
   for (const [label, calc] of metrics) {

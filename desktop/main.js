@@ -11,6 +11,14 @@ const runtime=app.isPackaged?path.join(path.dirname(process.execPath),'runtime')
 const python=!app.isPackaged&&process.env.SKELLDIVE_DEV_PYTHON ||
   (process.platform==='win32'?path.join(runtime,'python.exe'):'python3')
 const local=require('./offline').offline(path.join(runtime,'..','engines'))
+// Metrics exist only for the explicitly instrumented benchmark process.
+const trace=process.argv.includes('--skelldive-bench-trace')?{workspace:[]}:null
+if(trace){
+  app.skellCost=async()=>ep?localPost(ep,{kind:'bench-cost'}):null
+  app.once('will-quit',()=>{
+    try{require('node:fs').writeFileSync(path.join(app.getPath('userData'),'skell-cost.json'),JSON.stringify(trace))}catch{}
+  })
+}
 const bounds=new BarBounds()
 let backend,ep,bar,workspace,openingWorkspace,tray,quitting=false,keyReady=false
 let pending,requesting=false,microphoneUntil=0
@@ -90,7 +98,7 @@ function hideBar(){
 function service(){
   if(quitting)throw Error('SkellDive is closing.')
   if(backend)return backend.endpoint
-  const child=startBackend({runtime,python,onExit:code=>{
+  const child=startBackend({runtime,python,trace,onExit:code=>{
     if(quitting||backend!==child)return
     backend=null;ep=null;pending=null
     if(code===0)app.quit()
@@ -110,6 +118,7 @@ async function openWorkspace(task=''){
     openingWorkspace=(async()=>{
       const endpoint=await service()
       if(quitting)return
+      const opening=performance.now()
       const win=new BrowserWindow({width:1080,height:760,minWidth:355,minHeight:450,show:false,
         title:'SkellDive Workspace',backgroundColor:'#080c0a',webPreferences:preferences('workspace-preload.js')})
       workspace=win
@@ -117,7 +126,11 @@ async function openWorkspace(task=''){
       owner.once('destroyed',()=>{dismissMark();local.clear()})
       locked(win,url=>{try{return new URL(url).origin===endpoint.origin}catch{return false}})
       win.on('closed',()=>{if(workspace===win)workspace=null})
-      try{await win.loadURL(endpoint.origin+'/#'+endpoint.token)}
+      try{
+        const loading=performance.now()
+        await win.loadURL(endpoint.origin+'/#'+endpoint.token)
+        if(trace)trace.workspace.push({constructMs:loading-opening,loadMs:performance.now()-loading})
+      }
       catch(error){if(!win.isDestroyed())win.destroy();throw error}
     })().finally(()=>{openingWorkspace=null})
   }

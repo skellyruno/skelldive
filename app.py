@@ -44,6 +44,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
             kind=data.get('kind','ask')
             if n>=24000 and kind!='templates-import':
                 return self.send_error(400)
+            if kind=='bench-cost' and getattr(srv,'benchmark',False):
+                import ctypes
+                from ctypes import wintypes
+                class Counters(ctypes.Structure):
+                    _fields_ = [('size',wintypes.DWORD), ('faults',wintypes.DWORD),
+                                ('peak',ctypes.c_size_t), ('current',ctypes.c_size_t),
+                                ('other',ctypes.c_size_t*6)]
+                stats=Counters()
+                stats.size=ctypes.sizeof(stats)
+                ok=ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.c_void_p(-1),ctypes.byref(stats),stats.size)
+                return self.send({'cpuMs':time.process_time()*1000,'index':srv.session.index_cost,
+                                  'workingBytes':stats.current if ok else None,
+                                  'peakBytes':stats.peak if ok else None})
             if kind=='ping':
                 return self.send({})
             if kind in ('templates-list','templates-save','templates-delete','templates-import'):
@@ -217,6 +230,7 @@ def server(template_directory=None):
 def main():
     desktop = '--desktop' in sys.argv
     with server() as srv:
+        srv.benchmark = desktop and os.name=='nt' and '--bench-cost' in sys.argv
         url='http://'+srv.host+'/#'+srv.token
         def expire():
             while time.monotonic()-srv.last<180:

@@ -170,6 +170,7 @@ def execute(action):
 class Session:
     def __init__(self):
         self._index = None
+        self.index_cost = None
         self._index_lock = threading.Lock()
         self.lock = threading.Lock()
         self.pending = None
@@ -181,7 +182,10 @@ class Session:
     def index(self):
         with self._index_lock:
             if self._index is None:
+                start, cpu = time.perf_counter(), time.process_time()
                 self._index = load()
+                self.index_cost = {'wallMs': (time.perf_counter()-start)*1000,
+                                   'cpuMs': (time.process_time()-cpu)*1000}
             return self._index
 
     def reload_guides(self):

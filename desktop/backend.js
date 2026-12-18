@@ -33,10 +33,12 @@ function backendEnvironment(source=process.env, platform=process.platform) {
   return env
 }
 
-function startBackend({runtime, python, onExit, timeout=10000}) {
-  const child = spawn(python, ['-u', path.join(runtime, 'app.py'), '--desktop'], {
+function startBackend({runtime, python, onExit, trace, timeout=10000}) {
+  const started=performance.now()
+  const child = spawn(python, ['-u', path.join(runtime, 'app.py'), '--desktop', ...(trace?['--bench-cost']:[])], {
     cwd:runtime, env:backendEnvironment(), stdio:['pipe','pipe','ignore'], windowsHide:true
   })
+  if(trace)child.once('spawn',()=>{trace.spawnMs=performance.now()-started})
   let ready=false, closed=false
   const exited=new Promise(resolve=>child.once('close',()=>{closed=true;resolve()}))
   child.stdin.on('error',()=>{}) // Startup can fail before Python opens its end.
@@ -57,15 +59,20 @@ function startBackend({runtime, python, onExit, timeout=10000}) {
       if(nl<0)return
       const ep=parseEndpoint(output.slice(0,nl).trim())
       if(!ep)return fail('Local service did not report a valid loopback endpoint.')
+      if(trace)trace.readyMs=performance.now()-started
       finished=true;ready=true;clearTimeout(timer);resolve(ep)
     })
   })
   return {endpoint,async stop(){
     if(closed)return
+    const stopping=performance.now()
     child.stdin.end()
     const deadline=setTimeout(()=>child.kill(),1500)
     deadline.unref()
-    try{await exited}finally{clearTimeout(deadline)}
+    try{await exited}finally{
+      if(trace)trace.stopMs=performance.now()-stopping
+      clearTimeout(deadline)
+    }
   }}
 }
 

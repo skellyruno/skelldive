@@ -48,8 +48,9 @@ async function run(root, files, trial) {
   const started = performance.now()
   const electron = await _electron.launch({
     executablePath: exe, cwd: path.dirname(exe),
-    args: ['--user-data-dir=' + profile], timeout: 20000
+    args: ['--user-data-dir=' + profile,'--skelldive-bench-trace'], timeout: 60000
   })
+  const pythonCost=()=>electron.evaluate(({app})=>app.skellCost?.()??null)
   const exit = new Promise(resolve => electron.process().once('exit', resolve))
   const metrics = () => electron.evaluate(({ app }) => app.getAppMetrics().map(p => ({
     pid: p.pid, type: p.type, cpu: p.cpu, memory: p.memory
@@ -103,6 +104,7 @@ async function run(root, files, trial) {
       await bar.locator('#reply strong').first().waitFor()
     })
 
+    results.pythonAfterGuide=await pythonCost()
     stage = 'workspace'
     let workspace
     results.firstWorkspaceMs = await measure(async () => { workspace = await openWorkspace() })
@@ -149,15 +151,19 @@ async function run(root, files, trial) {
       })
     }
     stage = 'idle'
+    results.pythonIdleStart=await pythonCost()
     const idleStart = await metrics()
     await delay(idleMs)
     const idleEnd = await metrics()
+    results.pythonIdleEnd=await pythonCost()
     results.idle = { durationMs: idleMs, start: idleStart, end: idleEnd }
     stage = 'exit'
     results.quitMs = await measure(async () => {
       await bar.locator('#quit').click()
       await exit
     })
+    const costFile=path.join(profile,'skell-cost.json')
+    if(fs.existsSync(costFile))results.lifecycle=JSON.parse(fs.readFileSync(costFile,'utf8'))
     assert.deepEqual(errors, [])
     return { ...results, samples }
   } finally {

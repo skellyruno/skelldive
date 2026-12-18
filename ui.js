@@ -60,6 +60,7 @@ async function send(confirm,snapshot){
  if(!input&&!kind.includes('voice')&&!confirm)return
  if(!['ask','chat','guides'].includes(kind)&&!window.confirm('Start '+kind+' in a separate console? Screen frames go to Ollama, voice to local Whisper. Close sensitive windows first. Esc twice stops live input.'))return
  if(confirm)currentReview=null
+ const started=performance.now()
  reset();field.value=input;const id=generation;request=new AbortController();$('go').disabled=true;$('status').textContent='WORKING'
  $('request-cancel').hidden=Boolean(confirm)
  if(kind==='chat')generationJob=crypto.randomUUID()
@@ -83,7 +84,7 @@ async function send(confirm,snapshot){
    }
  }
  }
- else if(a.hits){if(kind==='guides')rememberRequest('Guides',input);if(!a.hits.length)card('No matching guide','Try another keyword or add a section to personal.md.');for(const [title,text] of a.hits)card(title,text)}
+ else if(a.hits){if(kind==='guides')rememberRequest('Guides',input,started,a.hits.length?'References found':'No reference found');if(!a.hits.length)card('No matching guide','Try another keyword or add a section to personal.md.');for(const [title,text] of a.hits)card(title,text)}
  else if(a.controls)showLabels(a,q,id)
  else card(a.review?'Confirm within 20 seconds':tab===2?'Practice':'SkellDive',a.text)
  if(a.review){
@@ -582,13 +583,15 @@ function renderRecent(){
  const filter=$('task-filter').value.normalize('NFKC').trim().toLowerCase()
  const list=$('task-list')
  list.replaceChildren()
- for(const {tool,text,time} of recent){
+ for(const {tool,text,time,outcome,elapsed} of recent){
    if(!text.normalize('NFKC').toLowerCase().includes(filter))continue
    const row=document.createElement('div')
    row.className='row window-row'
    const label=document.createElement('span')
    label.textContent=time+' · '+tool+' · '+text
-   row.append(label)
+   const detail=document.createElement('small')
+   detail.textContent=outcome+' · '+(elapsed<1000?elapsed+' ms':(elapsed/1000).toFixed(1)+' s')
+   row.append(label,detail)
    btn('Restore draft',()=>{
      const task=$('flow-task')
      if(task.value.trim()&&!window.confirm('Replace your current draft?'))return
@@ -600,8 +603,9 @@ function renderRecent(){
  }
  if(!list.childElementCount)list.textContent='No matching requests.'
 }
-function rememberRequest(tool,text){
- recent.unshift({tool,text,time:new Date().toLocaleTimeString()})
+function rememberRequest(tool,text,started,outcome){
+ const elapsed=Math.max(0,Math.round(performance.now()-started))
+ recent.unshift({tool,text,time:new Date().toLocaleTimeString(),outcome,elapsed})
  recent.splice(20)
  renderRecent()
 }
@@ -729,11 +733,12 @@ if(window.skellWorkspace?.chat){
    answer.textContent='Thinking locally…'
    task.focus()
    try{
+     const started=performance.now()
      const result=await host.chat(q)
      if(id!==generation||!localChat)return
      answer.textContent=result.text||result.error
      if(result.text){
-       rememberRequest('Chat',q)
+       rememberRequest('Chat',q,started,'Local reply ready')
        copy.hidden=reuse.hidden=false
        read.hidden=!window.speechSynthesis
        window.speechSynthesis?.getVoices()

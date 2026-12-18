@@ -30,11 +30,15 @@ function engineSpec(dir,speech){
   const exe=path.join(cwd,speech?'whisper-cli.exe':'llama-completion.exe')
   return {cwd,model,exe}
 }
+function usableEngineFile(info){return info.isFile()&&info.size>0}
+function presentEngineFile(file){
+  try{return usableEngineFile(fs.lstatSync(file))}catch{return false}
+}
 async function checkEngineFiles(dir){
   async function exists(file){
     try{
       const info=await fs.promises.lstat(file)
-      return info.isFile()&&info.size>0
+      return usableEngineFile(info)
     }catch{return false}
   }
   async function inspect(speech){
@@ -56,7 +60,7 @@ function offline(dir){
     if(active)return Promise.resolve({error:'Another local request is running. Stop it first.'})
     const speech=audio!=null
     const {cwd,model,exe}=engineSpec(dir,speech)
-    if(!fs.existsSync(exe)||!fs.existsSync(path.join(cwd,model)))
+    if(!presentEngineFile(exe)||!presentEngineFile(path.join(cwd,model)))
       return Promise.resolve({error:'Offline engine or model missing. Extract the complete portable ZIP.'})
     const input=speech?wave(audio):prompt(turns,text)
     return new Promise(resolve=>{

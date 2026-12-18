@@ -36,3 +36,18 @@ test('offline setup inventory distinguishes partial and empty files without laun
  await fs.writeFile(path.join(root,'chat.gguf'),'fixture')
  assert.deepEqual((await local.check()).chat,{engine:true,weights:true})
 })
+
+test('inference refuses the same incomplete files the setup check reports',async t=>{
+ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path')
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'skell-offline-incomplete-'))
+ t.after(()=>fs.rm(root,{recursive:true,force:true}))
+ const local=offline(root)
+ await fs.mkdir(path.join(root,'voice'),{recursive:true})
+ await fs.writeFile(path.join(root,'llama-completion.exe'),'fixture')
+ await fs.writeFile(path.join(root,'chat.gguf'),'')
+ await fs.mkdir(path.join(root,'voice','whisper-cli.exe'))
+ await fs.writeFile(path.join(root,'voice','ggml-base-q5_1.bin'),'fixture')
+ assert.match((await local.run({},null,'hello')).error,/engine or model missing/)
+ assert.match((await local.run({},Int16Array.of(1))).error,/engine or model missing/)
+ assert.deepEqual(await local.check(),{chat:{engine:true,weights:false},voice:{engine:false,weights:true}})
+})

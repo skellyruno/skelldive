@@ -83,16 +83,26 @@ function compareStillPixels(before,after,width,height,threshold=12){
     !Number.isInteger(threshold)||threshold<0||threshold>255||
     before?.length!==total*4||after?.length!==total*4)throw Error('Screenshots have invalid pixel data.')
  let count=0,left=width,top=height,right=0,bottom=0
- for(let i=0;i<total;i++){
-  const k=i*4
-  if(Math.abs(before[k]-after[k])<=threshold&&Math.abs(before[k+1]-after[k+1])<=threshold&&
-     Math.abs(before[k+2]-after[k+2])<=threshold&&before[k+3]===after[k+3])continue
-  count++
-  const x=i%width,y=(i-x)/width
-  if(x<left)left=x
-  if(y<top)top=y
-  if(x>=right)right=x+1
-  if(y>=bottom)bottom=y+1
+ // Packed equality is endian-independent; inspect channels only when the words differ.
+ const packed=p=>ArrayBuffer.isView(p)&&p.BYTES_PER_ELEMENT===1&&p.byteOffset%4===0
+ const usePacked=packed(before)&&packed(after)
+ const wordsA=usePacked?new Uint32Array(before.buffer,before.byteOffset,total):null
+ const wordsB=usePacked?new Uint32Array(after.buffer,after.byteOffset,total):null
+ for(let y=0,i=0;y<height;y++){
+  let rowChanged=false
+  for(let x=0;x<width;x++,i++){
+   if(usePacked&&wordsA[i]===wordsB[i])continue
+   const k=i*4
+   if((!usePacked||threshold!==0)&&Math.abs(before[k]-after[k])<=threshold&&
+      Math.abs(before[k+1]-after[k+1])<=threshold&&Math.abs(before[k+2]-after[k+2])<=threshold&&before[k+3]===after[k+3])continue
+   count++;rowChanged=true
+   if(x<left)left=x
+   if(x>=right)right=x+1
+  }
+  if(rowChanged){
+   if(y<top)top=y
+   bottom=y+1
+  }
  }
  return {count,total,bounds:count?{x:left,y:top,width:right-left,height:bottom-top}:null}
 }

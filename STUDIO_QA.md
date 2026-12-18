@@ -13,3 +13,9 @@ Open **Workspace → Studio**. Compare two A/B WAV exports or inspect a Windows 
 Six added unit tests cover matched gain, polarity, rate/channel mismatch, silence, truncated or malformed PE structures, and forwarded exports. The existing suite brings this pass to **37 tests** (25 JavaScript and 12 Python). Chromium at mobile width passed real local worker tests for one WAV, aligned A/B, wrong-rate refusal, and an owned x64 VST3, with no upload. All five owned Foundry VST3s passed the new static factory check and exposed normal import names. No VST3 was loaded. Physical Windows, FL Studio, and full import parity remain open.
 
 Run the Node test files with `node --test test_*.js desktop/test_desktop.js`. The optional browser smoke is `CHROMIUM_BIN=... SKELLDIVE_TEST_VST3=... node desktop/test_studio_workspace.cjs` with Playwright installed.
+
+### Screenshot comparison scan
+
+The LocalDive-style local comparison groups aligned 8-bit RGBA data into pixel words for equality. Exact comparison needs no per-channel math; tolerance mode tests RGB only for non-identical words and still counts alpha changes independently. Unaligned data keeps the scalar path.
+
+Synthetic 1920×1080 Linux Node comparison against `d5050cd`, ten timed alternating runs after five warm-ups per pattern: identical pixels at tolerance 12 improved from 14.57 to 8.12 ms, sparse edits from 11.49 to 9.77 ms, and dense edits from 21.26 to 17.48 ms. Counts and rectangles matched in every case. These figures measure the pixel scan only, not PNG decoding, the Workspace, or Windows.

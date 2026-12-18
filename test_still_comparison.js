@@ -26,3 +26,19 @@ test('optional region includes right and bottom edges but never silently clips',
   assert.throws(()=>stillComparisonRegion(box,10,10),/entirely inside/)
  }
 })
+
+test('aligned words and unaligned channels return identical results',()=>{
+ const w=17,h=9,n=w*h*4
+ const alignedA=Uint8ClampedArray.from({length:n},(_,i)=>(i*23+i%31)%256)
+ const alignedB=alignedA.slice()
+ for(let i=0;i<n;i+=17)alignedB[i]^=127
+ alignedB[n-1]^=1
+ const offsetA=new Uint8ClampedArray(n+1).subarray(1)
+ const offsetB=new Uint8ClampedArray(n+3).subarray(3)
+ offsetA.set(alignedA);offsetB.set(alignedB)
+ for(const threshold of [0,12,255]){
+  const expected=compareStillPixels(Array.from(alignedA),Array.from(alignedB),w,h,threshold)
+  assert.deepEqual(compareStillPixels(alignedA,alignedB,w,h,threshold),expected)
+  assert.deepEqual(compareStillPixels(offsetA,offsetB,w,h,threshold),expected)
+ }
+})

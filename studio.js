@@ -89,16 +89,20 @@ function compareWaves(aBytes, bBytes) {
   let aa=0, bb=0, ab=0, diff=0, peakA=0, peakB=0
   const ar=a.read, br=b.read
   const validate=a.float||b.float
-  const firstRatio=ar(a.data)/br(b.data)
+  // Zero means no non-silent candidate observed; -1 means the candidate was ruled out.
   // A positive power of two scales every supported sample exactly in binary64.
-  // A gain-only pair can skip the residual scan once every sample agrees.
-  let exactScale=Number.isFinite(firstRatio)&&firstRatio>0&&firstRatio===2**Math.round(Math.log2(firstRatio))?firstRatio:0
+  let exactScale=0
   for(let i=0,pa=a.data,pb=b.data;i<values;i++,pa+=a.sampleBytes,pb+=b.sampleBytes){
     const av=ar(pa),bv=br(pb)
     if(validate&&(!Number.isFinite(av)||!Number.isFinite(bv)))throw new Error('WAV contains non-finite samples.')
     aa+=av*av;bb+=bv*bv;ab+=av*bv;diff+=(av-bv)**2
     peakA=Math.max(peakA,Math.abs(av));peakB=Math.max(peakB,Math.abs(bv))
-    if(exactScale&&av!==exactScale*bv)exactScale=0
+    if(exactScale>0){
+      if(av!==exactScale*bv)exactScale=-1
+    }else if(exactScale===0&&(av!==0||bv!==0)){
+      const ratio=av/bv
+      exactScale=Number.isFinite(ratio)&&ratio>0&&ratio===2**Math.round(Math.log2(ratio))?ratio:-1
+    }
   }
   const gain=aa&&bb?Math.sqrt(aa/bb):null
   let matchedDiff=null

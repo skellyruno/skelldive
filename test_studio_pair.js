@@ -39,3 +39,20 @@ test('format mismatch rejects; shared duration is named; silence match undefined
  a.equal(compareWaves(x,y).similarity,null)
  a.throws(()=>compareWaves(x,wav([NaN,0])),/non-finite/)
 })
+test('shared silence and signed zero do not hide the first nonzero stereo gain candidate',()=>{
+ const x=wav([0,-0,0,0,0.25,-0.5,0,0.75],{channels:2})
+ const y=wav([-0,0,0,-0,0.125,-0.25,-0,0.375],{channels:2})
+ const r=compareWaves(x,y)
+ a.equal(r.gainToB,2);a.equal(r.matchedDifferenceRms,0)
+ a.equal(r.frames,4);a.ok(r.differenceRms>0)
+})
+test('an early one-sided sample or later mismatch cannot be skipped',()=>{
+ const zerosFirst=wav([0,0,0.25,-0.5,1])
+ const firstUnmatched=wav([0,0.000001,0.125,-0.25,0.5])
+ const laterUnmatched=wav([0,0,0.125,-0.25,0.5000001])
+ for(const y of [firstUnmatched,laterUnmatched]){
+   const r=compareWaves(zerosFirst,y)
+   a.ok(r.matchedDifferenceRms>0);a.ok(r.matchedDifferenceRms<.000002)
+ }
+ a.throws(()=>compareWaves(zerosFirst,wav([0,0,0.125,-0.25,Infinity])),/non-finite/)
+})

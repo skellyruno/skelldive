@@ -560,6 +560,29 @@ function clearRecent(){
 $('task-forget').onclick=clearRecent
 $('task-filter').oninput=renderRecent
 $('recent-tasks').ontoggle=renderRecent
+if(window.skellWorkspace?.offlineFiles){
+ const check=$('offline-files-check'), note=$('offline-files-note')
+ const describe=entry=>entry.engine&&entry.weights?'engine and model files present':
+   entry.engine?'model file missing':entry.weights?'engine file missing':'engine and model files missing'
+ $('offline-files-panel').hidden=false
+ check.onclick=async()=>{
+  check.disabled=true
+  note.textContent='Checking bundled files…'
+  try{
+   const result=await window.skellWorkspace.offlineFiles()
+   if(!result?.chat||!result?.voice)throw Error('unavailable')
+   $('offline-files-chat').textContent='Chat: '+describe(result.chat)+'.'
+   $('offline-files-voice').textContent='Voice: '+describe(result.voice)+'.'
+   const missing=[result.chat,result.voice].some(entry=>!entry.engine||!entry.weights)
+   note.textContent=missing?'Extract the full Windows portable ZIP into a folder. No model was run.':
+    'File presence only. Model integrity, inference and microphone access were not tested.'
+  }catch{
+   $('offline-files-chat').textContent='Chat: not checked.'
+   $('offline-files-voice').textContent='Voice: not checked.'
+   note.textContent='Bundled file check unavailable.'
+  }finally{check.disabled=false}
+ }
+}
 if(window.skellWorkspace?.shortcut){
  const panel=$('quick-settings'),record=$('key-record')
  panel.hidden=false

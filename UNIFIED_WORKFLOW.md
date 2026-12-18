@@ -66,6 +66,8 @@ The supplied archive contained the original inner ZIP with SHA-256 e3c4a79b24aa2
 | Platform alternatives and internationalization | 1 app/i18n.js, app/gnome.js and docs/languages/, 2 docs/GUIDE.md, 3 native/ and src/platform/, 4 docs/i18n/ and src/localdive/a11y/, 5 app/ and clients/ | Current grammar and Windows desktop shell | Partially adapted. Localized UI and macOS/Linux shell and accessibility parity remain open. |
 | Demos, site assets, private exports and separate projects | 1 demo/ and design/, 2 site/ and benchmarks/, 3 site/, 4 docs/brand/, 5 assets/ and benchmarks/, 6 docs/research.md | Synthetic fixtures and public handoff | Intentionally excluded from the shipping app. SkellMind, SkellVision, private chats and model training remain separate. |
 
+The [bundled file check](DESKTOP.md#check-bundled-offline-files-before-testing-chat-or-voice) adapts the setup inventory to check the expected local chat and speech files independently. It reports presence only and never starts the engines.
+
 ## Windows qualification
 
 - Build from the exact source revision with the hash-pinned `--engines` inputs in [desktop/engines.json](desktop/engines.json). Record the packaged `PREVIEW-BUILD.txt` and ZIP SHA-256. Verify audio-to-editable-text with a nonprivate fixture and one offline chat response before checking physical mic permissions and stop/discard on Windows. Verify highlight click-through and mixed-DPI placement separately from simulated tests. FL Studio remains a separate host check.

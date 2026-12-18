@@ -19,3 +19,20 @@ test('model missing is recoverable',async()=>{
   assert.match((await local.run({},null,'hello')).error,/missing/)
   assert.match((await local.run({},Int16Array.of(1))).error,/missing/)
 })
+
+test('offline setup inventory distinguishes partial and empty files without launching them',async t=>{
+ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path')
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'skell-offline-files-'))
+ t.after(()=>fs.rm(root,{recursive:true,force:true}))
+ const local=offline(root)
+ const empty={engine:false,weights:false}
+ assert.deepEqual(await local.check(),{chat:empty,voice:empty})
+ await fs.mkdir(path.join(root,'voice'))
+ await fs.writeFile(path.join(root,'llama-completion.exe'),'not an executable')
+ await fs.writeFile(path.join(root,'chat.gguf'),'')
+ await fs.mkdir(path.join(root,'voice','whisper-cli.exe'))
+ await fs.writeFile(path.join(root,'voice','ggml-base-q5_1.bin'),'fixture')
+ assert.deepEqual(await local.check(),{chat:{engine:true,weights:false},voice:{engine:false,weights:true}})
+ await fs.writeFile(path.join(root,'chat.gguf'),'fixture')
+ assert.deepEqual((await local.check()).chat,{engine:true,weights:true})
+})

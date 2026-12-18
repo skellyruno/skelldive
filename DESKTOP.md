@@ -34,3 +34,9 @@ See [the latest import and benchmark checkpoint](IMPORT_PROGRESS.md) for named P
 The Electron launcher now ports Draft 3 Opendive's `minimalChildEnv` policy from `src/core/scrub.ts` (source SHA-256 `8c6328d38729263ec75102bb4232eec589225d42f5bab71b8cfe58c330a0dc34`). The Python service receives only the OS paths, locale, and session values needed for the portable Desktop preview. Arbitrary provider credentials, proxy settings, and Python injection flags are no longer inherited. The allowlist is case-insensitive on Windows and no arbitrary variable prefix is allowed. This is a launch boundary, not log scrubbing or a full process sandbox; it changes no standalone or legacy launch route.
 
 A real Linux child-process regression confirmed that the authenticated local Python service starts while synthetic credentials and `PYTHONPATH` are absent. Windows variable casing and known folder paths are covered by a unit test. 51 automated tests passed (39 Node, 12 Python); native Windows remains unverified.
+
+### Check bundled offline files before testing chat or voice
+
+In Desktop Workspace → Workflow → Offline chat and voice setup, choose **Check bundled files**. Chat and speech are reported separately. The check looks only for the expected nonempty regular engine and model files, via the Desktop bridge, and does not expose their paths. A missing file should be recovered from the complete compatible portable ZIP, not from an arbitrary download. File presence does not verify the package hash, model integrity, runtime libraries, inference, device access, or Windows compatibility. No model, microphone, network request or background scan is started by this check.
+
+64 Node tests passed, including real filesystem fixtures for missing, empty and incomplete bundles. Chromium exercised the UI with a mocked Desktop bridge, including missing and present states, retry after failure, and no model requests. An exact packaged Windows inference test remains separate.

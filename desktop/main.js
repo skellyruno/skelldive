@@ -161,6 +161,7 @@ else{
     permission==='media'&&origin===ep?.origin&&details.mediaType==='audio'&&Boolean(microphoneAllowed(contents)))
   ipcMain.handle('workspace:highlight',(e,box)=>workspaceMain(e)&&highlight(box))
   ipcMain.on('workspace:dismiss',e=>{if(workspaceMain(e))dismissMark()})
+  ipcMain.handle('offline:check',e=>workspaceMain(e)?local.check():null)
   ipcMain.handle('offline:chat',(e,text)=>{
     if((trusted(e)||workspaceMain(e))&&typeof text==='string'&&text.trim()&&text.length<=2000)
       return local.run(e.sender,null,text)

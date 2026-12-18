@@ -24,6 +24,28 @@ function prompt(turns,text){
     part('user',text)+'<|im_start|>assistant\n<think>\n\n</think>\n\n'
 }
 
+function engineSpec(dir,speech){
+  const cwd=speech?path.join(dir,'voice'):dir
+  const model=speech?'ggml-base-q5_1.bin':'chat.gguf'
+  const exe=path.join(cwd,speech?'whisper-cli.exe':'llama-completion.exe')
+  return {cwd,model,exe}
+}
+async function checkEngineFiles(dir){
+  async function exists(file){
+    try{
+      const info=await fs.promises.lstat(file)
+      return info.isFile()&&info.size>0
+    }catch{return false}
+  }
+  async function inspect(speech){
+    const {cwd,model,exe}=engineSpec(dir,speech)
+    const [engine,weights]=await Promise.all([exists(exe),exists(path.join(cwd,model))])
+    return {engine,weights}
+  }
+  const [chat,voice]=await Promise.all([inspect(false),inspect(true)])
+  return {chat,voice}
+}
+
 function offline(dir){
   const turns=[]
   let active
@@ -33,9 +55,7 @@ function offline(dir){
   function run(owner,audio,text){
     if(active)return Promise.resolve({error:'Another local request is running. Stop it first.'})
     const speech=audio!=null
-    const cwd=speech?path.join(dir,'voice'):dir
-    const model=speech?'ggml-base-q5_1.bin':'chat.gguf'
-    const exe=path.join(cwd,speech?'whisper-cli.exe':'llama-completion.exe')
+    const {cwd,model,exe}=engineSpec(dir,speech)
     if(!fs.existsSync(exe)||!fs.existsSync(path.join(cwd,model)))
       return Promise.resolve({error:'Offline engine or model missing. Extract the complete portable ZIP.'})
     const input=speech?wave(audio):prompt(turns,text)
@@ -85,6 +105,6 @@ function offline(dir){
         '-c','4096','--temp','0.25','--seed','42','-f',pipe]))
     })
   }
-  return {run,cancel,clear(){cancel();turns.length=0}}
+  return {run,cancel,check:()=>checkEngineFiles(dir),clear(){cancel();turns.length=0}}
 }
 module.exports={offline,wave,prompt}

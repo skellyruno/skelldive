@@ -74,3 +74,16 @@ The publisher metadata for these public inputs matches the pins used by this dra
 The four pinned VC145 DLLs match the [Microsoft desktop x64 redistributable VSIX](https://download.visualstudio.microsoft.com/download/pr/3984a6ef-2ffc-4c07-962e-bf9e9b862819/24a1c8dba0376d9b008ac2ba430d13c06664fc6f163511fd7866485030e289af/Microsoft.VC.14.51.CRT.Redist.X64.base.vsix), SHA-256 `24a1c8dba0376d9b008ac2ba430d13c06664fc6f163511fd7866485030e289af`. The package version is `14.51.36247`; its internal folder is `Contents/VC/Redist/MSVC/14.51.36231/x64/Microsoft.VC145.CRT/`. Stage only `msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`, and `vcruntime140_threads.dll` from that folder in the flat engine input directory. Each was verified against `desktop/engines.json`. The same folder number in an older package is not proof of matching bytes. No OneCore, debug, or other DLLs are needed from this archive.
 
 The Whisper executable is a separate, locally built Windows x64 artifact; use the qualifying build's exact bytes or a toolchain that reproduces its digest. The pinned `Whisper-LICENSE.txt` must also match. Do not substitute a current binary or rewrite hashes to make preflight pass. The documented `2da40ec` packaged chat and sample transcription are historical evidence, not verification of the latest build or a physical microphone.
+
+If you have the exact prior dual-engine portable ZIP, recover only the two missing
+inputs without unpacking the application or making a network request:
+
+```sh
+python desktop/stage_public_engines.py --engines PINNED_ENGINE_DIRECTORY --voice-bundle PRIOR_DUAL_ENGINE_ZIP --voice-bundle-sha256 KNOWN_BUNDLE_SHA256
+```
+
+Use the prior ZIP's independently recorded digest (see the [8ed989c handoff](HANDOFF.md#windows-assembly-checkpoint-8ed989c)).
+The command matches the outer ZIP and both file hashes against the reviewed
+checkout, leaves existing files alone, and stages no other ZIP members.
+Follow with the full package preflight. This does not recover either input
+unless you already have a matching archive, and does not test Whisper.

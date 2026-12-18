@@ -1,7 +1,8 @@
 """Stage the published, hash-pinned inputs for SkellDive's Windows packager.
 
 Explicit developer command only. It neither installs nor launches anything.
-The locally built Whisper binary and its combined notice are not fetched here.
+The locally built Whisper binary and notice can be recovered offline from a
+known portable ZIP, never downloaded by this command.
 """
 import argparse
 import hashlib
@@ -9,7 +10,7 @@ import json
 from pathlib import Path, PurePosixPath
 import tempfile
 from urllib.request import urlopen
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 PINS = Path(__file__).with_name("engines.json")
 LLAMA = "https://github.com/ggml-org/llama.cpp/releases/download/b13415/llama-b13415-bin-win-cpu-x64.zip"
@@ -87,11 +88,30 @@ def stage_archive(path, entries, dest, pins):
                 raise ValueError(f"{target}: ambiguous archive member")
             members[target] = member
         if set(members) != set(pins):
-            raise ValueError(f"{path.name}: pinned archive entries missing")
+            raise ValueError(f"{Path(path.name).name}: pinned archive entries missing")
         for name, member in members.items():
             if not installed(dest / name, pins[name]):
                 with archive.open(member) as handle:
                     save(handle, dest / name, pins[name], 96 * 1024**2)
+
+
+def recover_voice(bundle, bundle_sha256, dest):
+    names = {"engines/voice/whisper-cli.exe": "whisper-cli.exe",
+             "engines/Whisper-LICENSE.txt": "Whisper-LICENSE.txt"}
+    pins = json.loads(PINS.read_text(encoding="utf-8"))
+    expected = {name: pins[name] for name in names.values()}
+    with bundle.open("rb") as source:
+        if hashlib.file_digest(source, "sha256").hexdigest() != bundle_sha256:
+            raise ValueError("Portable ZIP SHA-256 does not match the known archive")
+        source.seek(0)
+        dest.mkdir(parents=True, exist_ok=True)
+        present = {name for name, digest in expected.items() if installed(dest / name, digest)}
+        # Check both members before publishing either. Ignore all unrelated ZIP paths.
+        with tempfile.TemporaryDirectory(prefix=".skell-voice-", dir=dest) as staging:
+            stage_archive(source, names, Path(staging), expected)
+            for name in sorted(expected.keys() - present):
+                (dest / name).hardlink_to(Path(staging) / name)
+    print("Verified both pinned Whisper inputs; no engine launched and no ZIP assembled.")
 
 
 def stage(dest):
@@ -124,8 +144,15 @@ def stage(dest):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engines", required=True, type=Path)
+    parser.add_argument("--voice-bundle", type=Path, help="Known prior portable ZIP; disables downloads")
+    parser.add_argument("--voice-bundle-sha256", help="Previously recorded SHA-256, not a newly computed candidate hash")
     options = parser.parse_args()
+    if bool(options.voice_bundle) != bool(options.voice_bundle_sha256):
+        parser.error("Provide both --voice-bundle and --voice-bundle-sha256")
     try:
-        stage(options.engines)
-    except (OSError, ValueError) as exc:
+        if options.voice_bundle:
+            recover_voice(options.voice_bundle, options.voice_bundle_sha256, options.engines)
+        else:
+            stage(options.engines)
+    except (OSError, ValueError, BadZipFile) as exc:
         parser.exit(1, f"{exc}\n")

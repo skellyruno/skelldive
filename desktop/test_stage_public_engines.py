@@ -91,6 +91,15 @@ class StagePublicEnginesTests(unittest.TestCase):
                 recover_voice(archive, digest, dest)
             self.assertEqual(notice.read_bytes(), b"do not replace")
 
+    def test_only_custom_executable_requires_local_build(self):
+        import json
+        from desktop.stage_public_engines import LOCAL_ONLY, PINS, SINGLES
+        pins = json.loads(PINS.read_text(encoding="utf-8"))
+        self.assertEqual(LOCAL_ONLY, {"whisper-cli.exe"})
+        self.assertIn("Whisper-LICENSE.txt", pins)
+        self.assertIn("openai/whisper/6e3be77e1a105e59086e3e21ff5f609fd6fa89a5/LICENSE",
+                      SINGLES["Whisper-LICENSE.txt"])
+
 
 if __name__ == "__main__":
     unittest.main()

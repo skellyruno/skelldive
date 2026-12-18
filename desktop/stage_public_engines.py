@@ -1,8 +1,8 @@
 """Stage the published, hash-pinned inputs for SkellDive's Windows packager.
 
 Explicit developer command only. It neither installs nor launches anything.
-The locally built Whisper binary and notice can be recovered offline from a
-known portable ZIP, never downloaded by this command.
+The locally built Whisper binary is never downloaded by this command.
+A known prior portable ZIP remains an offline recovery route.
 """
 import argparse
 import hashlib
@@ -19,7 +19,7 @@ CRT = ("https://download.visualstudio.microsoft.com/download/pr/3984a6ef-2ffc-4c
        "Microsoft.VC.14.51.CRT.Redist.X64.base.vsix")
 CRT_PREFIX = "Contents/VC/Redist/MSVC/14.51.36231/x64/Microsoft.VC145.CRT/"
 CRT_FILES = ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll", "vcruntime140_threads.dll")
-LOCAL_ONLY = {"whisper-cli.exe", "Whisper-LICENSE.txt"}
+LOCAL_ONLY = {"whisper-cli.exe"}
 LLAMA_LICENSE = "https://raw.githubusercontent.com/ggml-org/llama.cpp/b13415/LICENSE"
 SINGLES = {
     "chat.gguf": "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/Qwen3-0.6B-Q8_0.gguf",
@@ -27,6 +27,7 @@ SINGLES = {
     "Qwen-LICENSE.txt": "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/LICENSE",
     "llama-LICENSE.txt": LLAMA_LICENSE,
     "ggml-LICENSE.txt": LLAMA_LICENSE,
+    "Whisper-LICENSE.txt": "https://raw.githubusercontent.com/openai/whisper/6e3be77e1a105e59086e3e21ff5f609fd6fa89a5/LICENSE",
 }
 
 

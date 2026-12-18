@@ -49,13 +49,19 @@ def copy_entry(z, info, out, dest):
 
 
 def build_inspector(destination):
-    framework = Path(os.environ["SystemRoot"])/"Microsoft.NET/Framework64/v4.0.30319"
+    system_root = os.environ.get("SystemRoot")
+    if os.name != "nt" or not system_root:
+        raise SystemExit("Assembly needs Windows with .NET Framework 4.x to compile InspectControls.exe. Use --check-inputs on other hosts.")
+    framework = Path(system_root)/"Microsoft.NET/Framework64/v4.0.30319"
     references = [framework/"WPF"/(name+".dll") for name in
                   ("UIAutomationClient","UIAutomationTypes","WindowsBase")]
-    subprocess.run([str(framework/"csc.exe"), "/nologo", "/platform:x64", "/optimize+",
+    compiler = framework/"csc.exe"
+    if not compiler.is_file() or not all(p.is_file() for p in references):
+        raise SystemExit("The Windows x64 .NET Framework compiler or UI Automation references are missing. No ZIP was published.")
+    subprocess.run([str(compiler), "/nologo", "/platform:x64", "/optimize+",
                     "/target:exe", "/out:"+str(destination), "/reference:System.Web.Extensions.dll",
                     *("/reference:"+str(p) for p in references), str(ROOT/"desktop/InspectControls.cs")],
-                   check=True)
+                   check=True, timeout=90)
 
 
 def input_preflight(args, pins):
@@ -96,6 +102,23 @@ def validate_inputs(args, *, show_all=False):
 
 
 def assemble(args):
+    """Publish only a complete, verified ZIP; never replace an existing file."""
+    output = args.output
+    if output.exists() or output.is_symlink():
+        raise FileExistsError(f"Output already exists: {output}")
+    with tempfile.TemporaryDirectory(prefix=".skelldive-build-", dir=output.parent) as work:
+        candidate = Path(work)/"candidate.zip"
+        _assemble(args, candidate)
+        digest = sha(candidate)
+        if os.name == "nt":
+            # On Windows rename fails if the destination exists, unlike POSIX rename.
+            candidate.rename(output)
+        else:
+            output.hardlink_to(candidate)
+    print(digest, output)
+
+
+def _assemble(args, candidate):
     if len(args.revision)!=40 or any(c not in "0123456789abcdef" for c in args.revision):
         raise SystemExit("Use the exact source commit SHA.")
     pins = validate_inputs(args)
@@ -124,7 +147,7 @@ def assemble(args):
       "Unsigned SkellDive preview. See the repository's Windows benchmark and smoke-test evidence for host qualification.\n"
     )
     with zipfile.ZipFile(args.electron) as electron, zipfile.ZipFile(args.runtime) as old, \
-         zipfile.ZipFile(args.output, "x", zipfile.ZIP_DEFLATED, compresslevel=5) as out:
+         zipfile.ZipFile(candidate, "x", zipfile.ZIP_DEFLATED, compresslevel=5) as out:
         with tempfile.TemporaryDirectory() as tmp:
             inspector = Path(tmp)/"InspectControls.exe"
             build_inspector(inspector)
@@ -159,21 +182,34 @@ def assemble(args):
             if name in ("whisper-cli.exe", "ggml-base-q5_1.bin", "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
                 out.write(args.engines/name, "engines/voice/"+name, compress_type=zipfile.ZIP_STORED)
         out.writestr("PREVIEW-BUILD.txt",report)
-    with zipfile.ZipFile(args.output) as z:
+    verify_candidate(candidate, files, pins)
+
+
+def verify_candidate(candidate, files, pins):
+    with zipfile.ZipFile(candidate) as z:
         for member in z.namelist():
             if member.startswith("engines/"):
                 with z.open(member) as f:
-                    assert hashlib.file_digest(f, "sha256").hexdigest() == pins[Path(member).name]
-        assert z.testzip() is None
-        assert len(z.namelist())==len(set(z.namelist()))
-        assert all(z.read(name)==p.read_bytes() for name,p in files.items())
+                    if hashlib.file_digest(f, "sha256").hexdigest() != pins[Path(member).name]:
+                        raise ValueError(f"Packaged engine does not match its pin: {member}")
+        if z.testzip() is not None:
+            raise ValueError("Packaged archive failed its CRC check")
+        if len(z.namelist()) != len(set(z.namelist())):
+            raise ValueError("Packaged archive contains duplicate members")
+        for name, path in files.items():
+            if z.read(name) != path.read_bytes():
+                raise ValueError(f"Packaged source differs from the checkout: {name}")
         with z.open("SkellDive.exe") as f:
             header=f.read(4096)
-        off=struct.unpack_from("<I",header,60)[0]
-        assert header[:2]==b"MZ" and header[off:off+4]==b"PE\0\0"
-        assert struct.unpack_from("<H",header,off+4)[0]==0x8664
-        assert "runtime/python.exe" in z.namelist()
-    print(sha(args.output),args.output)
+        if len(header) < 64 or header[:2] != b"MZ":
+            raise ValueError("Invalid Windows launcher header")
+        off = struct.unpack_from("<I", header, 60)[0]
+        if off < 64 or off + 6 > len(header) or header[off:off + 4] != b"PE\0\0":
+            raise ValueError("Invalid Windows launcher PE signature")
+        if struct.unpack_from("<H", header, off + 4)[0] != 0x8664:
+            raise ValueError("Windows launcher is not x64")
+        if "runtime/python.exe" not in z.namelist():
+            raise ValueError("Packaged Python launcher is missing")
 
 
 if __name__=="__main__":

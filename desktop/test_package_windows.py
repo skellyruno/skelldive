@@ -57,3 +57,56 @@ class InputPreflightTests(unittest.TestCase):
             self.assertIn('Engine: chat.gguf: missing',result.stdout)
             self.assertIn('Engine: whisper-cli.exe: missing',result.stdout)
             self.assertFalse(output.exists())
+
+class AssemblyPublicationTests(unittest.TestCase):
+    def test_failed_validation_does_not_leave_requested_or_temporary_zip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            args = SimpleNamespace(output=root/'package.zip')
+            def fail_after_writing(_args, path):
+                path.write_bytes(b'incomplete')
+                raise ValueError('synthetic archive validation failure')
+            with patch.object(package_windows, '_assemble', side_effect=fail_after_writing):
+                with self.assertRaisesRegex(ValueError, 'archive validation'):
+                    package_windows.assemble(args)
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_complete_candidate_is_published_and_not_overwritten(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            args = SimpleNamespace(output=root/'package.zip')
+            def finish(_args, path):
+                path.write_bytes(b'verified fixture')
+            with patch.object(package_windows, '_assemble', side_effect=finish) as mock:
+                package_windows.assemble(args)
+                with self.assertRaises(FileExistsError):
+                    package_windows.assemble(args)
+                self.assertEqual(mock.call_count, 1)
+            self.assertEqual(args.output.read_bytes(), b'verified fixture')
+            self.assertEqual(list(root.iterdir()), [args.output])
+
+    def test_rejects_destination_created_during_assembly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            args = SimpleNamespace(output=root/'package.zip')
+            def finish_after_other_writer(_args, path):
+                path.write_bytes(b'verified fixture')
+                args.output.write_bytes(b'other writer')
+            with patch.object(package_windows, '_assemble', side_effect=finish_after_other_writer):
+                with self.assertRaises(FileExistsError):
+                    package_windows.assemble(args)
+            self.assertEqual(args.output.read_bytes(), b'other writer')
+            self.assertEqual(list(root.iterdir()), [args.output])
+
+    def test_candidate_rejects_mismatched_engine_even_with_python_optimization(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp)/'fixture.zip'
+            from zipfile import ZipFile
+            with ZipFile(archive, 'w') as fixture:
+                fixture.writestr('engines/chat.gguf', b'not the pinned bytes')
+            result = subprocess.run([sys.executable, '-O', '-c',
+                'from pathlib import Path; from desktop.package_windows import verify_candidate; '
+                'import sys; verify_candidate(Path(sys.argv[1]), {}, {"chat.gguf": "0"*64})',
+                str(archive)], cwd=package_windows.ROOT, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('Packaged engine does not match its pin', result.stderr)

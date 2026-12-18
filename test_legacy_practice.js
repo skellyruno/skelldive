@@ -52,3 +52,16 @@ test('renaming a 48-unit conflicting title keeps complete Unicode characters',()
  const bad=reviewLegacyPractice({'broken\ud83e':['click Star']},compileBoard)
  a.equal(bad.entries[0].issue,'Unsupported name')
 })
+
+test('Opensky template names can coincide with Opendive envelope keys',()=>{
+ const {combinePracticeReviews,practiceExport}=require('./legacy_practice')
+ const input={workflows:['click Star'],version:['click Title','type {{project}}'],Keep:['expect Green']}
+ const reviewed=reviewLegacyPractice(input,compileBoard)
+ a.equal(reviewed.format,'Opensky')
+ a.deepEqual(reviewed.entries.map(x=>x.name),['workflows','version','Keep'])
+ const {entries}=combinePracticeReviews([reviewed])
+ a.equal(entries.length,3)
+ a.deepEqual(reviewLegacyPractice(practiceExport(entries),compileBoard).entries.map(({name,source})=>({name,source})),entries)
+ a.throws(()=>reviewLegacyPractice({workflows:[{name:'Unversioned',lines:['click Star']}]},compileBoard),/Opendive version 1/)
+ a.throws(()=>reviewLegacyPractice({version:2,workflows:['click Star']},compileBoard),/Opendive version 1/)
+})

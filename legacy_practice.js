@@ -3,12 +3,15 @@
 function reviewLegacyPractice(value, compile, {allowDuplicateNames=false}={}){
   if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Use a draft workflows JSON object.')
   let format, entries
-  if(Object.hasOwn(value,'workflows')){
+  const hasVersion=Object.hasOwn(value,'version'), hasWorkflows=Object.hasOwn(value,'workflows')
+  // In an Opensky map both keys may simply be names of step lists.
+  const legacyWorkflows=Array.isArray(value.workflows)&&value.workflows.every(step=>typeof step==='string')
+  if(hasWorkflows&&((hasVersion&&!Array.isArray(value.version))||!legacyWorkflows)){
     if(value.version!==1||!Array.isArray(value.workflows))throw Error('Expected an Opendive version 1 workflow file.')
     format='Opendive v1'
     entries=value.workflows.map(e=>[e?.name,e?.lines])
   }else{
-    if(Object.hasOwn(value,'version')&&typeof value.version!=='object')throw Error('Unsupported workflow export version.')
+    if(hasVersion&&!Array.isArray(value.version))throw Error('Unsupported workflow export version.')
     format='Opensky'
     entries=Object.entries(value)
   }

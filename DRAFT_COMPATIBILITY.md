@@ -23,7 +23,7 @@ See [screenshot privacy](SCREENSHOT_PRIVACY.md) for the Draft 3 PNG blackout por
 
 ## Consolidate compatible workflows in one pass
 
-Practice can now **Save all compatible** after reviewing an Opensky or Opendive export. It validates every proposed saved entry again on the local server, skips duplicate names without overwriting, and reports exact added, duplicate and conflicting counts. Unsupported entries remain in their original file and are never run. Capacity is checked before writing; if a write fails during the request, newly written entries from that request are rolled back. This is not a cross-process transaction or a crash-recovery journal.
+Practice can now **Save all compatible** after reviewing an Opensky or Opendive export. It validates every proposed saved entry again on the local server, skips duplicate names without overwriting, and reports exact added, duplicate and conflicting counts. Command capitalization alone does not make a different template, but named inputs such as `{{Vocal}}` and `{{vocal}}` remain distinct. The stored source is not rewritten. Unsupported entries remain in their original file and are never run. Capacity is checked before writing; if a write fails during the request, newly written entries from that request are rolled back. This is not a cross-process transaction or a crash-recovery journal.
 
 Filter saved templates by name as the library grows. **Export saved templates** downloads a version-1 workflow file that can be reviewed and restored the same way. It includes template names and board steps, not local IDs, entered values, logs, private audio, or desktop actions. Export prompts for confirmation, and the result is plaintext.
 

@@ -70,6 +70,15 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(self.ask(confirm=new)['text'], 'Opened')
         execute.assert_called_once_with('notepad')
 
+    def test_import_compares_command_case_without_folding_named_fields(self):
+        original = self.ask(kind="templates-save", name="Template", source="Click Title; type {{Vocal}}")["items"]
+        result = self.ask(kind="templates-import", entries=[
+            {"name": "Template", "source": "CLICK TITLE; TYPE {{Vocal}}"},
+            {"name": "Template", "source": "click title; type {{vocal}}"},
+        ])
+        self.assertEqual(result["batch"], {"added": 0, "duplicates": 1, "conflicts": 1})
+        self.assertEqual(result["items"], original)
+
     def test_template_routes_are_local_and_do_not_execute_commands(self):
         with patch('core.execute') as execute:
             invalid = self.ask(kind='templates-save', name='Reject', source='open calculator')

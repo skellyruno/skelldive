@@ -56,6 +56,18 @@ class LibraryTests(unittest.TestCase):
             ])
         self.assertEqual(len(reloaded.list()), 2)
 
+    def test_import_case_matches_command_but_preserves_field_identity_and_source(self):
+        original = self.library.save("Board", "Click {{Track}}; EXPECT Green")
+        file = self.path / (original["id"] + ".json")
+        before = file.read_bytes()
+        results = self.library.import_reviewed([
+            {"name": "BOARD", "source": "CLICK {{Track}}; expect GREEN"},
+            {"name": "Board", "source": "Click {{track}}; EXPECT Green"},
+        ])
+        self.assertEqual(results, {"added": 0, "duplicates": 1, "conflicts": 1})
+        self.assertEqual(self.library.list(), [original])
+        self.assertEqual(file.read_bytes(), before)
+
     def test_lack_of_batch_capacity_never_overwrites_or_partially_imports(self):
         self.library.import_reviewed([{"name": f"Test {n}", "source": DEMO} for n in range(63)])
         with self.assertRaises(TemplateError):

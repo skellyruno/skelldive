@@ -46,13 +46,47 @@ def copy_entry(z, info, out, dest):
             target.write(part)
 
 
+def input_preflight(args, pins):
+    """Check all known input hashes without assembling anything."""
+    results = {}
+    def record(label, source, expected):
+        if (not isinstance(expected, str) or len(expected) != 64
+                or any(c not in "0123456789abcdef" for c in expected)):
+            results[label] = "invalid SHA-256 pin"
+            return
+        try:
+            if not source.is_file():
+                results[label] = "missing or not a file"
+            else:
+                results[label] = "verified" if sha(source) == expected else "SHA-256 mismatch"
+        except OSError:
+            results[label] = "unreadable"
+    record("Electron archive", args.electron, ELECTRON_SHA)
+    record("Python runtime archive", args.runtime, args.runtime_sha256)
+    for name, digest in sorted(pins.items()):
+        label = "Engine: " + name
+        if Path(name).name != name or name in ("", ".", "..") or "\\" in name or ":" in name:
+            results[label] = "invalid pinned filename"
+        else:
+            record(label, args.engines / name, digest)
+    return results
+
+
+def validate_inputs(args, *, show_all=False):
+    pins = json.loads((ROOT/'desktop/engines.json').read_text())
+    results = input_preflight(args, pins)
+    for label, status in results.items():
+        if show_all or status != "verified":
+            print(f"{label}: {status}")
+    if any(status != "verified" for status in results.values()):
+        raise SystemExit("Pinned input check failed. No archive was written.")
+    return pins
+
+
 def assemble(args):
     if len(args.revision)!=40 or any(c not in "0123456789abcdef" for c in args.revision):
         raise SystemExit("Use the exact source commit SHA.")
-    if sha(args.electron) != ELECTRON_SHA:
-        raise SystemExit("Electron archive is not the pinned Windows x64 release.")
-    if sha(args.runtime) != args.runtime_sha256:
-        raise SystemExit("Embedded runtime input did not match its recorded SHA-256.")
+    pins = validate_inputs(args)
     files = {"runtime/"+n: ROOT/n for n in RUNTIME_FILES}
     files.update({"resources/app/"+n: ROOT/"desktop"/n for n in DESKTOP_FILES})
     files.update({n:ROOT/n for n in DOCS})
@@ -70,10 +104,6 @@ def assemble(args):
         raise SystemExit("The package includes files outside the tracked source revision.")
     if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", *paths], cwd=ROOT).returncode:
         raise SystemExit("Packaged source files contain uncommitted changes.")
-    pins = json.loads((ROOT/'desktop/engines.json').read_text())
-    for name, digest in pins.items():
-        if Path(name).name != name or sha(args.engines/name) != digest:
-            raise SystemExit(f"Unexpected engine input {name}")
     report = (
       f"SkellDive desktop preview\nSource commit: {args.revision}\n"
       f"Electron 45.8.1 official Windows x64 archive SHA-256: {ELECTRON_SHA}\n"
@@ -132,8 +162,17 @@ def assemble(args):
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
-    for key in ("electron","runtime","output","engines"):
+    for key in ("electron","runtime","engines"):
         p.add_argument("--"+key,required=True,type=Path)
+    p.add_argument("--output",type=Path)
     p.add_argument("--runtime-sha256",required=True)
-    p.add_argument("--revision",required=True)
-    assemble(p.parse_args())
+    p.add_argument("--revision")
+    p.add_argument("--check-inputs",action="store_true",help="Check local input hashes without assembling a ZIP.")
+    args=p.parse_args()
+    if args.check_inputs:
+        validate_inputs(args,show_all=True)
+        print("Pinned inputs match. No package was assembled or run.")
+    elif not args.output or not args.revision:
+        p.error("assembly requires --output and --revision")
+    else:
+        assemble(args)

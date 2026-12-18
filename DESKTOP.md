@@ -40,3 +40,13 @@ A real Linux child-process regression confirmed that the authenticated local Pyt
 In Desktop Workspace → Workflow → Offline chat and voice setup, choose **Check bundled files**. Chat and speech are reported separately. The check looks only for the expected nonempty regular engine and model files, via the Desktop bridge, and does not expose their paths. A missing file should be recovered from the complete compatible portable ZIP, not from an arbitrary download. File presence does not verify the package hash, model integrity, runtime libraries, inference, device access, or Windows compatibility. No model, microphone, network request or background scan is started by this check.
 
 64 Node tests passed, including real filesystem fixtures for missing, empty and incomplete bundles. Chromium exercised the UI with a mocked Desktop bridge, including missing and present states, retry after failure, and no model requests. An exact packaged Windows inference test remains separate.
+
+### Check the Windows packaging inputs without building
+
+From the reviewed source checkout, run the same tool with its no-output preflight mode:
+
+```text
+python desktop/package_windows.py --check-inputs --electron ELECTRON_X64_ZIP --runtime PRIOR_RUNTIME_ZIP --runtime-sha256 KNOWN_RUNTIME_SHA256 --engines PINNED_ENGINE_DIRECTORY
+```
+
+It reports every missing, unreadable or mismatched pinned input in one pass. Use the recorded, independently verified runtime hash, not a hash copied from an unknown ZIP. A successful input check does not inspect Windows execution, launch models, or create a package. The normal assembly command also requires the exact commit and an unused output path and still runs the source and archive checks.

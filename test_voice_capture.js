@@ -20,3 +20,35 @@ test('matching channels preserve gain and a multichannel sum does not clip silen
   assert.deepEqual(encode([.5,-1],[.5,-1]),[16384,-32768])
   assert.deepEqual(encode([0],[0],[.75]),[8192])
 })
+
+test('discarding an imported voice clip during read skips decode and transcription',async()=>{
+  let resolveRead
+  const bytes=new Promise(resolve=>{resolveRead=resolve})
+  const elements=new Map()
+  const getElementById=id=>{
+    if(!elements.has(id))elements.set(id,{addEventListener(){},removeAttribute(){},
+      pause(){},load(){},focus(){}})
+    return elements.get(id)
+  }
+  let decodes=0,transcriptions=0,revoked=0
+  const document={getElementById}
+  const host={stopLocal(){},transcribe(){transcriptions++}}
+  vm.runInNewContext(source+'\nvoiceCapture()',{
+    document,window:{skellWorkspace:host,MediaRecorder:()=>{},addEventListener(){}},
+    navigator:{mediaDevices:{getUserMedia(){}}},
+    URL:{createObjectURL:()=> 'blob:fixture',revokeObjectURL(){revoked++}},
+    OfflineAudioContext:class {decodeAudioData(){decodes++;return {length:0}}}
+  })
+  const input=getElementById('voice-import')
+  input.files=[{name:'example.wav',size:45,arrayBuffer:()=>bytes}]
+  input.onchange()
+  const request=getElementById('voice-transcribe').onclick()
+  getElementById('voice-clear').onclick()
+  resolveRead(new ArrayBuffer(45))
+  await request
+  assert.equal(decodes,0)
+  assert.equal(transcriptions,0)
+  assert.equal(revoked,1)
+  assert.equal(getElementById('voice-start').disabled,false)
+  assert.equal(getElementById('voice-status').textContent,'Recording discarded.')
+})

@@ -67,6 +67,7 @@ function voiceCapture() {
     status.textContent = 'Transcribing offline… Discard to cancel.'
     try {
       const bytes = await recording.arrayBuffer()
+      if (url !== source) return
       const context = new OfflineAudioContext(1, 1, 16000)
       const audio = await context.decodeAudioData(bytes)
       if (url !== source) return

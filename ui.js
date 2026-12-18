@@ -479,6 +479,14 @@ for(const tool of WORKFLOW_TOOLS){
  b.onclick=()=>{
   const draft=$('flow-task').value.trim()
   choose(tool.tab)
+  // Only open the suggested review panel after the user chooses Studio.
+  if(tool.tab===3){
+   const panel=recommendStudioPanel(draft)
+   if(panel){
+    for(const entry of STUDIO_PANELS)$(entry.id).open=entry.id===panel.id
+    $(panel.id).querySelector('summary').focus()
+   }
+  }
   // Do not prefill text into Studio or the Practice command simulator.
   if([0,4].includes(tool.tab)){field.value=draft;field.focus()}
   if(tool.tab===1){$('mode').value='ask';field.focus()}
@@ -491,7 +499,8 @@ $('flow-suggest').onclick=()=>{
  clearFlowSuggestion()
  if(!$('flow-task').value.trim()){$('flow-route').textContent='Enter what you want to do first.';return}
  const item=recommendWorkflow($('flow-task').value)
- $('flow-route').textContent='Suggested: '+item.title+'. '+item.help+' Choose it below when you’re ready.'
+ const panel=item.id==='studio'?recommendStudioPanel($('flow-task').value):null
+ $('flow-route').textContent='Suggested: '+item.title+'. '+(panel?panel.title+'.':item.help)+' Choose it below when you’re ready.'
  $('flow-tools').querySelector('[data-flow-tool="'+item.id+'"]').setAttribute('aria-current','true')
 }
 $('flow-task').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('flow-suggest').click()}}

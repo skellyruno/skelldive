@@ -4,6 +4,8 @@ The previous portable preview supplies only its embedded runtime directory.
 Current reviewed files replace the corresponding first-party files.
 """
 import argparse
+import os
+import tempfile
 import json
 import hashlib
 from pathlib import Path, PurePosixPath
@@ -14,7 +16,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 ELECTRON_SHA = "79952d052efe63056a11e868b1261585222a2bad42591d92ee90e7c0e10d1178"
-DESKTOP_FILES = ("package.json", "main.js", "offline.js", "hotkey.js", "engines.json", "backend.js", "preload.js", "workspace-preload.js", "bar.html",
+DESKTOP_FILES = ("package.json", "main.js", "InspectControls.cs", "offline.js", "hotkey.js", "engines.json", "backend.js", "preload.js", "workspace-preload.js", "bar.html",
                  "bar.js", "bar.css", "bar-bounds.js", "bar-visibility.js", "tokens.css", "skell.css",
                  "draft-imports.json")
 RUNTIME_FILES = ("app.py", "core.py", "index.html", "ui.js", "practice.js", "practice_verify.js",
@@ -44,6 +46,16 @@ def copy_entry(z, info, out, dest):
     with z.open(info) as src, out.open(dest, "w", force_zip64=True) as target:
         while part := src.read(1024 * 1024):
             target.write(part)
+
+
+def build_inspector(destination):
+    framework = Path(os.environ["SystemRoot"])/"Microsoft.NET/Framework64/v4.0.30319"
+    references = [framework/"WPF"/(name+".dll") for name in
+                  ("UIAutomationClient","UIAutomationTypes","WindowsBase")]
+    subprocess.run([str(framework/"csc.exe"), "/nologo", "/platform:x64", "/optimize+",
+                    "/target:exe", "/out:"+str(destination), "/reference:System.Web.Extensions.dll",
+                    *("/reference:"+str(p) for p in references), str(ROOT/"desktop/InspectControls.cs")],
+                   check=True)
 
 
 def assemble(args):
@@ -83,7 +95,11 @@ def assemble(args):
     )
     with zipfile.ZipFile(args.electron) as electron, zipfile.ZipFile(args.runtime) as old, \
          zipfile.ZipFile(args.output, "x", zipfile.ZIP_DEFLATED, compresslevel=5) as out:
-        written=set(files)|{"PREVIEW-BUILD.txt"}
+        with tempfile.TemporaryDirectory() as tmp:
+            inspector = Path(tmp)/"InspectControls.exe"
+            build_inspector(inspector)
+            out.write(inspector, "runtime/InspectControls.exe")
+        written=set(files)|{"PREVIEW-BUILD.txt","runtime/InspectControls.exe"}
         for archive in (electron, old):
             for entry in archive.infolist():
                 p=safe(entry)

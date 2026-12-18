@@ -283,7 +283,10 @@ def inspect_window(item):
         return {'text':'Window changed. Refresh windows.'}
     shell = Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
     try:
-        res = subprocess.run([str(shell),'-NoProfile','-NonInteractive','-File',str(ROOT/'inspect.ps1'),str(item[0]),str(item[1])],
+        inspector = ROOT/'InspectControls.exe'
+        command = ([str(inspector)] if inspector.is_file() else
+                   [str(shell),'-NoProfile','-NonInteractive','-File',str(ROOT/'inspect.ps1')])
+        res = subprocess.run([*command,str(item[0]),str(item[1])],
             capture_output=True,timeout=15,creationflags=subprocess.CREATE_NO_WINDOW,check=True)
         if not window_is_current(item):
             return {'text':'Window changed during inspection. Refresh windows.'}

@@ -17,7 +17,7 @@ def check(path, revision):
         required = {"SkellDive.exe", "resources/app/main.js", "resources/app/offline.js",
                     "runtime/python.exe", "runtime/python313.dll", "runtime/python313.zip",
                     "runtime/app.py", "runtime/index.html", "runtime/voice_capture.js",
-                    "runtime/knowledge.md", "runtime/inspect.ps1", "resources/app/package.json"}
+                    "runtime/knowledge.md", "runtime/inspect.ps1", "runtime/InspectControls.exe", "resources/app/package.json"}
         pins = json.loads(archive.read("resources/app/engines.json"))
         for name in pins:
             if name not in ("whisper-cli.exe", "ggml-base-q5_1.bin"):

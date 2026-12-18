@@ -329,18 +329,27 @@ function stopStudio(){
 function runStudio(kind,files){
  reset()
  studioResultKind=kind
- const id=generation,title=kind==='pair'?'WAV comparison: A vs B':kind==='speech'?'Speech regions in A':files[0].name
+ const id=generation
+ const label=kind==='pair'?'WAV comparison':kind==='speech'?'Speech regions':/\.vst3$/i.test(files[0].name)?'VST3 static inspection':'WAV analysis'
+ const title=kind==='pair'?'WAV comparison: A vs B':kind==='speech'?'Speech regions in A':files[0].name
  $('studio-cancel').hidden=false
  $('status').textContent='ANALYZING'
  const current=card(title,'Analyzing locally…')
  try{
   const worker=new Worker('/studio_worker.js')
   studioJob=worker
-  const done=(text)=>{
+  const done=(text,exportable=false)=>{
    if(id!==generation || studioJob!==worker)return
    current.textContent=text;stopStudio();$('status').textContent='● LOCAL'
+   if(exportable&&typeof text==='string'&&text)btn('Save analysis report',()=>{
+    if(id!==generation||tab!==3)return
+    const blob=new Blob(['SkellDive '+label+'\n\n',text,'\n'],{type:'text/plain;charset=utf-8'})
+    const url=URL.createObjectURL(blob),link=document.createElement('a')
+    link.href=url;link.download='SkellDive-'+label.replaceAll(' ','-')+'.txt';link.click()
+    setTimeout(()=>URL.revokeObjectURL(url),3000)
+   },current.parentElement)
   }
-  worker.onmessage=({data})=>done(data.error||data.report)
+  worker.onmessage=({data})=>done(data.error||data.report,!data.error)
   worker.onerror=()=>done('The local analysis worker stopped unexpectedly.')
   worker.postMessage({kind,files})
  }catch{current.textContent='Local analysis is unavailable in this browser.';stopStudio();$('status').textContent='● LOCAL'}

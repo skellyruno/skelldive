@@ -4,18 +4,29 @@ const vm=require('node:vm')
 const fs=require('node:fs')
 const source=fs.readFileSync(require.resolve('./studio_worker.js'),'utf8')
 function harness(){
- const reads=[],imports=[],messages=[]
+ const reads=[],headers=[],imports=[],messages=[]
  class File{
   constructor(name){ this.name=name;this.size=32 }
   async arrayBuffer(){ reads.push(this.name);return new ArrayBuffer(this.size) }
+  slice(start,end){
+   return {arrayBuffer:async()=>{
+    headers.push([this.name,start,end])
+    const h=new ArrayBuffer(end-start),v=new DataView(h)
+    if(this.name==='renamed.wav')return h
+    v.setUint32(0,0x46464952,true);v.setUint32(4,this.name==='truncated.wav'?200:24,true)
+    v.setUint32(8,0x45564157,true)
+    return h
+   }}
+  }
  }
  const scope=vm.createContext({File,postMessage:message=>messages.push(message),
   importScripts:(...paths)=>imports.push(...paths),
+  wavePairReport:(a,b)=>'Pair '+(a.byteLength+b.byteLength),
   waveReport:buffer=>'WAV '+buffer.byteLength,
   speechRegionReport:buffer=>'Speech '+buffer.byteLength,
   pluginReport:async buffer=>'Plugin '+buffer.byteLength})
  vm.runInContext(source,scope)
- return {reads,imports,messages,run:(kind,name)=>scope.onmessage({data:{kind,files:[new File(name)]}})}
+ return {reads,headers,imports,messages,run:(kind,...names)=>scope.onmessage({data:{kind,files:names.map(name=>new File(name))}})}
 }
 test('studio worker rejects unsupported files before reading their contents',async()=>{
  const h=harness()
@@ -33,4 +44,19 @@ test('studio worker still reads WAV and VST3 once for each supported analysis',a
  await h.run('single','effect.VST3')
  assert.deepEqual(h.reads,['take.WAV','mic.wav','effect.VST3'])
  assert.deepEqual(h.messages.map(x=>x.report),['WAV 32','Speech 32','Plugin 32'])
+})
+
+test('mislabeled WAVs and truncated RIFF lengths stop before any full read',async()=>{
+ const h=harness()
+ await h.run('single','renamed.wav')
+ await h.run('speech','truncated.wav')
+ await h.run('pair','ref.wav','renamed.wav')
+ assert.deepEqual(h.reads,[])
+ assert.deepEqual(h.imports,[])
+ assert.deepEqual(h.headers.map(([name,start,end])=>[name,end-start]),[
+  ['renamed.wav',12],['truncated.wav',12],['ref.wav',12],['renamed.wav',12]])
+ assert.ok(h.messages.every(x=>x.error?.includes('RIFF/WAVE')))
+ await h.run('pair','ref.wav','take.WAV')
+ assert.deepEqual(h.reads,['ref.wav','take.WAV'])
+ assert.equal(h.messages[3].report,'Pair 64')
 })

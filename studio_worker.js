@@ -26,6 +26,15 @@ async function compareStillFiles(files,threshold,selection){
  if(report.bounds){report.bounds.x+=box.x;report.bounds.y+=box.y}
  return report
 }
+async function preflightWave(file){
+ const invalid=()=>Error('Choose a complete RIFF/WAVE file.')
+ if(file.size<12)throw invalid()
+ const header=new DataView(await file.slice(0,12).arrayBuffer())
+ if(header.byteLength!==12||header.getUint32(0,true)!==0x46464952||
+    header.getUint32(8,true)!==0x45564157)throw invalid()
+ const declaredEnd=header.getUint32(4,true)+8
+ if(declaredEnd<12||declaredEnd>file.size)throw invalid()
+}
 onmessage=async ({data})=>{
  try{
   if(data.kind==='still'){postMessage({report:await compareStillFiles(data.files,data.threshold,data.box)});return}
@@ -33,6 +42,7 @@ onmessage=async ({data})=>{
   if(!Array.isArray(files)||files.length!==(data.kind==='pair'?2:1)||files.some(f=>!(f instanceof File)||f.size>max||f.size<1))throw new Error('Choose valid files up to 128 MiB each.')
   if(data.kind==='pair'){
    if(files.some(f=>!/\.wav$/i.test(f.name)))throw new Error('Choose two WAV files.')
+   await Promise.all(files.map(preflightWave))
    importScripts('/studio.js')
    const [a,b]=await Promise.all(files.map(f=>f.arrayBuffer()))
    postMessage({report:wavePairReport(a,b)});return
@@ -40,6 +50,7 @@ onmessage=async ({data})=>{
   const f=files[0],wav=/\.wav$/i.test(f.name),plugin=/\.vst3$/i.test(f.name)
   if(data.kind==='speech'&&!wav)throw new Error('Choose a WAV for speech boundaries.')
   if(!wav&&!plugin)throw new Error('Choose WAV or the Windows .vst3 binary.')
+  if(wav)await preflightWave(f)
   const bytes=await f.arrayBuffer()
   if(data.kind==='speech'){
    importScripts('/studio.js','/speech_boundary.js')

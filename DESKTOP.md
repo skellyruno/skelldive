@@ -49,6 +49,8 @@ From the reviewed source checkout, run the same tool with its no-output prefligh
 python desktop/package_windows.py --check-inputs --electron ELECTRON_X64_ZIP --runtime PRIOR_RUNTIME_ZIP --runtime-sha256 KNOWN_RUNTIME_SHA256 --engines PINNED_ENGINE_DIRECTORY
 ```
 
+The original `SkellDive-Windows-x64-Preview.zip` is the portable Python runtime input recorded by the `5fa8376` desktop preview. Its verified archive SHA-256 is `331d94244bc53b69b38775ba3f0bd5cb64a9f8eefe24502a3c6344f3c1ced22e`. This input is the older browser preview, not the Electron ZIP or the finished app. The packager takes embedded Python from it, not its application code. Its Python runtime DLLs are not substitutes for the separately pinned offline-engine redistributables.
+
 It reports every missing, unreadable or mismatched pinned input in one pass. Use the recorded, independently verified runtime hash, not a hash copied from an unknown ZIP. A successful input check does not inspect Windows execution, launch models, or create a package. The normal assembly command also requires the exact commit and an unused output path and still runs the source and archive checks.
 
 ### Recover pinned offline package inputs

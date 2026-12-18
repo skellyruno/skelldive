@@ -34,3 +34,43 @@ See [the latest import and benchmark checkpoint](IMPORT_PROGRESS.md) for named P
 The Electron launcher now ports Draft 3 Opendive's `minimalChildEnv` policy from `src/core/scrub.ts` (source SHA-256 `8c6328d38729263ec75102bb4232eec589225d42f5bab71b8cfe58c330a0dc34`). The Python service receives only the OS paths, locale, and session values needed for the portable Desktop preview. Arbitrary provider credentials, proxy settings, and Python injection flags are no longer inherited. The allowlist is case-insensitive on Windows and no arbitrary variable prefix is allowed. This is a launch boundary, not log scrubbing or a full process sandbox; it changes no standalone or legacy launch route.
 
 A real Linux child-process regression confirmed that the authenticated local Python service starts while synthetic credentials and `PYTHONPATH` are absent. Windows variable casing and known folder paths are covered by a unit test. 51 automated tests passed (39 Node, 12 Python); native Windows remains unverified.
+
+### Check bundled offline files before testing chat or voice
+
+In Desktop Workspace → Workflow → Offline chat and voice setup, choose **Check bundled files**. Chat and speech are reported separately. The check looks only for the expected nonempty regular engine and model files, via the Desktop bridge, and does not expose their paths. A missing file should be recovered from the complete compatible portable ZIP, not from an arbitrary download. File presence does not verify the package hash, model integrity, runtime libraries, inference, device access, or Windows compatibility. No model, microphone, network request or background scan is started by this check.
+
+64 Node tests passed, including real filesystem fixtures for missing, empty and incomplete bundles. Chromium exercised the UI with a mocked Desktop bridge, including missing and present states, retry after failure, and no model requests. An exact packaged Windows inference test remains separate.
+
+### Check the Windows packaging inputs without building
+
+From the reviewed source checkout, run the same tool with its no-output preflight mode:
+
+```text
+python desktop/package_windows.py --check-inputs --electron ELECTRON_X64_ZIP --runtime PRIOR_RUNTIME_ZIP --runtime-sha256 KNOWN_RUNTIME_SHA256 --engines PINNED_ENGINE_DIRECTORY
+```
+
+The original `SkellDive-Windows-x64-Preview.zip` is the portable Python runtime input recorded by the `5fa8376` desktop preview. Its verified archive SHA-256 is `331d94244bc53b69b38775ba3f0bd5cb64a9f8eefe24502a3c6344f3c1ced22e`. This input is the older browser preview, not the Electron ZIP or the finished app. The packager takes embedded Python from it, not its application code. Its Python runtime DLLs are not substitutes for the separately pinned offline-engine redistributables.
+
+It reports every missing, unreadable or mismatched pinned input in one pass. Use the recorded, independently verified runtime hash, not a hash copied from an unknown ZIP. A successful input check does not inspect Windows execution, launch models, or create a package. The normal assembly command also requires the exact commit and an unused output path and still runs the source and archive checks.
+
+### Recover pinned offline package inputs
+
+To stage the 31 published engine inputs into a local cache, run this explicit developer command from the checkout. It downloads about 700 MiB, checks the vendor archives and each engine file, and preserves matching cached files on rerun. Use a local filesystem with hard-link support (for example NTFS on Windows or ext4 on Linux).
+
+```sh
+python desktop/stage_public_engines.py --engines ENGINE_CACHE
+```
+
+This only stages inputs. It does not install or launch a model, replace mismatched files, assemble a ZIP, or recover the custom Whisper executable and notice. Supply those two exact files, the pinned Electron archive, and the prior Python archive before running package preflight.
+
+The publisher metadata for these public inputs matches the pins used by this draft. After retrieval, still verify the downloaded bytes with packaging preflight.
+
+| Input | Publisher source and recovery rule |
+| --- | --- |
+| llama.cpp b13415 Windows CPU x64 | [Official release](https://github.com/ggml-org/llama.cpp/releases/tag/b13415), asset `llama-b13415-bin-win-cpu-x64.zip`. GitHub's asset digest matches the recorded ZIP hash `88b4712f3c17cd609aa3da6d4a6e64dbf5e6feeb99fd37c801e082d7b1574bab`. Extract only the entries named by the engine pins and retain notices. |
+| Qwen3-0.6B Q8_0 | [Pinned publisher file](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/blob/23749fefcc72300e3a2ad315e1317431b06b590a/Qwen3-0.6B-Q8_0.gguf). Verify its bytes against the `chat.gguf` pin after renaming. |
+| Whisper base Q5_1 model | [Publisher file with matching SHA-256](https://huggingface.co/ggerganov/whisper.cpp/blob/0b364b566045a405be7225ee1e415a073e04da77/ggml-base-q5_1.bin). This publisher pointer is another revision with the same file digest, not a pin change. |
+
+The four pinned VC145 DLLs match the [Microsoft desktop x64 redistributable VSIX](https://download.visualstudio.microsoft.com/download/pr/3984a6ef-2ffc-4c07-962e-bf9e9b862819/24a1c8dba0376d9b008ac2ba430d13c06664fc6f163511fd7866485030e289af/Microsoft.VC.14.51.CRT.Redist.X64.base.vsix), SHA-256 `24a1c8dba0376d9b008ac2ba430d13c06664fc6f163511fd7866485030e289af`. The package version is `14.51.36247`; its internal folder is `Contents/VC/Redist/MSVC/14.51.36231/x64/Microsoft.VC145.CRT/`. Stage only `msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`, and `vcruntime140_threads.dll` from that folder in the flat engine input directory. Each was verified against `desktop/engines.json`. The same folder number in an older package is not proof of matching bytes. No OneCore, debug, or other DLLs are needed from this archive.
+
+The Whisper executable is a separate, locally built Windows x64 artifact; use the qualifying build's exact bytes or a toolchain that reproduces its digest. The pinned `Whisper-LICENSE.txt` must also match. Do not substitute a current binary or rewrite hashes to make preflight pass. The documented `2da40ec` packaged chat and sample transcription are historical evidence, not verification of the latest build or a physical microphone.

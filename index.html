@@ -24,6 +24,13 @@
 <button id="key-apply">Apply shortcut</button><button id="key-reset">Restore default</button></div>
 <p id="key-status" role="status">Hold two of Ctrl, Alt and Shift with Space, a letter, a digit or F1–F12.</p>
 </details>
+<details id="offline-files-panel" hidden><summary>Offline chat and voice setup</summary>
+<p>Check whether the portable chat and speech files were unpacked. This does not run a model or open the microphone.</p>
+<button id="offline-files-check" type="button">Check bundled files</button>
+<p id="offline-files-chat" role="status">Chat: not checked.</p>
+<p id="offline-files-voice" role="status">Voice: not checked.</p>
+<p id="offline-files-note"></p>
+</details>
 <details id="recent-tasks"><summary>Recent requests in this window</summary>
 <p>Only local chats and guide searches from this Workspace are listed. Selecting a request restores editable text. Clear removes the list.</p>
 <div class="row"><input id="task-filter" aria-label="Filter recent requests" type="search"><button id="task-forget">Forget recent requests</button></div>

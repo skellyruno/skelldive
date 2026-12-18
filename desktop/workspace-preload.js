@@ -2,6 +2,7 @@ const {contextBridge,ipcRenderer}=require('electron')
 
 contextBridge.exposeInMainWorld('skellWorkspace',Object.freeze({
   shortcut:value=>ipcRenderer.invoke('workspace:shortcut',value),
+  offlineFiles:()=>ipcRenderer.invoke('offline:check'),
   chat:text=>ipcRenderer.invoke('offline:chat',text),
   onReply:fn=>ipcRenderer.on('offline:reply',(_,text)=>fn(text)),
   stopLocal:()=>ipcRenderer.send('offline:stop'),

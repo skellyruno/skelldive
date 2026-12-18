@@ -55,6 +55,14 @@ It reports every missing, unreadable or mismatched pinned input in one pass. Use
 
 ### Recover pinned offline package inputs
 
+To stage the 31 published engine inputs into a local cache, run this explicit developer command from the checkout. It downloads about 700 MiB, checks the vendor archives and each engine file, and preserves matching cached files on rerun. Use a local filesystem with hard-link support (for example NTFS on Windows or ext4 on Linux).
+
+```sh
+python desktop/stage_public_engines.py --engines ENGINE_CACHE
+```
+
+This only stages inputs. It does not install or launch a model, replace mismatched files, assemble a ZIP, or recover the custom Whisper executable and notice. Supply those two exact files, the pinned Electron archive, and the prior Python archive before running package preflight.
+
 The publisher metadata for these public inputs matches the pins used by this draft. After retrieval, still verify the downloaded bytes with packaging preflight.
 
 | Input | Publisher source and recovery rule |

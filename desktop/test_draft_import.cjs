@@ -82,6 +82,17 @@ function makeWave(){
   assert.equal(await p.getByLabel('Reviewed draft workflow').locator('option').last().textContent(),'Fresh')
   await p.getByText('3 saved · 0 already present · 0 name conflict(s). Nothing was run or overwritten.').waitFor()
   await p.unroute('**/*')
+  const unicodeName='a'.repeat(43)+'🩻abc'
+  await file.setInputFiles([
+   draftFile('first.json',{[unicodeName]:['click Title']}),
+   draftFile('second.json',{[unicodeName]:['click Star']})
+  ])
+  await p.getByText(/2 file\(s\): 2 ready.*1 renamed/).waitFor()
+  const [unicodeExport]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'Download combined library'}).click()])
+  const portable=JSON.parse(fs.readFileSync(await unicodeExport.path(),'utf8'))
+  assert.deepEqual(portable.workflows.map(x=>x.name),[unicodeName,'a'.repeat(43)+' (2)'])
+  await file.setInputFiles(draftFile('unicode-round-trip.json',portable))
+  await p.getByText(/1 file\(s\): 2 ready.*0 unsupported/).waitFor()
   const request=p.getByLabel('Request',{exact:true})
   const load=p.getByLabel('Load steps',{exact:true})
   await request.fill('click Title; type keep me')

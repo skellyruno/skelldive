@@ -16,7 +16,7 @@ function reviewLegacyPractice(value, compile, {allowDuplicateNames=false}={}){
   const result=[],seen=new Set()
   for(const [i,[raw,lines]] of entries.entries()){
     const name=typeof raw==='string'?raw.trim():''
-    const display=name.length&&name.length<=48&&!/[\p{Cc}\p{Cf}]/u.test(name)?name:'Workflow '+(i+1)
+    const display=name.length&&name.length<=48&&!/[\p{Cc}\p{Cf}\p{Cs}]/u.test(name)?name:'Workflow '+(i+1)
     const state={name:display,source:null,issue:null}
     result.push(state)
     if(display!==name||!name){state.issue='Unsupported name';continue}
@@ -54,7 +54,7 @@ function combinePracticeReviews(reviews, max=64){
   if(known.size){
    do{
     const suffix=' ('+(n++)+')'
-    name=base.slice(0,48-suffix.length).trimEnd()+suffix
+    name=base.slice(0,48-suffix.length).replace(/\p{Cs}$/u,'').trimEnd()+suffix
     slug=name.normalize('NFKC').toLowerCase()
    }while(seen.has(slug))
    stats.renamed++

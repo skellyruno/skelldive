@@ -40,3 +40,15 @@ test('combine file formats, dedupe matching names, preserve different templates 
  a.deepEqual(reviewLegacyPractice(practiceExport(combined.entries),compileBoard).entries.map(({name,source})=>({name,source})),combined.entries)
  a.equal(combinePracticeReviews([first,second],1).overflow,1)
 })
+test('renaming a 48-unit conflicting title keeps complete Unicode characters',()=>{
+ const {combinePracticeReviews,practiceExport}=require('./legacy_practice')
+ const name='a'.repeat(43)+'🩻abc'
+ a.equal(name.length,48)
+ const first=reviewLegacyPractice({[name]:['click Title']},compileBoard)
+ const second=reviewLegacyPractice({[name]:['click Star']},compileBoard)
+ const combined=combinePracticeReviews([first,second])
+ a.equal(combined.entries[1].name,'a'.repeat(43)+' (2)')
+ a.equal(reviewLegacyPractice(practiceExport(combined.entries),compileBoard).entries[1].issue,null)
+ const bad=reviewLegacyPractice({'broken\ud83e':['click Star']},compileBoard)
+ a.equal(bad.entries[0].issue,'Unsupported name')
+})

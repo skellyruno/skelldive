@@ -17,10 +17,19 @@ function wave(samples){
   return out
 }
 
+const retainedTurns=4
+function clipHistory(value,cap){
+  if(value.length<=cap)return value
+  const last=value.charCodeAt(cap-1), next=value.charCodeAt(cap)
+  // Keep the same UTF-16 size budget without splitting a valid surrogate pair.
+  return value.slice(0,last>=0xd800&&last<=0xdbff&&next>=0xdc00&&next<=0xdfff?cap-1:cap)
+}
+const boundedTurn=([question,answer])=>[clipHistory(question,500),clipHistory(answer,600)]
+
 function prompt(turns,text){
   const part=(role,value)=>'<|im_start|>'+role+'\n'+value.replaceAll('<|','< |')+'<|im_end|>\n'
   return part('system','You are SkellDive. Give one short, direct answer to the user. Remember facts the user shared. Do not invent actions or claim to see the screen.')+
-    turns.map(([q,a])=>part('user',q.slice(0,500))+part('assistant',a.slice(0,600))).join('')+
+    turns.slice(-retainedTurns).map(boundedTurn).map(([q,a])=>part('user',q)+part('assistant',a)).join('')+
     part('user',text)+'<|im_start|>assistant\n<think>\n\n</think>\n\n'
 }
 
@@ -75,7 +84,7 @@ function offline(dir){
         if(child?.exitCode===null)child.kill()
         const result=output.replace(/\s*\[end of text\]\s*$/,'').trim()
         if(error||!result)return resolve({error:error||(speech?'No speech recognized.':'No answer received.')})
-        if(!speech){turns.push([text,result]);if(turns.length>4)turns.shift()}
+        if(!speech){turns.push(boundedTurn([text,result]));if(turns.length>retainedTurns)turns.shift()}
         resolve({text:result})
       }
       const failed=()=>finish('Local inference failed. Check the extracted files and CPU support.')

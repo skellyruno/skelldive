@@ -13,6 +13,17 @@ function wave(scale,frames=2048,rate=48000){
  for(let i=0;i<frames;i++)b.writeFloatLE((i%2===0?.5:-.25)*scale,44+4*i)
  return b
 }
+function paddedPcm(){
+ const b=Buffer.alloc(76)
+ for(const [p,x] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[60,'data']])b.write(x,p)
+ b.writeUInt32LE(68,4);b.writeUInt32LE(40,16)
+ b.writeUInt16LE(0xfffe,20);b.writeUInt16LE(1,22)
+ b.writeUInt32LE(48000,24);b.writeUInt32LE(192000,28)
+ b.writeUInt16LE(4,32);b.writeUInt16LE(32,34);b.writeUInt16LE(22,36)
+ b.writeUInt16LE(24,38); Buffer.from('0100000000001000800000aa00389b71','hex').copy(b,44)
+ b.writeUInt32LE(8,64);b.writeInt32LE(-0x80000000,68);b.writeInt32LE(0x7fffff00,72)
+ return b
+}
 ;(async()=>{
  const server=spawn(process.env.SKELLDIVE_DEV_PYTHON||'python3',['app.py','--no-browser'],{cwd:path.resolve(__dirname,'..')})
  let browser
@@ -34,6 +45,9 @@ function wave(scale,frames=2048,rate=48000){
   await p.getByText('Export A and B at the same sample rate and channel count.').waitFor()
   await p.getByLabel('Choose WAV or VST3').setInputFiles({name:'single.wav',mimeType:'audio/wav',buffer:wave(1)})
   await p.getByText(/Sample-domain measurements only/).waitFor()
+  await p.getByLabel('Choose WAV or VST3').setInputFiles({name:'padded.wav',mimeType:'audio/wav',buffer:paddedPcm()})
+  await p.getByText(/24-bit PCM in 32-bit storage/).waitFor()
+  await p.getByText(/Full-scale samples\s+2/).waitFor()
   if(process.env.SKELLDIVE_TEST_VST3){
    await p.getByLabel('Choose WAV or VST3').setInputFiles(process.env.SKELLDIVE_TEST_VST3)
    await p.getByText(/GetPluginFactory\s+local executable RVA/).waitFor()

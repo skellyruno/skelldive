@@ -79,7 +79,10 @@ function workspaceMain(event){
   return workspace&&!workspace.isDestroyed()&&event.sender===workspace.webContents&&
     event.senderFrame===workspace.webContents.mainFrame&&new URL(event.senderFrame.url).origin===ep?.origin
 }
+let barMicUntil=0
 function microphoneAllowed(contents){
+  if(bar&&!bar.isDestroyed()&&contents===bar.webContents)
+    return contents.getURL()===BAR&&bar.isFocused()&&bar.isVisible()&&Date.now()<barMicUntil
   return workspace&&!workspace.isDestroyed()&&contents===workspace.webContents&&
     workspace.isFocused()&&Date.now()<microphoneUntil
 }
@@ -87,9 +90,26 @@ function fit(w,h){
   if(!bar||bar.isDestroyed()||!Number.isFinite(w)||!Number.isFinite(h))return
   bar.setBounds(bounds.fit(screen,bar.getBounds(),{width:w,height:h}))
 }
-function reveal(){revealBar(bar,fit)}
+function reveal(){
+  revealBar(bar,fit)
+  if(bar&&!bar.isDestroyed())bar.webContents.send('bar:open')
+}
+function stopPanel(){
+  microphoneUntil=barMicUntil=0
+  cancelCurrent()
+  local.cancel()
+  dismissMark()
+  for(const win of [workspace,bar]){
+    if(win&&!win.isDestroyed())win.webContents.send('panel:stop')
+  }
+}
+async function showSettings(){
+  await openWorkspace()
+  if(workspace&&!workspace.isDestroyed())workspace.webContents.send('workspace:settings')
+}
 function hideBar(){
   if(!bar||bar.isDestroyed())return
+  barMicUntil=0
   cancelCurrent()
   local.clear()
   bar.webContents.send('bar:hidden')
@@ -171,7 +191,7 @@ else{
       details.mediaTypes[0]==='audio'&&Boolean(microphoneAllowed(contents)))
   })
   session.defaultSession.setPermissionCheckHandler((contents,permission,origin,details)=>
-    permission==='media'&&origin===ep?.origin&&details.mediaType==='audio'&&Boolean(microphoneAllowed(contents)))
+    permission==='media'&&(origin===ep?.origin||contents===bar?.webContents)&&details.mediaType==='audio'&&Boolean(microphoneAllowed(contents)))
   ipcMain.handle('workspace:highlight',(e,box)=>workspaceMain(e)&&highlight(box))
   ipcMain.on('workspace:dismiss',e=>{if(workspaceMain(e))dismissMark()})
   ipcMain.handle('offline:check',e=>workspaceMain(e)?local.check():null)
@@ -181,23 +201,33 @@ else{
     return {error:'Enter up to 2,000 characters.'}
   })
   ipcMain.handle('offline:audio',(e,audio)=>{
-    if(workspaceMain(e)&&workspace.isFocused())return local.run(e.sender,audio)
+    if((workspaceMain(e)&&workspace.isFocused())||(trusted(e)&&bar.isFocused()))return local.run(e.sender,audio)
     return {error:'Return to Workspace and try again.'}
   })
   ipcMain.on('offline:stop',e=>local.cancel(e.sender))
   ipcMain.on('offline:clear',e=>{if(trusted(e)||workspaceMain(e))local.clear()})
+  ipcMain.on('panel:stop',e=>{if(trusted(e)||workspaceMain(e))stopPanel()})
+  ipcMain.handle('bar:settings',e=>{if(trusted(e))return showSettings()})
+  ipcMain.handle('bar:microphone',e=>{
+    if(!trusted(e)||!bar.isFocused()||!bar.isVisible())return false
+    barMicUntil=Date.now()+15000
+    return true
+  })
+  ipcMain.on('bar:mic-closed',e=>{if(trusted(e))barMicUntil=0})
+  ipcMain.on('bar:prepare',e=>{if(trusted(e)&&app.isPackaged&&!quitting)service().catch(()=>{})})
   ipcMain.handle('workspace:microphone',event=>{
     if(!workspaceMain(event)||!workspace.isFocused())return false
     microphoneUntil=Date.now()+15000
     return true
   })
-  bar=new BrowserWindow({...bounds.place(screen.getPrimaryDisplay().workArea,null,{width:432,height:48}),
+  bar=new BrowserWindow({...bounds.place(screen.getPrimaryDisplay().workArea,null,{width:48,height:48}),
     frame:false,transparent:true,alwaysOnTop:true,resizable:false,show:false,icon,
     webPreferences:preferences('preload.js')})
   locked(bar,(url)=>url===BAR)
+  bar.on('blur',()=>{barMicUntil=0})
   bar.once('ready-to-show',()=>{
     revealBar(bar,fit,{initial:true})
-    if(app.isPackaged&&!quitting)service().catch(()=>{})
+    // The idle icon needs no Python process. Warm on expansion.
   })
   try{
     tray=new Tray(icon.resize({width:16,height:16}))
@@ -211,6 +241,8 @@ else{
       }
     }))
     const refreshTray=()=>tray.setContextMenu(Menu.buildFromTemplate([
+      {label:'Stop work and microphone',click:stopPanel},
+      {label:'Settings',click:()=>showSettings().catch(()=>{})},
       {label:'Move bar to display',submenu:displays()},
       {label:'Show floating bar',click:reveal},{label:'Open workspace',click:()=>{
         openWorkspace().catch(()=>{if(!quitting)dialog.showErrorBox('SkellDive','The local workspace could not load.')})

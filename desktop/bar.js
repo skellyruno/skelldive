@@ -24,7 +24,32 @@ input.addEventListener('keydown',e=>{
 })
 api?.onReply?.(text=>{if(chatting)announce(text)})
 let review=null, busy=false, serial=0, reviewTimer=null
-const fit=()=>{if(api)api.fit(432,Math.ceil(bar.getBoundingClientRect().height)+1)}
+const fit=()=>{
+  const view=bar.dataset.view
+  api?.fit(view==='icon'?48:view==='voice'?332:464,view==='icon'?48:Math.ceil(bar.getBoundingClientRect().height)+1)
+}
+function expand(){
+  if(bar.dataset.view==='voice')return
+  bar.dataset.view='open'
+  api?.prepare?.()
+  fit()
+  input.focus()
+}
+$('launcher').onclick=expand
+api?.onOpen?.(expand)
+function fold(){
+  voice.abort()
+  closeResult()
+  setChatMode(false)
+  bar.dataset.view='icon'
+  fit()
+  $('launcher').focus()
+}
+$('fold').onclick=fold
+const voice=barVoice({api,bar,input,fit,announce,closeResult,blocked:()=>busy||Boolean(review)})
+$('mic').hidden=!api?.requestMicrophone
+$('mic').onclick=()=>voice.start()
+let escapeTime=-Infinity
 new ResizeObserver(fit).observe(bar)
 function announce(message){
   reply.textContent=message;sheet.hidden=false;requestAnimationFrame(fit)
@@ -62,7 +87,7 @@ async function send(work){
   if(busy)return
   const id=++serial
   busy=true;$('go').disabled=true;$('approve').disabled=true
-  announce('Working locally…')
+  announce('Working…')
   try{const result=await work();if(id===serial)display(result);else if(result?.review)await api.cancel(result.review)}
   catch{if(id===serial)announce('The local service did not respond. Reopen SkellDive if it stopped.')}
   finally{busy=false;$('go').disabled=false;$('approve').disabled=false;fit()}
@@ -73,7 +98,7 @@ $('command').onsubmit=e=>{e.preventDefault();const q=input.value.trim();if(q)sen
   if(!api.chat||result?.hits?.length!==0||sheet.hidden)return result
   chatting=true
   setChatMode(true)
-  announce('Thinking locally…')
+  announce('Thinking…')
   try{
     const answer=await api.chat(q)
     return {text:answer.text||answer.error}
@@ -93,9 +118,39 @@ $('workspace').onclick=async()=>{
 }
 $('hide').onclick=()=>{closeResult();api.hide()}
 $('quit').onclick=()=>api.quit()
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeResult();setChatMode(false)}})
+document.addEventListener('keydown',e=>{
+  if(e.isComposing||e.repeat)return
+  if(e.key==='Escape'){
+    e.preventDefault()
+    const now=performance.now()
+    if(now-escapeTime<1000){
+      escapeTime=-Infinity
+      api?.stopAll?.()
+      fold()
+      if(!$('hide').hidden)api.hide()
+    }else{
+      escapeTime=now
+      if(voice.active)voice.abort()
+      else if(!sheet.hidden){closeResult();setChatMode(false)}
+      else fold()
+    }
+  }else if(e.ctrlKey&&e.code==='Comma'){
+    e.preventDefault();voice.abort()
+    api?.settings?.().catch(()=>{expand();announce('Workspace settings unavailable.')})
+  }else if(e.ctrlKey&&e.code==='KeyW'){
+    e.preventDefault();fold();if(!$('hide').hidden)api.hide()
+  }else if(e.ctrlKey&&e.shiftKey&&e.code==='KeyM'){
+    e.preventDefault();bar.dataset.view==='icon'?expand():fold()
+  }else if(e.ctrlKey&&e.altKey&&e.code==='KeyV'){
+    e.preventDefault();voice.start(true)
+  }else if(e.ctrlKey&&!e.altKey&&e.code==='KeyD'){
+    e.preventDefault();voice.active?voice.finish():voice.start()
+  }
+})
+document.addEventListener('keyup',e=>{if(e.code==='KeyV'&&voice.held)voice.finish()})
 if(api){
-  api.onHide?.(()=>{closeResult();setChatMode(false);input.value=''})
+  api.onStop?.(()=>{voice.abort();closeResult();setChatMode(false)})
+  api.onHide?.(()=>{fold();input.value=''})
   function showKey(key){
     $('mode').textContent=key?'LOCAL · '+key.replace('Control','Ctrl').toUpperCase():'LOCAL · SKELLDIVE'
     if(key)$('hide').hidden=false
@@ -103,7 +158,7 @@ if(api){
   api.onKey?.(showKey)
   api.options().then(opts=>{
     if(!opts)return
-    $('emblem').src=opts.emblem;$('hide').hidden=!opts.canHide
+    $('launcher-mark').src=$('listening-mark').src=$('emblem').src=opts.emblem;$('hide').hidden=!opts.canHide
     showKey(opts.keyReady?(opts.key||'Control+Shift+Space'):null)
     fit()
   }).catch(()=>{})

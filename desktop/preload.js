@@ -1,5 +1,13 @@
 const {contextBridge,ipcRenderer}=require('electron')
 contextBridge.exposeInMainWorld('skellBar',Object.freeze({
+  onOpen:fn=>ipcRenderer.on('bar:open',()=>fn()),
+  onStop:fn=>ipcRenderer.on('panel:stop',()=>fn()),
+  settings:()=>ipcRenderer.invoke('bar:settings'),
+  stopAll:()=>ipcRenderer.send('panel:stop'),
+  prepare:()=>ipcRenderer.send('bar:prepare'),
+  requestMicrophone:()=>ipcRenderer.invoke('bar:microphone'),
+  closeMicrophone:()=>ipcRenderer.send('bar:mic-closed'),
+  transcribe:audio=>ipcRenderer.invoke('offline:audio',audio),
   chat:text=>ipcRenderer.invoke('offline:chat',text),
   onReply:fn=>ipcRenderer.on('offline:reply',(_,text)=>fn(text)),
   stopLocal:()=>ipcRenderer.send('offline:stop'),

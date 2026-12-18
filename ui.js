@@ -104,7 +104,31 @@ document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
 $('clear').onclick=()=>{closeNotes();discardSteps();forgetChat();$('flow-task').value='';clearFlowSuggestion();clearSupportText();clearVoice();contextWindow.clear();window.clearSkellImagePrivacy?.();window.clearSkellStillComparison?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
 $('quit').onclick=async()=>{reset();clearInterval(heartbeat);await post({kind:'quit'});document.querySelector('main').textContent='SkellDive closed. Separate agent consoles remain independent.'}
 $('request-cancel').onclick=dismiss
-document.onkeydown=e=>{if(e.key==='Escape'){discardSteps();clearVoice();dismiss()}}
+let lastEscape=-Infinity
+function stopPanelWork(){
+ discardSteps()
+ clearVoice()
+ dismiss()
+ window.skellWorkspace?.dismissMark?.()
+}
+function showSettings(){
+ if($('quick-settings').hidden)return
+ if(tab!==5)choose(5)
+ $('quick-settings').open=true
+ $('key-record').focus()
+}
+window.skellWorkspace?.onStop?.(stopPanelWork)
+window.skellWorkspace?.onSettings?.(showSettings)
+document.onkeydown=e=>{
+ if(e.repeat||e.isComposing)return
+ if(e.key==='Escape'){
+   stopPanelWork()
+   const now=performance.now()
+   if(now-lastEscape<1000){lastEscape=-Infinity;window.skellWorkspace?.stopAll?.()}
+   else lastEscape=now
+ }
+ if(e.ctrlKey&&e.code==='Comma'){e.preventDefault();showSettings()}
+}
 const heartbeat=window.skellWorkspace?null:setInterval(()=>post({kind:'ping'}).catch(()=>$('status').textContent='OFFLINE'),30000)
 choose(5)
 let boardState=freshBoard(), preparedBoard=null, showHint=false

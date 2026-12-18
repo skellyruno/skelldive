@@ -380,9 +380,9 @@ $('detect').onclick=async()=>{
  }catch{note.textContent='Could not check models: SkellDive’s local service did not respond.'}
  finally{button.disabled=false}
 }
-function workflow(){
- let steps=field.value.split(';').map(v=>v.trim())
- if(!steps.length||steps.length>12||steps.some(s=>!s||s.length>350)||field.value.length>1900)throw Error()
+function workflow(value=field.value){
+ let steps=value.split(';').map(v=>v.trim())
+ if(!steps.length||steps.length>12||steps.some(s=>!s||s.length>350)||value.length>1900)throw Error()
  return steps
 }
 $('save').onclick=()=>{
@@ -392,13 +392,26 @@ $('save').onclick=()=>{
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='SkellDive-steps.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
  }catch{card('Enter 1–12 steps','Use semicolons between steps and keep each under 350 characters.')}
 }
+let stepsImport=0
 $('import').onchange=async e=>{
- let f=e.target.files[0];e.target.value='';if(!f)return
- try{if(f.size>12000)throw Error()
- let data=JSON.parse(await f.text())
- if(data.version!==1||!Array.isArray(data.steps)||!data.steps.every(s=>typeof s==='string'&&!/[;\p{Cc}\p{Cf}]/u.test(s)))throw Error()
- reset();field.value=data.steps.join('; ');workflow();card('Review imported steps',field.value)
- }catch{reset();card('Invalid steps file')}
+ const f=e.target.files[0];e.target.value='';if(!f)return
+ const id=++stepsImport, current=generation, original=field.value
+ const isCurrent=()=>id===stepsImport&&current===generation&&tab===2&&field.value===original
+ try{
+  if(f.size>12000)throw Error()
+  const data=JSON.parse(await f.text())
+  if(!isCurrent())return
+  if(data.version!==1||!Array.isArray(data.steps)||!data.steps.every(s=>typeof s==='string'&&!/[;\p{Cc}\p{Cf}]/u.test(s)))throw Error()
+  const imported=workflow(data.steps.join('; ')).join('; ')
+  reset();clearBoardPlan();field.value=imported;card('Review imported steps',imported)
+ }catch{
+  if(isCurrent()){
+   const previous=output.querySelector('[data-steps-import-error]')
+   previous?.remove()
+   const message=card('Invalid steps file','The current draft was kept.')
+   message.parentElement.dataset.stepsImportError=''
+  }
+ }
 }
 $('handoff').onclick=()=>{
  try{let q=workflow().join('; ');choose(1);$('mode').value='screen';field.value=q;field.focus()}

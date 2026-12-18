@@ -51,6 +51,29 @@ function makeWave(){
   assert.equal(JSON.stringify(payload).includes('calculator'),false)
   await file.setInputFiles(draftFile('combined.json',payload))
   await p.getByText(/1 file\(s\): 3 ready.*0 duplicate/).waitFor()
+  const request=p.getByLabel('Request',{exact:true})
+  const load=p.getByLabel('Load steps',{exact:true})
+  await request.fill('click Title; type keep me')
+  await load.setInputFiles(draftFile('invalid.json',{version:1,steps:['x'.repeat(351)]}))
+  await p.getByText('Invalid steps file').waitFor()
+  assert.equal(await request.inputValue(),'click Title; type keep me')
+  await p.evaluate(()=>{
+   const original=File.prototype.text
+   File.prototype.text=function(){
+    if(this.name!=='slow.json')return original.call(this)
+    return new Promise(resolve=>{window.finishSlowSteps=()=>original.call(this).then(resolve)})
+   }
+  })
+  await load.setInputFiles(draftFile('slow.json',{version:1,steps:['click Star']}))
+  await request.fill('click Color')
+  await p.evaluate(async()=>{
+   await window.finishSlowSteps()
+   await new Promise(r=>setTimeout(r,0))
+  })
+  assert.equal(await request.inputValue(),'click Color')
+  await load.setInputFiles(draftFile('valid.json',{version:1,steps:['click Title','type confirmed']}))
+  await p.getByText('Review imported steps').waitFor()
+  assert.equal(await request.inputValue(),'click Title; type confirmed')
   assert.ok(posts.slice(before).every(raw=>['templates-list','ping'].includes(JSON.parse(raw).kind)))
   await p.getByRole('button',{name:'Studio',exact:true}).click()
   assert.equal(await p.locator('#legacy-pick option').count(),1)

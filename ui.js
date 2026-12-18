@@ -3,7 +3,7 @@ if(token)sessionStorage.setItem('dive',token)
 history.replaceState(null,'','/')
 const contextWindow=new ContextWindow()
 const clearVoice=voiceCapture()
-let tab=5, generation=0, request, currentReview, reviewTimer, studioJob, generationJob
+let tab=5, generation=0, request, currentReview, reviewTimer, studioJob, studioResultKind, generationJob
 const tabs=[
  ['SKELL KNOWLEDGE','What are you working on?','Search the bundled Skelly guides and your local notes. Choose Local AI for a generated answer.','Search','Try “Skell Master crackling”',['Skell Master crackling','Skell Preset','SkellForge','Windows VST3 release','reload']],
  ['DESKTOP AGENT','Inspect your workspace','List windows, then choose Inspect or Review focus. Typed commands still work. Screen modes send frames to your local Ollama vision model. Voice also needs local Whisper. Live runs require console approval.','Review','Enter a command or screen task',['windows','apps','open VST3','open notepad','open calculator','shortcuts','support report']],
@@ -35,7 +35,7 @@ function clearReview(){
  if(currentReview)post({kind:'cancel',confirm:currentReview},undefined,true).catch(()=>{})
  currentReview=null
 }
-function reset(){window.skellWorkspace?.dismissMark?.();generation++;stopRequest();stopStudio();output.replaceChildren();field.value='';$('go').disabled=false;$('status').textContent='● LOCAL';clearReview()}
+function reset(){window.skellWorkspace?.dismissMark?.();generation++;stopRequest();stopStudio();studioResultKind=null;output.replaceChildren();field.value='';$('go').disabled=false;$('status').textContent='● LOCAL';clearReview()}
 function dismiss(){
  const draft=field.value
  const active=Boolean(currentReview || generationJob || studioJob || !$('request-cancel').hidden)
@@ -324,6 +324,7 @@ function stopStudio(){
 }
 function runStudio(kind,files){
  reset()
+ studioResultKind=kind
  const id=generation,title=kind==='pair'?'WAV comparison: A vs B':kind==='speech'?'Speech regions in A':files[0].name
  $('studio-cancel').hidden=false
  $('status').textContent='ANALYZING'
@@ -345,6 +346,13 @@ $('file').onchange=e=>{
  const f=e.target.files[0];e.target.value=''
  if(f)runStudio('single',[f])
 }
+function studioSelectionChanged(reference){
+ if(studioResultKind!=='pair'&&!(reference&&studioResultKind==='speech'))return
+ reset()
+ card('WAV selection changed','Run the analysis again for the current selection.')
+}
+$('studio-a').onchange=()=>studioSelectionChanged(true)
+$('studio-b').onchange=()=>studioSelectionChanged(false)
 $('studio-speech').onclick=()=>{
  const a=$('studio-a').files[0]
  if(a)runStudio('speech',[a])

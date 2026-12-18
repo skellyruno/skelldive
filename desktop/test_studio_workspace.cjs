@@ -28,6 +28,8 @@ function wave(scale,frames=2048,rate=48000){
   await p.getByRole('button',{name:'Compare WAVs'}).click()
   await p.getByText(/Gain-matched residual RMS\s+−∞ dBFS/).waitFor()
   await p.getByLabel('B · Candidate WAV').setInputFiles({name:'wrong.wav',mimeType:'audio/wav',buffer:wave(.5,2048,44100)})
+  assert.equal(await p.getByText(/Gain-matched residual RMS/).count(),0,'prior result must clear as soon as the input changes')
+  await p.getByText('WAV selection changed').waitFor()
   await p.getByRole('button',{name:'Compare WAVs'}).click()
   await p.getByText('Export A and B at the same sample rate and channel count.').waitFor()
   await p.getByLabel('Choose WAV or VST3').setInputFiles({name:'single.wav',mimeType:'audio/wav',buffer:wave(1)})
@@ -39,6 +41,6 @@ function wave(scale,frames=2048,rate=48000){
   }
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   assert.deepEqual(errors,[]);assert.deepEqual(outgoing,[])
-  console.log('Chromium Studio passed: local worker WAV single and A/B, wrong-rate rejection, mobile layout, no upload'+(process.env.SKELLDIVE_TEST_VST3?', and owned VST3 inspection.':'.'))
+  console.log('Chromium Studio passed: local worker WAV single and A/B, wrong-rate rejection, stale report clearing, mobile layout, no upload'+(process.env.SKELLDIVE_TEST_VST3?', and owned VST3 inspection.':'.'))
  }finally{await browser?.close();server.kill()}
 })().catch(e=>{console.error(e);process.exitCode=1})

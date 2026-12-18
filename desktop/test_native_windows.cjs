@@ -15,7 +15,10 @@ async function run() {
       '--force-renderer-accessibility','--use-fake-device-for-media-stream']
   })
   try {
-    const bar = await app.firstWindow()
+    const started=Date.now()
+    const bar = await app.firstWindow({timeout:90000})
+    console.log('First renderer after attachment (ms)',Date.now()-started)
+    bar.setDefaultTimeout(60000)
     const barWindow = await app.browserWindow(bar)
     const errors = []
     bar.on('pageerror', error => errors.push(error.message))
@@ -42,10 +45,19 @@ async function run() {
     await bar.locator('#workspace').focus()
     await bar.locator('#workspace').press('Enter')
     const workspace = await opens
+    workspace.setDefaultTimeout(60000)
     workspace.on('pageerror', error => errors.push(error.message))
     await workspace.locator('#flow-task').waitFor()
     assert.equal(await workspace.locator('#flow-task').inputValue(),'Find local guides for Skell Master')
     await workspace.getByText(/Suggested: Search Skelly guides/).waitFor()
+    await workspace.locator('#quick-settings summary').click()
+    const activeKey=await workspace.locator('#current-shortcut')
+    await workspace.waitForFunction(()=>document.querySelector('#current-shortcut').textContent.length>0)
+    const key=await activeKey.textContent()
+    if(key.startsWith('Control+')){
+      assert.ok(await app.evaluate(({globalShortcut},shortcut)=>globalShortcut.isRegistered(shortcut),key))
+    }
+    await workspace.locator('#quick-settings summary').click()
     const win = await app.browserWindow(workspace)
     await win.evaluate(window=>window.setSize(390,490))
     assert.ok(await workspace.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
@@ -120,7 +132,9 @@ async function run() {
     const overlay=await mark
     await workspace.getByText(/Highlighted for three seconds/).waitFor()
     assert.equal(await (await app.browserWindow(overlay)).evaluate(w=>w.isFocusable()),false)
+    const dismissed=overlay.waitForEvent('close')
     await workspace.keyboard.press('Escape')
+    await dismissed
     await target.evaluate(window=>window.destroy())
     const closed = workspace.waitForEvent('close')
     await win.evaluate(window=>window.close())

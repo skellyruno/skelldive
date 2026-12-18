@@ -6,7 +6,7 @@ const {spawn}=require('node:child_process'),path=require('node:path')
  let browser
  try{
   const url=(await new Promise((res,rej)=>{proc.stdout.once('data',res);proc.once('error',rej);proc.once('exit',n=>rej(Error('Server stopped '+n)))})).toString().trim()
-  browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,args:['--no-sandbox','--single-process','--no-zygote']})
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,args:process.env.CHROMIUM_SINGLE_PROCESS?['--no-sandbox','--single-process','--no-zygote']:[]})
   const p=await browser.newPage({viewport:{width:390,height:844}})
   const errors=[],posts=[]
   p.on('pageerror',e=>errors.push(e.message))

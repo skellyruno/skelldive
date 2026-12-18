@@ -11,7 +11,7 @@ async function run(){
   // Device permission and live stop are exercised separately by test_native_windows.
   const app=await _electron.launch({executablePath:exe,cwd:path.dirname(exe),args,timeout:60000})
   try{
-    const bar=await app.firstWindow()
+    const bar=await app.firstWindow({timeout:90000})
     const errors=[]
     bar.on('pageerror',e=>errors.push(e.message))
     const prompt=bar.locator('#prompt')
@@ -21,6 +21,9 @@ async function run(){
     const greeting=await bar.locator('#reply').innerText()
     console.log('Bar',greeting)
     assert.match(greeting,/\b(hi|hello|hey|assist|help)\b/i)
+    assert.equal(await bar.locator('#chat-mode').getAttribute('aria-pressed'),'true')
+    await prompt.press('Escape')
+    assert.equal(await bar.locator('#chat-mode').getAttribute('aria-pressed'),'false')
     await prompt.fill('')
     const opened=app.waitForEvent('window')
     await bar.locator('#workspace').click()

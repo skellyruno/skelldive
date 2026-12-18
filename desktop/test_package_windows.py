@@ -50,7 +50,7 @@ class InputPreflightTests(unittest.TestCase):
             result=subprocess.run([sys.executable,package_windows.__file__,
                 '--electron',str(root/'missing-electron.zip'),'--runtime',str(root/'missing-runtime.zip'),
                 '--runtime-sha256','0'*64,'--engines',str(root/'missing-engines'),
-                '--check-inputs','--output',str(output)],capture_output=True,text=True)
+                '--check-inputs','--output',str(output)],stdin=subprocess.DEVNULL,capture_output=True,text=True)
             self.assertNotEqual(result.returncode,0)
             self.assertIn('Electron archive: missing',result.stdout)
             self.assertIn('Python runtime archive: missing',result.stdout)

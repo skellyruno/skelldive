@@ -16,3 +16,8 @@ Mixed exact workload on the same corpus: 354.93 to 302.04 microseconds/query.
 The warm case reuses at most three document indices per term (128 terms per
 index). These are in-process search measurements, not cold startup, model
 generation, Windows, or end-to-end UI latency.
+
+Portable-candidate verification (Linux, warm 256 MiB stored synthetic engine plus
+minimal launcher fixtures): median 417.88 to 310.15 ms (ten alternating trials).
+All members still receive a ZIP CRC check and engine files must match the expected
+placement and SHA-256. This measures verification only, not assembly or Windows.

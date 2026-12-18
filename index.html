@@ -47,9 +47,11 @@
 <details id="voice-note" hidden><summary>Record a local voice note</summary>
 <p>Record up to 20 seconds. Transcribe offline adds words to your editable request. Review them before choosing Chat or a tool.</p>
 <div class="row"><select id="voice-device" aria-label="Recording device"><option value="">Default microphone</option></select>
+<button type="button" id="voice-refresh">Refresh inputs</button>
 <button type="button" id="voice-start">Record microphone</button>
 <button type="button" id="voice-stop" disabled>Stop recording</button>
 <button type="button" id="voice-transcribe" hidden>Transcribe offline</button><button type="button" id="voice-clear">Discard recording</button></div>
+<p id="voice-devices-status" role="status"></p>
 <p id="voice-status" role="status">Ready.</p>
 <label>Or review a short WAV or WebM (up to 20 seconds, 4 MiB)
 <input type="file" accept=".wav,.webm" id="voice-import"></label>

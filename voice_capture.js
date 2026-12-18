@@ -23,18 +23,30 @@ function voiceCapture() {
   if (!host || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return () => {}
   const start = document.getElementById('voice-start')
   const device = document.getElementById('voice-device')
+  // Like LocalDive's explicit refresh, this only lists inputs; it opens no stream.
+  const deviceStatus = document.getElementById('voice-devices-status')
+  let deviceScan=0, unavailable=''
   async function refreshInputs(){
+    const scan=++deviceScan
+    deviceStatus.textContent='Checking available inputs…'
     try {
-      const saved = device.value
       const devices = await navigator.mediaDevices.enumerateDevices()
+      if(scan!==deviceScan||!panel.open)return
+      const saved=device.value
+      const inputs=devices.filter(d=>d.kind==='audioinput'&&d.deviceId&&d.deviceId!=='default')
       device.replaceChildren(new Option('Default microphone',''))
-      for (const d of devices) {
-        if (d.kind==='audioinput' && d.deviceId && d.deviceId!=='default')
-          device.add(new Option(d.label || 'Input '+device.length, d.deviceId))
-      }
-      if ([...device.options].some(o=>o.value===saved)) device.value=saved
-    } catch {} // Device names may stay private until the first explicit start.
+      for(const d of inputs)device.add(new Option(d.label||'Input '+device.length,d.deviceId))
+      unavailable=saved&&!inputs.some(d=>d.deviceId===saved)?saved:''
+      if(unavailable)device.add(new Option('Previous input (unavailable)',unavailable))
+      device.value=saved
+      deviceStatus.textContent=unavailable?'Selected input unavailable. Choose another or refresh after reconnecting.':
+        (inputs.length?'Recording inputs updated.':'No named inputs visible. Default microphone is still an option.')
+    }catch{
+      if(scan===deviceScan&&panel.open)deviceStatus.textContent='Could not refresh inputs. Existing selection is unchanged.'
+    }
   }
+  document.getElementById('voice-refresh').onclick=()=>{if(!active)return refreshInputs()}
+  device.onchange=()=>{deviceStatus.textContent=device.value&&device.value===unavailable?'Selected input unavailable. Choose another or refresh after reconnecting.':''}
   panel.addEventListener('toggle',()=>{if(panel.open)refreshInputs()})
   const stop = document.getElementById('voice-stop')
   const clear = document.getElementById('voice-clear')
@@ -140,6 +152,7 @@ function voiceCapture() {
     if (job.recorder?.state === 'recording') job.recorder.stop()
   }
   function clearCapture(message = 'Ready.') {
+    deviceScan++;deviceStatus.textContent=''
     const job = active
     active = null
     if (job) release(job)
@@ -158,6 +171,10 @@ function voiceCapture() {
     release(active)
   }
   start.onclick = async () => {
+    if(device.value&&device.value===unavailable){
+      status.textContent='Choose an available input before recording.'
+      return
+    }
     forgetAudio()
     const job = { chunks: [] }
     active = job

@@ -52,3 +52,42 @@ test('discarding an imported voice clip during read skips decode and transcripti
   assert.equal(getElementById('voice-start').disabled,false)
   assert.equal(getElementById('voice-status').textContent,'Recording discarded.')
 })
+
+test('manual input refresh never records and retains missing selected input without fallback',async()=>{
+  const nodes=new Map(), listeners={}
+  function getElementById(id){
+    if(!nodes.has(id))nodes.set(id,{value:'',options:[],open:true,focus(){},
+      addEventListener(name,fn){(listeners[id]??={})[name]=[...(listeners[id]?.[name]??[]),fn]},
+      replaceChildren(...options){this.options=options;this.value=options[0]?.value||''},
+      add(option){this.options.push(option)}
+    })
+    return nodes.get(id)
+  }
+  const pending=[]
+  let permissions=0, recordings=0
+  vm.runInNewContext(source+'\nvoiceCapture()',{
+    document:{getElementById},
+    window:{skellWorkspace:{requestMicrophone(){permissions++}},MediaRecorder:()=>{},addEventListener(){}},
+    navigator:{mediaDevices:{getUserMedia(){recordings++},enumerateDevices(){return new Promise(resolve=>pending.push(resolve))}}},
+    Option:function(text,value){this.text=text;this.value=value}
+  })
+  const refresh=getElementById('voice-refresh').onclick, device=getElementById('voice-device')
+  assert.equal(typeof refresh,'function')
+  let updating=refresh()
+  pending.shift()([{kind:'audioinput',deviceId:'interface',label:'Interface'},{kind:'videoinput',deviceId:'camera',label:'Camera'}])
+  await updating
+  device.value='interface'
+  updating=refresh()
+  pending.shift()([{kind:'audioinput',deviceId:'laptop',label:'Laptop mic'}])
+  await updating
+  assert.equal(device.value,'interface')
+  assert.match(getElementById('voice-devices-status').textContent,/unavailable/i)
+  await getElementById('voice-start').onclick()
+  assert.equal(permissions,0);assert.equal(recordings,0)
+  updating=refresh()
+  getElementById('voice-note').open=false
+  for(const callback of listeners['voice-note'].toggle)callback()
+  pending.shift()([{kind:'audioinput',deviceId:'stale',label:'Stale'}])
+  await updating
+  assert.ok(!device.options.some(o=>o.value==='stale'))
+})

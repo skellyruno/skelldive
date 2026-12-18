@@ -16,7 +16,10 @@ const {spawn}=require('node:child_process'),path=require('node:path')
   assert.equal(await page.locator('#offline-files-panel').isVisible(),false)
   await page.addInitScript(()=>{
    let checks=0
-   window.skellWorkspace={onIntake(){},offlineFiles(){
+   window.testInputs=[{kind:'audioinput',deviceId:'interface',label:'Studio interface'}]
+   window.micRequests=0
+   navigator.mediaDevices.enumerateDevices=async()=>window.testInputs
+   window.skellWorkspace={onIntake(){},requestMicrophone(){window.micRequests++;return false},offlineFiles(){
     if(++checks===3)return Promise.reject(Error('fixture denied'))
     const present={engine:true,weights:true}
     return Promise.resolve({chat:present,voice:checks===1?{engine:true,weights:false}:present})
@@ -34,6 +37,21 @@ const {spawn}=require('node:child_process'),path=require('node:path')
   await button.click()
   await page.getByText('Bundled file check unavailable.',{exact:true}).waitFor()
   await page.getByText('Chat: not checked.',{exact:true}).waitFor()
+  await page.getByText('Record a local voice note',{exact:true}).click()
+  const input=page.getByLabel('Recording device')
+  await input.selectOption('interface')
+  await page.evaluate(()=>{window.testInputs=[{kind:'audioinput',deviceId:'other',label:'Other microphone'}]})
+  await page.getByRole('button',{name:'Refresh inputs'}).click()
+  await page.getByText(/Selected input unavailable/).waitFor()
+  assert.equal(await input.inputValue(),'interface')
+  await page.getByRole('button',{name:'Record microphone'}).click()
+  await page.getByText('Choose an available input before recording.').waitFor()
+  assert.equal(await page.evaluate(()=>window.micRequests),0)
+  await page.evaluate(()=>{window.testInputs=[{kind:'audioinput',deviceId:'interface',label:'Studio interface'}]})
+  await page.getByRole('button',{name:'Refresh inputs'}).click()
+  await page.getByText('Recording inputs updated.').waitFor()
+  assert.equal(await input.inputValue(),'interface')
+  assert.equal(await page.evaluate(()=>window.micRequests),0)
   assert.deepEqual(errors,[])
   assert.ok(posts.every(raw=>raw.kind==='ping'))
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))

@@ -40,3 +40,11 @@ Final combined rerun after the frame comparison change included CLI refocus test
 The original test totals above are historical. See [current verification and coverage](CONSOLIDATION.md) for this pass.
 
 The desktop preview uses the Electron packaging path in [DESKTOP.md](DESKTOP.md); the historical Zig launcher is not its Windows entry point. No original draft was removed.
+
+## Windows assembly checkpoint 8ed989c
+
+The portable build at 8ed989ceadf481a144d9113a64bec10bb88657a0 contains both offline models. SHA-256 cf10e5f627a24e887799b1d35695282f588b8a6cac6e8a6ded464a4b53f80412. The standalone archive checker found 998 entries and 86 x64 PE files. It verifies paths, architecture and hashes, not every runtime behavior. Re-run desktop/check_portable.py with the ZIP path and the full build revision.
+
+The Windows package compiles desktop/InspectControls.cs with the .NET Framework 4 x64 compiler, WindowsBase, UIAutomationClient, UIAutomationTypes and System.Web.Extensions. The runtime needs Windows .NET Framework 4.x. The packaged path calls this child with the reviewed handle and PID. The PowerShell fallback stays available for source checkouts without the compiled helper. Both paths require the old snapshot to remain current, exclude password fields and never invoke a control. The compiled walker uses cached UI Automation properties and limits traversal to 450 controls within the selected process.
+
+The [inventory](DRAFT_INVENTORY.md) is reproducible with desktop/audit_drafts.py and the original inner ZIP outside Git. Its counts are for navigation only. See [the capability ledger](UNIFIED_WORKFLOW.md) for active routes, original sources, limits and qualification tasks. Do not upload source archives, personal guides, recordings or user note stores.

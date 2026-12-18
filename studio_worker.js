@@ -34,6 +34,11 @@ async function preflightWave(file){
     header.getUint32(8,true)!==0x45564157)throw invalid()
  const declaredEnd=header.getUint32(4,true)+8
  if(declaredEnd<12||declaredEnd>file.size)throw invalid()
+ return declaredEnd
+}
+function readWaveEnvelope(file,end){
+ // The parser only reads inside the validated RIFF envelope. Do not copy trailing bytes.
+ return (end===file.size?file:file.slice(0,end)).arrayBuffer()
 }
 onmessage=async ({data})=>{
  try{
@@ -42,16 +47,15 @@ onmessage=async ({data})=>{
   if(!Array.isArray(files)||files.length!==(data.kind==='pair'?2:1)||files.some(f=>!(f instanceof File)||f.size>max||f.size<1))throw new Error('Choose valid files up to 128 MiB each.')
   if(data.kind==='pair'){
    if(files.some(f=>!/\.wav$/i.test(f.name)))throw new Error('Choose two WAV files.')
-   await Promise.all(files.map(preflightWave))
+   const ends=await Promise.all(files.map(preflightWave))
    importScripts('/studio.js')
-   const [a,b]=await Promise.all(files.map(f=>f.arrayBuffer()))
+   const [a,b]=await Promise.all(files.map((f,i)=>readWaveEnvelope(f,ends[i])))
    postMessage({report:wavePairReport(a,b)});return
   }
   const f=files[0],wav=/\.wav$/i.test(f.name),plugin=/\.vst3$/i.test(f.name)
   if(data.kind==='speech'&&!wav)throw new Error('Choose a WAV for speech boundaries.')
   if(!wav&&!plugin)throw new Error('Choose WAV or the Windows .vst3 binary.')
-  if(wav)await preflightWave(f)
-  const bytes=await f.arrayBuffer()
+  const bytes=wav?await readWaveEnvelope(f,await preflightWave(f)):await f.arrayBuffer()
   if(data.kind==='speech'){
    importScripts('/studio.js','/speech_boundary.js')
    postMessage({report:speechRegionReport(bytes)});return

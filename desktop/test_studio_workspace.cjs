@@ -36,7 +36,7 @@ function paddedPcm(){
   p.on('request',r=>{const u=new URL(r.url());if(u.origin!==new URL(url).origin||r.method()==='POST')outgoing.push(r.url())})
   await p.goto(url);await p.getByRole('button',{name:'Studio',exact:true}).click()
   await p.getByLabel('A · Reference WAV').setInputFiles({name:'A.wav',mimeType:'audio/wav',buffer:wave(1)})
-  await p.getByLabel('B · Candidate WAV').setInputFiles({name:'B.wav',mimeType:'audio/wav',buffer:wave(.5)})
+  await p.getByLabel('B · Candidate WAV').setInputFiles({name:'B.wav',mimeType:'audio/wav',buffer:Buffer.concat([wave(.5),Buffer.alloc(2048,0xff)])})
   await p.getByRole('button',{name:'Compare WAVs'}).click()
   await p.getByText(/Gain-matched residual RMS\s+−∞ dBFS/).waitFor()
   const save=p.getByRole('button',{name:'Save analysis report'})

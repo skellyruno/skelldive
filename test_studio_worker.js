@@ -12,8 +12,8 @@ function harness(){
    return {arrayBuffer:async()=>{
     headers.push([this.name,start,end])
     const h=new ArrayBuffer(end-start),v=new DataView(h)
-    if(this.name==='renamed.wav')return h
-    v.setUint32(0,0x46464952,true);v.setUint32(4,this.name==='truncated.wav'?200:24,true)
+    if(end!==12||this.name==='renamed.wav')return h
+    v.setUint32(0,0x46464952,true);v.setUint32(4,this.name==='truncated.wav'?200:this.name==='trailer.wav'?16:24,true)
     v.setUint32(8,0x45564157,true)
     return h
    }}
@@ -59,4 +59,14 @@ test('mislabeled WAVs and truncated RIFF lengths stop before any full read',asyn
  await h.run('pair','ref.wav','take.WAV')
  assert.deepEqual(h.reads,['ref.wav','take.WAV'])
  assert.equal(h.messages[3].report,'Pair 64')
+})
+
+test('WAV worker reads only the declared RIFF envelope, including in a pair',async()=>{
+ const h=harness()
+ await h.run('single','trailer.wav')
+ await h.run('speech','trailer.wav')
+ await h.run('pair','ref.wav','trailer.wav')
+ assert.deepEqual(h.reads,['ref.wav'])
+ assert.deepEqual(h.headers.filter(([, ,end])=>end>12),Array(3).fill(['trailer.wav',0,24]))
+ assert.deepEqual(h.messages.map(x=>x.report),['WAV 24','Speech 24','Pair 56'])
 })

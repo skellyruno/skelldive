@@ -1,8 +1,8 @@
 const test=require('node:test'),a=require('node:assert/strict')
-const {recommendWorkflow,recommendStudioPanel,WORKFLOW_TOOLS}=require('./unified_workflow')
+const {recommendWorkflow,recommendStudioPanel,recommendPracticeDestination,WORKFLOW_TOOLS}=require('./unified_workflow')
 test('one suggestion per request; Studio and Practice aren’t sent to an action route',()=>{
- for(const [q,id] of [['redact a screenshot','studio'],['mask private fields in a support log','studio'],['compare WAVs','studio'],['compare two screenshots','studio'],['combine draft templates','practice'],
-  ['list open windows','desktop'],['ask my local model','answer'],['Skell Master crackling','guides'],['open calculator','guides']]){
+ for(const [q,id] of [['redact a screenshot','studio'],['mask private fields in a support log','studio'],['compare WAVs','studio'],['compare two screenshots','studio'],['combine draft templates','practice'],['review workflow files from the drafts','practice'],
+  ['list open windows','desktop'],['ask my local model','answer'],['preview a transcript','practice'],['Skell Master crackling','guides'],['open calculator','guides']]){
   a.equal(recommendWorkflow(q).id,id)
  }
 })
@@ -19,4 +19,11 @@ test('opens a single review panel only for a specific Studio request',()=>{
  for(const q of ['help me with Studio','compare WAVs','redact and compare screenshots','list visible windows']){
   a.equal(recommendStudioPanel(q),null)
  }
+})
+
+test('Practice guidance distinguishes review files from transcript preview',()=>{
+ a.equal(recommendPracticeDestination('import draft workflow files').id,'board-library-title')
+ a.equal(recommendPracticeDestination('preview a voice transcript').id,'speech-review-panel')
+ a.equal(recommendPracticeDestination('practice a workflow'),null)
+ a.equal(recommendPracticeDestination('review both a voice transcript and draft workflow files'),null)
 })

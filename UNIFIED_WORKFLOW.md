@@ -4,7 +4,7 @@ Start in the floating bar or Workspace → Workflow. Describe the task, choose a
 
 ## Windows import update
 
-This section supersedes earlier status notes. No original project or personal file ships in the package. The checkpoint uses one Workspace and one bar. Chat never submits desktop instructions. Use **Chat locally** for a conversation or **Suggest a tool** for a task. The bar retains guide and reviewed command precedence. Unmatched requests use local chat. Use Workflow for follow-ups that might match a guide. The two windows share the last two completed chat pairs in memory. Clear chat, hide the bar or close Workspace to reset model context. Local AI remains available for a separately installed Ollama model.
+This section supersedes earlier status notes. No original project or personal file ships in the package. The checkpoint uses one Workspace and one bar. Chat never submits desktop instructions. Use **Chat locally** for a conversation or **Suggest a tool** for a task. The bar retains guide and reviewed command precedence. Unmatched requests use local chat. Use Workflow for follow-ups that might match a guide. The two windows share the last four completed chat pairs in memory. Clear chat, hide the bar or close Workspace to reset model context. Local AI remains available for a separately installed Ollama model.
 
 | Original source | Port and scope | Verification and outstanding limits |
 | --- | --- | --- |
@@ -93,4 +93,4 @@ See [draft compatibility](DRAFT_COMPATIBILITY.md), [privacy checks](SCREENSHOT_P
 
 Opensky app/hotkey.js and Freefall app/Sources/FreefallApp/ShortcutRecorder.swift inform desktop/hotkey.js and the Workspace shortcut recorder. Record and apply a two-modifier key. A failed replacement retains the previous registration. desktop/test_hotkey.js checks registration fallback. Physical shortcut delivery and collisions still need Windows validation.
 
-Freefall app/Sources/FreefallApp/HistoryView.swift informs recent requests in ui.js. The list is searchable, keeps 20 Workspace chat and guide prompts in memory and restores text only. Clear or closing Workspace removes history. The model sees its own shorter two-turn context. The optional notes store remains separate.
+Freefall app/Sources/FreefallApp/HistoryView.swift informs recent requests in ui.js. The list is searchable, keeps 20 Workspace chat and guide prompts in memory and restores text only. Clear or closing Workspace removes history. The model sees its own shorter four-turn context. The optional notes store remains separate.

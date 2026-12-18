@@ -37,7 +37,8 @@ async function run(){
       await page.locator('#flow-chat:enabled').waitFor({timeout:100000})
       const answer=await page.locator('#flow-answer').innerText()
       console.log('Reply',Date.now()-started,answer)
-      assert.match(answer,/Sam/i)
+      assert.match(answer,/\bSam\b/i)
+      if(q==='What is my name?')assert.doesNotMatch(answer,/\?/)
     }
     await task.fill('Tell me a story.')
     await task.press('Enter')

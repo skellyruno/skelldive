@@ -668,7 +668,7 @@ if(window.skellWorkspace?.chat){
    const line=document.createElement('p')
    line.textContent='You · '+q
    turns.append(line)
-   while(turns.childElementCount>3)turns.firstChild.remove()
+   while(turns.childElementCount>7)turns.firstChild.remove()
    localChat=chat.disabled=read.hidden=copy.hidden=reuse.hidden=true
    $('flow-conversation').hidden=stop.hidden=false
    task.value=''

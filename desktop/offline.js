@@ -19,7 +19,7 @@ function wave(samples){
 
 function prompt(turns,text){
   const part=(role,value)=>'<|im_start|>'+role+'\n'+value.replaceAll('<|','< |')+'<|im_end|>\n'
-  return part('system','You are SkellDive, a friendly local chat assistant. Answer the latest question directly. Use the previous conversation. Keep replies short. You cannot see or control the computer.')+
+  return part('system','You are SkellDive. Give one short, direct answer to the user. Remember facts the user shared. Do not invent actions or claim to see the screen.')+
     turns.map(([q,a])=>part('user',q.slice(0,500))+part('assistant',a.slice(0,600))).join('')+
     part('user',text)+'<|im_start|>assistant\n<think>\n\n</think>\n\n'
 }
@@ -75,7 +75,7 @@ function offline(dir){
         if(child?.exitCode===null)child.kill()
         const result=output.replace(/\s*\[end of text\]\s*$/,'').trim()
         if(error||!result)return resolve({error:error||(speech?'No speech recognized.':'No answer received.')})
-        if(!speech){turns.push([text,result]);if(turns.length>2)turns.shift()}
+        if(!speech){turns.push([text,result]);if(turns.length>4)turns.shift()}
         resolve({text:result})
       }
       const failed=()=>finish('Local inference failed. Check the extracted files and CPU support.')
@@ -106,7 +106,7 @@ function offline(dir){
       })
       server.on('error',failed)
       server.listen(pipe,()=>launch(['--color','off','--no-warmup','--no-display-prompt','-no-cnv','-n','192',
-        '-c','4096','--temp','0.25','--seed','42','-f',pipe]))
+        '-c','4096','--temp','0','--seed','42','-f',pipe]))
     })
   }
   return {run,cancel,check:()=>checkEngineFiles(dir),clear(){cancel();turns.length=0}}

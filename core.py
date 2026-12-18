@@ -42,6 +42,7 @@ class Index:
             weight = math.log1p(size / (1 + len(hits)))
             self.post[term] = tuple((i, tf * weight) for i, tf in hits)
         self._nearest = lru_cache(maxsize=128)(self._uncached_nearest)
+        self._single = lru_cache(maxsize=128)(self._uncached_single)
 
     @cached_property
     def _alphabet(self):
@@ -63,9 +64,19 @@ class Index:
         eligible = (candidate for candidate in self.post if low <= len(candidate) <= high)
         return next(iter(difflib.get_close_matches(term, eligible, 1, .79)), term)
 
+    def _uncached_single(self, term):
+        return tuple(i for i, _ in heapq.nlargest(
+            3, self.post.get(term, ()), key=lambda hit: hit[1]))
+
     def search(self, query):
+        terms = dict.fromkeys(tokens(query))
+        if len(terms) == 1:
+            term = next(iter(terms))
+            if term not in self.post and 5 <= len(term) <= 32 and term.startswith('sk'):
+                term = self._nearest(term)
+            return [self.docs[i] for i in self._single(term)] if term in self.post else []
         scores = {}
-        for term in dict.fromkeys(tokens(query)):
+        for term in terms:
             if term not in self.post and 5 <= len(term) <= 32 and term.startswith('sk'):
                 term = self._nearest(term)
             for i, weight in self.post.get(term, ()):

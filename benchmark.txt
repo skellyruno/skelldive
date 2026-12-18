@@ -9,3 +9,10 @@ Windows VST3: 5.646 → 4.924 us, 1.15x
 Skell Master crackling: 213.974 → 6.205 us, 34.48x
 Skellay: 107.894 → 3.299 us, 32.70x
 Windows VST3: 215.256 → 5.133 us, 41.94x
+
+Single-tag guide cache (Linux, synthetic corpus of 3,000 sections plus bundled guides):
+Warm median across four repeated single terms: 233.87 to 0.97 microseconds/query.
+Mixed exact workload on the same corpus: 354.93 to 302.04 microseconds/query.
+The warm case reuses at most three document indices per term (128 terms per
+index). These are in-process search measurements, not cold startup, model
+generation, Windows, or end-to-end UI latency.

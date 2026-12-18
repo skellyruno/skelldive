@@ -82,3 +82,16 @@ class IndexTests(unittest.TestCase):
                               word[:i] + 'x' + word[i+1:]):
                     with self.subTest(query=query):
                         self.assertEqual(index.search(query), legacy_search(index, query))
+
+    def test_single_guide_queries_preserve_ties_and_return_fresh_lists(self):
+        text = '\n'.join(f'# SkellForge chapter{i}\nchorus note{i}' for i in range(150))
+        index = Index(text)
+        for query in ('skellforge', 'skellforg', 'ChOrUs chorus', 'unmatched'):
+            with self.subTest(query=query):
+                first = index.search(query)
+                self.assertEqual(first, legacy_search(index, query))
+                first.clear()
+                self.assertEqual(index.search(query), legacy_search(index, query))
+        for i in range(150):
+            index.search(f'chapter{i}')
+        self.assertLessEqual(index._single.cache_info().currsize, 128)

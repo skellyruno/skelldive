@@ -57,7 +57,8 @@ function voiceCapture() {
   inputFile.onchange=()=>{
     const file=inputFile.files[0]
     inputFile.value=''
-    if(!file||active||decoding)return
+    if(!file)return
+    if(active){status.textContent='Stop or discard the recording before selecting a file.';return}
     if(!/\.(wav|webm)$/i.test(file.name)||!file.size||file.size>4194304){
       status.textContent='Choose a WAV or WebM up to 4 MiB.'
       return
@@ -110,7 +111,7 @@ function voiceCapture() {
   panel.hidden = false
 
   function forgetAudio() {
-    if (decoding) host.stopLocal()
+    if (decoding) {host.stopLocal();start.disabled=false}
     decoding = null
     transcribe.hidden = true
     transcribe.disabled = false

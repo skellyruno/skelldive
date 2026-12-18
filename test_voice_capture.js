@@ -91,3 +91,41 @@ test('manual input refresh never records and retains missing selected input with
   await updating
   assert.ok(!device.options.some(o=>o.value==='stale'))
 })
+
+test('selecting a new voice file during transcription discards the old result',async()=>{
+  let finishOld
+  const oldResult=new Promise(resolve=>{finishOld=resolve}), nodes=new Map()
+  const getElementById=id=>{
+    if(!nodes.has(id))nodes.set(id,{addEventListener(){},removeAttribute(){},pause(){},load(){},
+      focus(){},dispatchEvent(){},value:'',maxLength:2000})
+    return nodes.get(id)
+  }
+  let transcriptions=0,stops=0,nextUrl=0
+  const host={stopLocal(){stops++},transcribe(){
+    return ++transcriptions===1?oldResult:{text:'new result'}
+  }}
+  vm.runInNewContext(source+'\nvoiceCapture()',{
+    document:{getElementById}, window:{skellWorkspace:host,MediaRecorder:()=>{},addEventListener(){}},
+    navigator:{mediaDevices:{getUserMedia(){}}},
+    URL:{createObjectURL:()=> 'blob:'+ ++nextUrl,revokeObjectURL(){}},
+    OfflineAudioContext:class {decodeAudioData(){return {length:2,numberOfChannels:1,getChannelData:()=>Float32Array.of(0,.5)}}},
+    Event:class {}
+  })
+  const input=getElementById('voice-import'), transcribe=getElementById('voice-transcribe')
+  const select=name=>{
+    input.files=[{name,size:45,arrayBuffer:async()=>new ArrayBuffer(45)}]
+    input.onchange()
+  }
+  select('old.wav')
+  const first=transcribe.onclick()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(transcriptions,1)
+  select('replacement.wav')
+  assert.equal(stops,1)
+  assert.equal(getElementById('voice-start').disabled,false)
+  finishOld({text:'stale result'})
+  await first
+  assert.equal(getElementById('flow-task').value,'')
+  await transcribe.onclick()
+  assert.equal(getElementById('flow-task').value,'new result')
+})

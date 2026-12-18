@@ -2,6 +2,14 @@
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const {spawn}=require('node:child_process'),path=require('node:path')
+function voiceWave(){
+ const b=Buffer.alloc(32044)
+ for(const [offset,label] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[36,'data']])b.write(label,offset)
+ b.writeUInt32LE(b.length-8,4);b.writeUInt32LE(16,16)
+ b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(16000,24);b.writeUInt32LE(32000,28)
+ b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.writeUInt32LE(b.length-44,40)
+ return b
+}
 ;(async()=>{
  const proc=spawn(process.env.SKELLDIVE_DEV_PYTHON||'python3',['app.py','--test'],{cwd:path.resolve(__dirname,'..')})
  let browser
@@ -18,8 +26,13 @@ const {spawn}=require('node:child_process'),path=require('node:path')
    let checks=0
    window.testInputs=[{kind:'audioinput',deviceId:'interface',label:'Studio interface'}]
    window.micRequests=0
+   window.stopRequests=0
    navigator.mediaDevices.enumerateDevices=async()=>window.testInputs
-   window.skellWorkspace={onIntake(){},requestMicrophone(){window.micRequests++;return false},offlineFiles(){
+   window.skellWorkspace={onIntake(){},requestMicrophone(){window.micRequests++;return false},stopLocal(){window.stopRequests++},
+    transcribe(){
+      if(window.finishTranscript)return Promise.resolve({text:'replacement transcript'})
+      return new Promise(resolve=>{window.finishTranscript=resolve})
+    },offlineFiles(){
     if(++checks===3)return Promise.reject(Error('fixture denied'))
     const present={engine:true,weights:true}
     return Promise.resolve({chat:present,voice:checks===1?{engine:true,weights:false}:present})
@@ -52,6 +65,17 @@ const {spawn}=require('node:child_process'),path=require('node:path')
   await page.getByText('Recording inputs updated.').waitFor()
   assert.equal(await input.inputValue(),'interface')
   assert.equal(await page.evaluate(()=>window.micRequests),0)
+  const pick=page.locator('#voice-import'),transcribe=page.getByRole('button',{name:'Transcribe offline'})
+  const clip=name=>({name:name+'.wav',mimeType:'audio/wav',buffer:voiceWave()})
+  await pick.setInputFiles(clip('first'))
+  await transcribe.click()
+  await page.waitForFunction(()=>!!window.finishTranscript)
+  await pick.setInputFiles(clip('second'))
+  assert.equal(await page.evaluate(()=>window.stopRequests),1)
+  await page.evaluate(()=>window.finishTranscript({text:'stale transcript'}))
+  await transcribe.click()
+  await page.getByText(/Review the transcript above/).waitFor()
+  assert.equal(await page.getByLabel('What do you want to do?').inputValue(),'replacement transcript')
   assert.deepEqual(errors,[])
   assert.ok(posts.every(raw=>raw.kind==='ping'))
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))

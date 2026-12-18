@@ -37,14 +37,15 @@ onmessage=async ({data})=>{
    const [a,b]=await Promise.all(files.map(f=>f.arrayBuffer()))
    postMessage({report:wavePairReport(a,b)});return
   }
-  const f=files[0],bytes=await f.arrayBuffer()
+  const f=files[0],wav=/\.wav$/i.test(f.name),plugin=/\.vst3$/i.test(f.name)
+  if(data.kind==='speech'&&!wav)throw new Error('Choose a WAV for speech boundaries.')
+  if(!wav&&!plugin)throw new Error('Choose WAV or the Windows .vst3 binary.')
+  const bytes=await f.arrayBuffer()
   if(data.kind==='speech'){
-   if(!/\.wav$/i.test(f.name))throw new Error('Choose a WAV for speech boundaries.')
    importScripts('/studio.js','/speech_boundary.js')
    postMessage({report:speechRegionReport(bytes)});return
   }
-  if(/\.wav$/i.test(f.name)){importScripts('/studio.js');postMessage({report:waveReport(bytes)});return}
-  if(/\.vst3$/i.test(f.name)){importScripts('/vst_report.js');postMessage({report:await pluginReport(bytes)});return}
-  throw new Error('Choose WAV or the Windows .vst3 binary.')
+  if(wav){importScripts('/studio.js');postMessage({report:waveReport(bytes)});return}
+  importScripts('/vst_report.js');postMessage({report:await pluginReport(bytes)})
  }catch(e){postMessage({error:e instanceof RangeError?'Unexpected or incomplete file.':e.message||'File could not be read.'})}
 }

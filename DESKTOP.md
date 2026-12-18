@@ -50,3 +50,15 @@ python desktop/package_windows.py --check-inputs --electron ELECTRON_X64_ZIP --r
 ```
 
 It reports every missing, unreadable or mismatched pinned input in one pass. Use the recorded, independently verified runtime hash, not a hash copied from an unknown ZIP. A successful input check does not inspect Windows execution, launch models, or create a package. The normal assembly command also requires the exact commit and an unused output path and still runs the source and archive checks.
+
+### Recover pinned offline package inputs
+
+The publisher metadata for these public inputs matches the pins used by this draft. After retrieval, still verify the downloaded bytes with packaging preflight.
+
+| Input | Publisher source and recovery rule |
+| --- | --- |
+| llama.cpp b13415 Windows CPU x64 | [Official release](https://github.com/ggml-org/llama.cpp/releases/tag/b13415), asset `llama-b13415-bin-win-cpu-x64.zip`. GitHub's asset digest matches the recorded ZIP hash `88b4712f3c17cd609aa3da6d4a6e64dbf5e6feeb99fd37c801e082d7b1574bab`. Extract only the entries named by the engine pins and retain notices. |
+| Qwen3-0.6B Q8_0 | [Pinned publisher file](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/blob/23749fefcc72300e3a2ad315e1317431b06b590a/Qwen3-0.6B-Q8_0.gguf). Verify its bytes against the `chat.gguf` pin after renaming. |
+| Whisper base Q5_1 model | [Publisher file with matching SHA-256](https://huggingface.co/ggerganov/whisper.cpp/blob/0b364b566045a405be7225ee1e415a073e04da77/ggml-base-q5_1.bin). This publisher pointer is another revision with the same file digest, not a pin change. |
+
+The Whisper executable is a separate, locally built Windows x64 artifact; use the qualifying build's exact bytes or a toolchain that reproduces its digest. The pinned VC145 libraries also require the matching authorized redistributable inputs. Do not substitute a current binary or rewrite hashes to make preflight pass. The documented `2da40ec` packaged chat and sample transcription are historical evidence, not verification of the latest build or a physical microphone.

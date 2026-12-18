@@ -53,7 +53,7 @@ async function run(root, files, trial) {
   const pythonCost=()=>electron.evaluate(({app})=>app.skellCost?.()??null)
   const exit = new Promise(resolve => electron.process().once('exit', resolve))
   const metrics = () => electron.evaluate(({ app }) => app.getAppMetrics().map(p => ({
-    pid: p.pid, type: p.type, cpu: p.cpu, memory: p.memory
+    pid: p.pid, type: p.type, createdAtMs: p.creationTime, cpu: p.cpu, memory: p.memory
   })))
   let sampling = true
   const samples = []
@@ -151,12 +151,20 @@ async function run(root, files, trial) {
       })
     }
     stage = 'idle'
-    results.pythonIdleStart=await pythonCost()
-    const idleStart = await metrics()
+    const timedSample = async sample => {
+      const before = performance.now()
+      const value = await sample()
+      return { value, at: (before + performance.now()) / 2 }
+    }
+    const pythonStart = await timedSample(pythonCost)
+    const idleStart = await timedSample(metrics)
     await delay(idleMs)
-    const idleEnd = await metrics()
-    results.pythonIdleEnd=await pythonCost()
-    results.idle = { durationMs: idleMs, start: idleStart, end: idleEnd }
+    const idleEnd = await timedSample(metrics)
+    const pythonEnd = await timedSample(pythonCost)
+    results.pythonIdleStart = pythonStart.value
+    results.pythonIdleEnd = pythonEnd.value
+    results.idle = { durationMs: idleEnd.at - idleStart.at, pythonDurationMs: pythonEnd.at - pythonStart.at,
+      start: idleStart.value, end: idleEnd.value }
     stage = 'exit'
     results.quitMs = await measure(async () => {
       await bar.locator('#quit').click()

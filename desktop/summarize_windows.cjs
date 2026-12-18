@@ -41,7 +41,13 @@ for (const path of paths) {
     ['Sampled Electron CPU, WAV stage (core-ms)', r=>stageCPU(r,'wav')],
     ['Electron idle CPU (% of one core)', elapsedCPU]
   ]
-  if(!workspaceFirst&&runs.every(r=>r.lifecycle?.workspace?.length===2&&r.pythonAfterGuide?.index&&r.pythonIdleEnd?.workingBytes)){
+  const hasTrace=r=>[r.lifecycle?.spawnMs,r.lifecycle?.readyMs,r.lifecycle?.stopMs,
+    r.lifecycle?.workspace?.[0]?.constructMs,r.lifecycle?.workspace?.[0]?.loadMs,
+    r.lifecycle?.workspace?.[1]?.loadMs,r.pythonAfterGuide?.index?.wallMs,
+    r.pythonAfterGuide?.index?.cpuMs,r.pythonIdleEnd?.workingBytes,r.pythonIdleEnd?.peakBytes,
+    r.pythonIdleEnd?.cpuMs,r.pythonIdleStart?.cpuMs].every(x=>Number.isFinite(x)&&x>=0)
+    && r.idle?.durationMs>0 && r.pythonIdleEnd.cpuMs>=r.pythonIdleStart.cpuMs
+  if(scenario==='guide-first'&&runs.every(hasTrace)){
     metrics.push(
       ['Python process spawned (ms)', r=>r.lifecycle.spawnMs],
       ['Python ready including spawn (ms)', r=>r.lifecycle.readyMs],
@@ -54,6 +60,8 @@ for (const path of paths) {
       ['Python peak working set (MiB)',r=>r.pythonIdleEnd.peakBytes/1048576],
       ['Python idle working set (MiB)',r=>r.pythonIdleEnd.workingBytes/1048576],
       ['Python idle CPU (% of one core)',r=>100*(r.pythonIdleEnd.cpuMs-r.pythonIdleStart.cpuMs)/r.idle.durationMs])
+  } else if(scenario==='guide-first'&&runs.some(r=>r.lifecycle||r.pythonIdleEnd||r.pythonAfterGuide)) {
+    console.error('Python lifecycle metrics omitted: one or more trials are incomplete.')
   }
   const runLabel = scenario === 'workspace-first' ? ' workspace-first runs' : ' runs'
   console.log('\n'+revision+' ('+runs.length+runLabel+'), median / p95')

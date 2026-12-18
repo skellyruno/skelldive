@@ -191,12 +191,18 @@ class Session:
 
     @property
     def index(self):
+        # Existing searches use the last complete snapshot while the next one
+        # builds. Cold readers still serialize behind the first index creation.
+        ready = self._index
+        if ready is not None:
+            return ready
         with self._index_lock:
             if self._index is None:
                 start, cpu = time.perf_counter(), time.process_time()
-                self._index = load()
+                built = load()
                 self.index_cost = {'wallMs': (time.perf_counter()-start)*1000,
                                    'cpuMs': (time.process_time()-cpu)*1000}
+                self._index = built
             return self._index
 
     def reload_guides(self):

@@ -95,3 +95,36 @@ class IndexTests(unittest.TestCase):
         for i in range(150):
             index.search(f'chapter{i}')
         self.assertLessEqual(index._single.cache_info().currsize, 128)
+
+    def test_search_uses_last_complete_index_during_reload(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        from unittest.mock import patch
+        from core import Session
+        rebuilding, finish = Event(), Event()
+        old = Index('# Archive\nneedle old')
+        new = Index('# Current\nneedle new')
+        session = Session()
+        with patch('core.load', return_value=old):
+            self.assertEqual(session.guides('needle')['hits'], old.docs)
+
+        def load_new():
+            rebuilding.set()
+            if not finish.wait(3):
+                raise TimeoutError('test never released the rebuild')
+            return new
+
+        with patch('core.load', side_effect=load_new), ThreadPoolExecutor(2) as pool:
+            reload = pool.submit(session.reload_guides)
+            self.assertTrue(rebuilding.wait(2))
+            try:
+                search = pool.submit(session.guides, 'needle')
+                self.assertEqual(search.result(timeout=.5)['hits'], old.docs)
+            finally:
+                finish.set()
+            self.assertEqual(reload.result(timeout=2), {'text': '1 sections indexed.'})
+        self.assertEqual(session.guides('needle')['hits'], new.docs)
+        with patch('core.load', side_effect=ValueError('malformed source')):
+            with self.assertRaises(ValueError):
+                session.reload_guides()
+        self.assertEqual(session.guides('needle')['hits'], new.docs)

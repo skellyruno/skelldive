@@ -1,3 +1,21 @@
+// decodeAudioData resamples but keeps the file's channels. Preserve speech on either side.
+function voiceNotePcm16(audio) {
+  const first = audio.getChannelData(0)
+  const pcm = new Int16Array(first.length)
+  const sample16 = x => Math.max(-32768, Math.min(32767, Math.round(x * 32768)))
+  if (audio.numberOfChannels === 1) {
+    for (let i = 0; i < pcm.length; i++) pcm[i] = sample16(first[i])
+    return pcm
+  }
+  const channels = Array.from({length: audio.numberOfChannels}, (_, i) => audio.getChannelData(i))
+  for (let i = 0; i < pcm.length; i++) {
+    let sum = 0
+    for (const channel of channels) sum += channel[i]
+    pcm[i] = sample16(sum / channels.length)
+  }
+  return pcm
+}
+
 /* The desktop host grants a short, audio-only permission after Record. */
 function voiceCapture() {
   const panel = document.getElementById('voice-note')
@@ -53,7 +71,7 @@ function voiceCapture() {
       const audio = await context.decodeAudioData(bytes)
       if (url !== source) return
       if(audio.length>352000){status.textContent='Choose a clip up to 20 seconds.';return}
-      const pcm = Int16Array.from(audio.getChannelData(0), x => Math.max(-32768, Math.min(32767, Math.round(x * 32768))))
+      const pcm = voiceNotePcm16(audio)
       const result = await host.transcribe(pcm)
       if (url !== source) return
       if (result.error) { status.textContent = result.error; return }

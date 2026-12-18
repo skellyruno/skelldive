@@ -271,7 +271,7 @@ function renderBoardTemplates(){
 $('board-template-filter').oninput=renderBoardTemplates
 async function loadBoardTemplates(kind='templates-list', data={}){
  if(templateBusy)return
- const mine=++templateGeneration
+ const mine=++templateGeneration, reviewAtRequest=legacyGeneration
  if(kind!=='templates-list'){templateBusy=true;templateButtons()}
  try{
   const result=await (await post({kind,...data})).json()
@@ -283,7 +283,7 @@ async function loadBoardTemplates(kind='templates-list', data={}){
   if(kind==='templates-delete')$('boardStatus').textContent='Template deleted.'
   if(kind==='templates-import'){
    const {added,duplicates,conflicts}=result.batch
-   $('legacy-status').textContent='Reviewed the compatible batch. Unsupported entries stay in the original file.'
+   if(reviewAtRequest===legacyGeneration)$('legacy-status').textContent='Reviewed the compatible batch. Unsupported entries stay in the original file.'
    $('boardStatus').textContent=added+' saved · '+duplicates+' already present · '+conflicts+' name conflict(s). Nothing was run or overwritten.'
   }
  }catch(e){if(mine===templateGeneration&&tab===2)$('boardStatus').textContent=e.message||'Local templates unavailable.'}

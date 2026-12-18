@@ -45,9 +45,54 @@ const path=require('node:path')
    await p.getByRole('button',{name:'Knowledge',exact:true}).click()
    await p.getByRole('button',{name:'Studio',exact:true}).click()
    assert.equal(await p.locator('#privacy-canvas').isVisible(),false)
+   const screenshot={name:'original.png',mimeType:'image/png',buffer:Buffer.from(input,'base64')}
+   // Hold the PNG header read so collapsing the tool races against pending input.
+   await p.evaluate(()=>{
+     const read=Blob.prototype.arrayBuffer
+     const decode=window.createImageBitmap
+     window.redactionDecodes=0
+     Blob.prototype.arrayBuffer=function(){
+       if(this.size!==33)return read.call(this)
+       Blob.prototype.arrayBuffer=read
+       return new Promise(resolve=>{window.releasePngHeader=async()=>{resolve(await read.call(this))}})
+     }
+     window.createImageBitmap=(...args)=>{window.redactionDecodes++;return decode(...args)}
+   })
+   await p.getByLabel('Choose screenshot').setInputFiles(screenshot)
+   await p.waitForFunction(()=>!!window.releasePngHeader)
+   await p.getByText('Redact a support screenshot',{exact:true}).click()
+   await p.waitForFunction(()=>!document.querySelector('#privacy-panel').open)
+   await p.evaluate(async()=>{await window.releasePngHeader();await new Promise(requestAnimationFrame)})
+   assert.equal(await p.evaluate(()=>window.redactionDecodes),0,'abandoned source never reaches PNG decode')
+   await p.getByText('Redact a support screenshot',{exact:true}).click()
+   assert.equal(await p.locator('#privacy-file').evaluate(el=>el.files.length),0)
+   assert.equal(await p.locator('#privacy-canvas').isVisible(),false)
+   assert.equal(await p.locator('#privacy-save').isDisabled(),true)
+   await p.getByLabel('Choose screenshot').setInputFiles(screenshot)
+   await p.getByText(/100 × 60/).waitFor()
+   await p.locator('#privacy-x').fill('20');await p.locator('#privacy-y').fill('15')
+   await p.locator('#privacy-width').fill('10');await p.locator('#privacy-height').fill('12')
+   await p.getByRole('button',{name:'Black out region'}).click()
+   await p.evaluate(()=>{
+     const encode=HTMLCanvasElement.prototype.toBlob
+     HTMLCanvasElement.prototype.toBlob=function(callback,type){
+       HTMLCanvasElement.prototype.toBlob=encode
+       window.finishPngExport=()=>callback(new Blob(['finished'],{type}))
+     }
+     const create=URL.createObjectURL
+     window.lateExports=0
+     URL.createObjectURL=(...args)=>{window.lateExports++;return create(...args)}
+   })
+   await p.getByRole('button',{name:'Save redacted PNG'}).click()
+   await p.waitForFunction(()=>!!window.finishPngExport)
+   await p.getByText('Redact a support screenshot',{exact:true}).click()
+   await p.waitForFunction(()=>document.querySelector('#privacy-canvas').hidden)
+   assert.equal(await p.evaluate(()=>{window.finishPngExport();return window.lateExports}),0)
+   await p.getByText('Redact a support screenshot',{exact:true}).click()
+   await p.getByText('No screenshot selected.',{exact:true}).waitFor()
    assert.ok(posts.every(raw=>JSON.parse(raw).kind==='ping'))
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
    assert.deepEqual(errors,[])
-   console.log('Chromium passed: real local PNG export, exact opaque blackout and unchanged surrounding pixels, undo, clear-on-leave, no upload.')
+   console.log('Chromium passed: real local PNG export, exact opaque blackout and unchanged surrounding pixels, undo, clear on collapse or navigation, stale decode skipped, no upload.')
  }finally{await browser?.close();proc.kill()}
 })().catch(e=>{console.error(e);process.exitCode=1})

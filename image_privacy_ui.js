@@ -1,5 +1,6 @@
 (()=>{
  const by=id=>document.getElementById(id)
+ const panel=by('privacy-panel')
  const canvas=by('privacy-canvas'), ctx=canvas.getContext('2d')
  if(!ctx)return
  let image=null, boxes=[], start=null, preview=null, inputVersion=0, exporting=false
@@ -46,6 +47,7 @@
    forgetOcr();inputVersion++;image?.close();image=null;boxes=[];start=null;preview=null;exporting=false
    canvas.width=1;canvas.height=1;canvas.hidden=true;edit.hidden=true;file.value=''
    for(const c of coords)c.value=''
+   save.disabled=undo.disabled=true
    status.textContent='No screenshot selected.'
  }
  function display(){
@@ -71,8 +73,9 @@
   try{
    if(f.size>20*1024*1024)throw Error('Choose a screenshot no larger than 20 MiB.')
    const header=pngDimensions(await f.slice(0,33).arrayBuffer())
+   if(current!==inputVersion||!panel.open)return
    const decoded=await createImageBitmap(f)
-   if(current!==inputVersion){decoded.close();return}
+   if(current!==inputVersion||!panel.open){decoded.close();return}
    if(decoded.width!==header.width||decoded.height!==header.height){decoded.close();throw Error('PNG dimensions changed during decode.')}
    image=decoded
    const scale=Math.min(1,960/image.width,720/image.height)
@@ -119,7 +122,7 @@
    c.putImageData(pixels,0,0)
    out.toBlob(blob=>{
     out.width=out.height=1
-    if(current!==inputVersion)return
+    if(current!==inputVersion||!panel.open)return
     exporting=false;display()
     if(!blob){status.textContent='Could not encode the redacted copy.';return}
     const url=URL.createObjectURL(blob), link=document.createElement('a')
@@ -129,6 +132,7 @@
    },'image/png')
   }catch{out.width=out.height=1;exporting=false;display();status.textContent='Redaction failed; no copy was downloaded.'}
  }
+ panel.addEventListener('toggle',()=>{if(!panel.open)empty()})
  window.clearSkellImagePrivacy=empty
 })()
 

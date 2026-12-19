@@ -127,6 +127,29 @@ function makeWave(){
   assert.equal(await p.locator('#speech-review-panel').evaluate(el=>el.open),true)
   assert.equal(await p.locator('#speech-text').inputValue(),'')
   assert.ok(posts.slice(before).every(raw=>['templates-list','ping','templates-import'].includes(JSON.parse(raw).kind)))
+  // The first save may complete after the user has started the next draft.
+  await p.getByRole('button',{name:'Practice',exact:true}).click()
+  let finishSave,saveStarted
+  const saving=new Promise(resolve=>{saveStarted=resolve})
+  await p.route('**/*',async route=>{
+   if(route.request().postDataJSON()?.kind!=='templates-save'){await route.continue();return}
+   await new Promise(resolve=>{finishSave=resolve;saveStarted()})
+   await route.fulfill({json:{items:[{id:'first',name:'First review',source:'click Star'}]}})
+  })
+  const name=p.getByLabel('Template name')
+  await request.fill('click Star')
+  await name.fill('First review')
+  await p.getByRole('button',{name:'Save template',exact:true}).click()
+  await saving
+  await request.fill('click Color')
+  await name.fill('Next review')
+  await p.getByRole('button',{name:'Prepare board run'}).click()
+  finishSave()
+  await p.locator('#boardSaved option').filter({hasText:'First review'}).waitFor({state:'attached'})
+  assert.equal(await name.inputValue(),'Next review')
+  assert.equal(await request.inputValue(),'click Color')
+  await p.getByText('1 steps ready for local simulation.',{exact:true}).waitFor()
+  await p.unroute('**/*')
   await p.getByRole('button',{name:'Studio',exact:true}).click()
   assert.equal(await p.locator('#legacy-pick option').count(),1)
   await p.getByLabel('A · Reference WAV').setInputFiles({name:'regions.wav',mimeType:'audio/wav',buffer:makeWave()})

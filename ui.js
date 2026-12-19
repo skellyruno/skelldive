@@ -364,7 +364,7 @@ function renderBoardTemplates(){
 $('board-template-filter').oninput=renderBoardTemplates
 async function loadBoardTemplates(kind='templates-list', data={}){
  if(templateBusy)return
- const mine=++templateGeneration, reviewAtRequest=legacyGeneration
+ const mine=++templateGeneration, reviewAtRequest=legacyGeneration, viewAtRequest=generation
  if(kind!=='templates-list'){templateBusy=true;templateButtons()}
  try{
   const result=await (await post({kind,...data})).json()
@@ -372,14 +372,18 @@ async function loadBoardTemplates(kind='templates-list', data={}){
   if(result.error||!Array.isArray(result.items))throw Error(result.error||'Local templates unavailable.')
   boardTemplates=result.items
   renderBoardTemplates()
-  if(kind==='templates-save'){$('boardSaveName').value='';$('boardStatus').textContent='Template saved locally. No entered values were saved.'}
+  if(kind==='templates-save'){
+   if(viewAtRequest!==generation||$('boardSaveName').value!==data.name||field.value!==data.source)return
+   $('boardSaveName').value=''
+   $('boardStatus').textContent='Template saved locally. No entered values were saved.'
+  }
   if(kind==='templates-delete')$('boardStatus').textContent='Template deleted.'
   if(kind==='templates-import'){
    const {added,duplicates,conflicts}=result.batch
    if(reviewAtRequest===legacyGeneration)$('legacy-status').textContent='Reviewed the compatible batch. Unsupported entries stay in the original file.'
    $('boardStatus').textContent=added+' saved · '+duplicates+' already present · '+conflicts+' name conflict(s). Nothing was run or overwritten.'
   }
- }catch(e){if(mine===templateGeneration&&tab===2)$('boardStatus').textContent=e.message||'Local templates unavailable.'}
+ }catch(e){if(mine===templateGeneration&&tab===2&&viewAtRequest===generation&&(kind!=='templates-save'||($('boardSaveName').value===data.name&&field.value===data.source)))$('boardStatus').textContent=e.message||'Local templates unavailable.'}
  finally{if(kind!=='templates-list')templateBusy=false;templateButtons()}
 }
 $('legacy-save-ready').onclick=()=>{

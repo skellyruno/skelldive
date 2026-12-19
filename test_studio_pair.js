@@ -56,3 +56,14 @@ test('an early one-sided sample or later mismatch cannot be skipped',()=>{
  }
  a.throws(()=>compareWaves(zerosFirst,wav([0,0,0.125,-0.25,Infinity])),/non-finite/)
 })
+
+test('audible stereo tail is measured independently of an exact shared match',()=>{
+ const aWav=wav([.25,-.25],{channels:2})
+ const bWav=wav([.25,-.25,0,.5],{channels:2})
+ const result=compareWaves(aWav,bWav)
+ a.equal(result.matchedDifferenceRms,0)
+ a.deepEqual(result.tail,{side:'B',frames:1,seconds:1/48000,peak:.5,rms:Math.sqrt(.125)})
+ a.equal(compareWaves(bWav,aWav).tail.side,'A')
+ a.equal(compareWaves(aWav,aWav).tail,null)
+ a.throws(()=>compareWaves(aWav,wav([.25,-.25,0,Infinity],{channels:2})),/non-finite/)
+})

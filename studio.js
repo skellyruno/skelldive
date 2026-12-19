@@ -129,7 +129,22 @@ function compareWaves(aBytes, bBytes) {
       matchedDiff+=delta*delta
     }
   }
-  return {rate:a.rate,channels:a.channels,frames,framesA:a.frames,framesB:b.frames,peakA,peakB,
+  let tail=null
+  if(a.frames!==b.frames){
+    const longer=a.frames>b.frames?a:b
+    const extraFrames=longer.frames-frames
+    const extraValues=extraFrames*longer.channels
+    let tailPeak=0,tailEnergy=0
+    for(let i=0,p=longer.data+values*longer.sampleBytes;i<extraValues;i++,p+=longer.sampleBytes){
+      const sample=longer.read(p)
+      if(longer.float&&!Number.isFinite(sample))throw Error('WAV contains non-finite samples.')
+      tailPeak=Math.max(tailPeak,Math.abs(sample))
+      tailEnergy+=sample*sample
+    }
+    tail={side:longer===a?'A':'B',frames:extraFrames,seconds:extraFrames/a.rate,
+      peak:tailPeak,rms:Math.sqrt(tailEnergy/extraValues)}
+  }
+  return {rate:a.rate,channels:a.channels,frames,framesA:a.frames,framesB:b.frames,peakA,peakB,tail,
     rmsA:Math.sqrt(aa/values),rmsB:Math.sqrt(bb/values),differenceRms:Math.sqrt(diff/values),
     matchedDifferenceRms:matchedDiff===null?null:Math.sqrt(matchedDiff/values),
     gainToB:gain,similarity:aa&&bb?Math.max(-1,Math.min(1,ab/Math.sqrt(aa*bb))):null}
@@ -148,7 +163,9 @@ function wavePairReport(a,b){
     'RMS gain to match B to A  '+(w.gainToB===null?'—':signed(20*Math.log10(w.gainToB))),
     'Gain-matched residual RMS  '+db(w.matchedDifferenceRms),
     'Signed waveform similarity  '+(w.similarity===null?'—':w.similarity.toFixed(4)),
-    ...(w.framesA!==w.framesB?['Different lengths: compared the shared prefix only.']:[]),
+    ...(w.tail?['Different lengths: compared the shared prefix only.',
+      w.tail.side+' unmatched tail  '+w.tail.frames.toLocaleString('en-US')+' frames · '+w.tail.seconds.toFixed(3)+' s',
+      'Unmatched tail sample peak / RMS  '+db(w.tail.peak)+' / '+db(w.tail.rms)]:[]),
     'Export the same take from the same start point. No delay alignment, LUFS, or true-peak measurement.'
   ].join('\n')
 }

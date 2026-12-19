@@ -3,7 +3,7 @@ if(token)sessionStorage.setItem('dive',token)
 history.replaceState(null,'','/')
 const contextWindow=new ContextWindow()
 const clearVoice=voiceCapture()
-let tab=5, generation=0, request, currentReview, reviewTimer, studioJob, studioResultKind, generationJob
+let tab=5, generation=0, request, currentReview, reviewTimer, studioJob, studioTimer, studioResultKind, generationJob
 const tabs=[
  ['SKELL KNOWLEDGE','What are you working on?','Search the bundled Skelly guides and your local notes. Choose Local AI for a generated answer.','Search','Try “Skell Master crackling”',['Skell Master crackling','Skell Preset','SkellForge','Windows VST3 release','reload']],
  ['DESKTOP AGENT','Inspect your workspace','List windows, then choose Inspect or Review focus. Typed commands still work. Screen modes send frames to your local Ollama vision model. Voice also needs local Whisper. Live runs require console approval.','Review','Enter a command or screen task',['windows','apps','open VST3','open notepad','open calculator','shortcuts','support report']],
@@ -449,6 +449,7 @@ function clearStudioInputs(){
  window.clearSkellImagePrivacy?.();window.clearSkellStillComparison?.();clearSupportText()
 }
 function stopStudio(){
+ clearTimeout(studioTimer);studioTimer=null
  if(studioJob){studioJob.terminate();studioJob=null}
  $('studio-cancel').hidden=true
 }
@@ -482,6 +483,10 @@ function runStudio(kind,files){
   }
   worker.onmessage=({data})=>done(data.error||data.report,!data.error,data.regionsCsv,data.regionsCapped)
   worker.onerror=()=>done('The local analysis worker stopped unexpectedly.')
+  worker.onmessageerror=()=>done('Could not read the local analysis result.')
+  studioTimer=setTimeout(()=>done(kind==='pair'||kind==='speech'
+    ?'Analysis took too long. Your WAV selections are still here; you can retry.'
+    :'Analysis took too long. Select the file again to retry.'),30000)
   worker.postMessage({kind,files})
  }catch{current.textContent='Local analysis is unavailable in this browser.';stopStudio();$('status').textContent='● LOCAL'}
 }

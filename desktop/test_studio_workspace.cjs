@@ -99,6 +99,31 @@ function paddedPcm(){
   await p.getByRole('button',{name:'Find regions in A'}).click()
   await p.getByText(/No sustained active region detected/).waitFor()
   assert.equal(await markers.count(),0)
+  // A nonresponsive worker must not keep the workspace busy or publish late results.
+  await p.evaluate(()=>{
+   const WorkerClass=window.Worker, later=window.setTimeout
+   window.Worker=class {
+    postMessage(){window.lateStudioResult=()=>this.onmessage({data:{report:'Unexpected late result'}})}
+    terminate(){window.studioWorkerStopped=true}
+   }
+   window.setTimeout=(fn,ms,...args)=>{
+    if(ms===30000)window.fireStudioTimeout=fn
+    return later(fn,ms,...args)
+   }
+   window.restoreStudioWorker=()=>{window.Worker=WorkerClass;window.setTimeout=later}
+  })
+  const speech=p.getByRole('button',{name:'Find regions in A'})
+  await speech.click()
+  await p.evaluate(()=>window.fireStudioTimeout())
+  await p.getByText('Analysis took too long. Your WAV selections are still here; you can retry.').waitFor()
+  assert.equal(await p.locator('#studio-cancel').isVisible(),false)
+  assert.equal(await p.locator('#studio-a').evaluate(el=>el.files.length),1)
+  assert.equal(await p.evaluate(()=>window.studioWorkerStopped),true)
+  await p.evaluate(()=>{window.lateStudioResult();window.restoreStudioWorker()})
+  assert.equal(await p.getByText('Unexpected late result').count(),0)
+  assert.equal(await save.count(),0)
+  await speech.click()
+  await p.getByText(/No sustained active region detected/).waitFor()
   const support=p.getByText('Redact support text',{exact:true})
   await support.click()
   const source=p.locator('#privacy-text'), exact=p.locator('#privacy-exact'), reviewed=p.locator('#privacy-text-output')

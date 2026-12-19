@@ -24,3 +24,5 @@ The WAV worker validates both RIFF envelopes before starting A/B reads. When a f
 
 
 The single WAV/VST3 picker is visible and keyboard-focusable. Choosing a supported file starts the local check. A/B and speech use explicit buttons: missing files focus the requested picker, and invalid RIFF preflight in A/B identifies the side without including its filename. Tests use local synthetic WAVs only.
+
+WAV, speech-region and static VST3 analysis stop after 30 seconds if a worker does not answer. No late result can be saved. The A/B selections stay available for retry; reopen the single-file picker to retry a WAV or binary analyzed on selection.

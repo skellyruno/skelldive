@@ -120,3 +120,5 @@ A pending Practice template save updates the saved list without clearing a newer
 Draft 1/3 import review now explains skipped files and workflow rows by position, with up to 20 safe reasons. It never displays skipped names, paths or command text, and clears the reasons when a batch is replaced or Practice closes. Combining and saving still include only compatible workflows.
 
 Draft 2 OpenSkydive `Sources/OpenSkydive/SpeechIntent.swift` (SHA-256 `59298912a10fafc9fa644ba927ef6198dfae3c32119b02e0462e2370a47bbb9e`) supplies exact short follow-ups such as “again” and “the other one.” Practice can simulate a prior turn without accessing real conversation history. Addressed mode still requires the full address; no microphone, action or model runs from this preview.
+
+The Draft 4-inspired screenshot comparison now supports an explicit local JSON report: tolerance, selected rectangle, counts, change bounds, and possible-caret hint. It contains no screenshot bytes or filenames. Changing inputs, canceling, or leaving the panel invalidates the export. It reports visible differences only, not task success.

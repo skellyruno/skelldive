@@ -142,8 +142,9 @@
  if(!before||!after||!noise)return
  const button=by('still-compare'),status=by('still-status'),region=by('still-region')
  const keys=['x','y','width','height'],boxInputs=keys.map(k=>by('still-'+k))
- let worker=null,timer=null
- const cancel=by('still-cancel')
+ let worker=null,timer=null,report=null
+ const cancel=by('still-cancel'),save=by('still-save')
+ function clearReport(){report=null;save.hidden=true}
  function stop(){
   if(worker)worker.terminate()
   worker=null;clearTimeout(timer);timer=null
@@ -151,7 +152,7 @@
   button.disabled=!before.files.length||!after.files.length
  }
  function update(){
-  stop()
+  stop();clearReport()
   status.textContent=button.disabled?'Choose two screenshots.':'Ready to compare.'
  }
  function setRegion(){by('still-region-inputs').hidden=!region.checked;update()}
@@ -168,8 +169,15 @@
  cancel.onclick=()=>finish('Comparison canceled. Both screenshots remain selected.')
  by('still-panel').addEventListener('toggle',e=>{if(!e.target.open)clear()})
  window.clearSkellStillComparison=clear
+ save.onclick=()=>{
+  if(!report||!by('still-panel').open)return
+  const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)+'\n'],{type:'application/json'}))
+  const link=document.createElement('a')
+  link.href=url;link.download='SkellDive-pixel-comparison.json';link.click()
+  setTimeout(()=>URL.revokeObjectURL(url),3000)
+ }
  button.onclick=()=>{
-  stop()
+  stop();clearReport()
   if(button.disabled)return
   let job
   try{job=new Worker('/studio_worker.js')}
@@ -182,6 +190,9 @@
    if(worker!==job)return
    if(data.error){finish(data.error);return}
    const {count,total,bounds,possibleCaret}=data.report
+   report={schema:1,threshold,selection:box,changedPixels:count,comparedPixels:total,
+    changeBounds:bounds,possibleCaret,scope:'Selected PNG pixels only; not action verification'}
+   save.hidden=false
    finish(count?`${count.toLocaleString()} of ${total.toLocaleString()} pixels changed (${(100*count/total).toFixed(2)}%)${box?' in the selected region':''}. Changed region: x ${bounds.x}, y ${bounds.y}, ${bounds.width} × ${bounds.height}.${possibleCaret?' The change may be a text caret; all pixels are included.':''}`:
     (threshold?'No changes above the selected tolerance.':'No pixel changes found.'))
   }

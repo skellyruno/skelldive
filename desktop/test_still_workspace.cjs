@@ -1,6 +1,6 @@
 /* Browser roundtrip on synthetic PNGs; requires Playwright and Chromium. */
 const {chromium}=require('playwright'),assert=require('node:assert/strict')
-const {spawn}=require('node:child_process'),path=require('node:path')
+const {spawn}=require('node:child_process'),path=require('node:path'),fs=require('node:fs/promises')
 ;(async()=>{
  const proc=spawn(process.env.SKELLDIVE_DEV_PYTHON||'python3',['app.py','--no-browser'],{cwd:path.resolve(__dirname,'..')})
  let browser
@@ -28,7 +28,16 @@ const {spawn}=require('node:child_process'),path=require('node:path')
   await a.setInputFiles(file(0));await b.setInputFiles(file(1))
   await compare.click()
   await p.getByText('6 of 200 pixels changed (3.00%). Changed region: x 2, y 4, 3 × 2.').waitFor()
+  const save=p.getByRole('button',{name:'Save pixel comparison'})
+  const [download]=await Promise.all([p.waitForEvent('download'),save.click()])
+  assert.equal(download.suggestedFilename(),'SkellDive-pixel-comparison.json')
+  assert.deepEqual(JSON.parse(await fs.readFile(await download.path(),'utf8')),{
+   schema:1,threshold:12,selection:null,changedPixels:6,comparedPixels:200,
+   changeBounds:{x:2,y:4,width:3,height:2},possibleCaret:false,
+   scope:'Selected PNG pixels only; not action verification'
+  })
   await p.getByLabel(/Ignore small color differences/).uncheck()
+  assert.equal(await save.count(),0)
   await compare.click()
   await p.getByText('7 of 200 pixels changed (3.50%). Changed region: x 0, y 0, 5 × 6.').waitFor()
   const region=p.getByLabel('Compare only a region')
@@ -53,6 +62,7 @@ const {spawn}=require('node:child_process'),path=require('node:path')
   await p.getByRole('button',{name:'Cancel comparison'}).click()
   assert.equal(await compare.isEnabled(),true)
   await p.getByText('Comparison canceled. Both screenshots remain selected.').waitFor()
+  assert.equal(await save.count(),0)
   await p.unroute(workerRoute)
   await b.setInputFiles(file(2));await compare.click()
   await p.getByText(/Choose PNGs with the same dimensions/).waitFor()

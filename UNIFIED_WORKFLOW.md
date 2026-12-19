@@ -128,3 +128,5 @@ Studio can use a previous LocalDive-inspired comparison’s change bounds to fil
 The Draft 1/3 batch reviewer reads UTF-8 JSON without silently replacing invalid bytes in template names. A Windows UTF-8 BOM is accepted; malformed input is skipped with a file-position reason. A valid sibling file can still be reviewed and explicitly imported.
 
 The unified Workflow now routes explicit WAV A/B and speech-boundary requests to Studio’s first local WAV input, with a distinct suggestion for each. This connects the Draft 2/4 speech-region tools without reading a file, opening a picker, or starting analysis on selection. If both modes are requested, Studio remains the suggestion without choosing an input target.
+
+Studio’s Draft 2 RMS speech-region preview now examines both channels of a stereo WAV and uses the louder RMS in each window. It detects right-only material without summing opposite-polarity channels to silence. Mono timing is unchanged. Results are still energy estimates, not recognized words, and a noisy channel can trigger the heuristic.

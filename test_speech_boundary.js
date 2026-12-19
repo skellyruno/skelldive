@@ -19,3 +19,14 @@ test('uses WAV sample timing rather than observer clock and closes at EOF',()=>{
 test('rejects non-finite samples rather than marking a region',()=>{
  a.throws(()=>speechRegions({rate:1000,frames:1,data:0,stride:1,read:()=>NaN}),/non-finite/)
 })
+
+test('stereo finds either channel and does not cancel opposite-polarity speech',()=>{
+ const fixture=read=>({rate:1000,frames:150,data:0,stride:2,channels:2,sampleBytes:1,read})
+ for(const w of [fixture(i=>i>=100&&i%2===1?.1:0),fixture(i=>i>=100?(i%2===1?.1:-.1):0)]){
+  const r=speechRegions(w)
+  a.equal(r.regions.length,1)
+  a.ok(Math.abs(r.regions[0].start-.05)<1e-10)
+  a.ok(Math.abs(r.regions[0].end-.15)<1e-10)
+ }
+ a.throws(()=>speechRegions(fixture(i=>i===1?NaN:0)),/non-finite/)
+})

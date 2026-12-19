@@ -21,7 +21,8 @@ class SpeechBoundary {
   }
 }
 function speechRegions(wave){
-  const {rate,frames,data,stride,read}=wave
+  const {rate,frames,data,stride,read,channels,sampleBytes}=wave
+  const stereo=channels===2
   const maxWindow=Math.max(1,Math.floor(rate/100)), state=new SpeechBoundary(), regions=[]
   let clipped=false
   function save(start,end){
@@ -29,13 +30,18 @@ function speechRegions(wave){
     else clipped=true
   }
   for(let start=0;start<frames;start+=maxWindow){
-    const n=Math.min(maxWindow,frames-start);let sum=0
+    const n=Math.min(maxWindow,frames-start);let leftEnergy=0,rightEnergy=0
     for(let i=0,p=data+start*stride;i<n;i++,p+=stride){
       const value=read(p)
       if(!Number.isFinite(value))throw Error('WAV contains non-finite samples.')
-      sum+=value*value
+      leftEnergy+=value*value
+      if(stereo){
+        const right=read(p+sampleBytes)
+        if(!Number.isFinite(right))throw Error('WAV contains non-finite samples.')
+        rightEnergy+=right*right
+      }
     }
-    const edge=state.observe(Math.sqrt(sum/n),n/rate,(start+n)/rate)
+    const edge=state.observe(Math.sqrt(Math.max(leftEnergy,rightEnergy)/n),n/rate,(start+n)/rate)
     if(edge?.edge==='ended')save(state.onset,edge.time)
   }
   if(state.voiced)save(state.onset,state.lastVoice)
@@ -45,7 +51,7 @@ function speechRegionReport(bytes){
  const wave=readWave(bytes), result=speechRegions(wave)
  const f=t=>t.toFixed(3)+' s'
  return [
-  'Speech-boundary preview · '+wave.rate+' Hz · '+(wave.channels===2?'left channel':'mono'),
+  'Speech-boundary preview · '+wave.rate+' Hz · '+(wave.channels===2?'stereo, louder channel per window':'mono'),
   ...(result.regions.length?result.regions.map((q,i)=>(i+1)+'. '+f(q.start)+' to '+f(q.end)):['No sustained active region detected.']),
   ...(result.clipped?['List capped at 200 regions.']:[]),
   'Energy-based estimates only. This does not recognize speech or open the microphone.'

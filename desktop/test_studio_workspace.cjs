@@ -14,6 +14,14 @@ function wave(scale,frames=2048,rate=48000){
  for(let i=0;i<frames;i++)b.writeFloatLE((i%2===0?.5:-.25)*scale,44+4*i)
  return b
 }
+function rightOnlyWave(){
+ const frames=14400,rate=48000,b=Buffer.alloc(44+frames*8)
+ wave(0,1,rate).copy(b,0,0,44)
+ b.writeUInt32LE(b.length-8,4);b.writeUInt16LE(2,22)
+ b.writeUInt32LE(rate*8,28);b.writeUInt16LE(8,32);b.writeUInt32LE(frames*8,40)
+ for(let i=4800;i<9600;i++)b.writeFloatLE(i%2===0?.2:-.2,48+i*8)
+ return b
+}
 function paddedPcm(){
  const b=Buffer.alloc(76)
  for(const [p,x] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[60,'data']])b.write(x,p)
@@ -66,6 +74,9 @@ function paddedPcm(){
    await p.getByText(/GetPluginFactory\s+local executable RVA/).waitFor()
    await p.getByText(/Static import libraries\s+/).waitFor()
   }
+  await p.getByLabel('A · Reference WAV').setInputFiles({name:'right.wav',mimeType:'audio/wav',buffer:rightOnlyWave()})
+  await p.getByRole('button',{name:'Find regions in A'}).click()
+  await p.getByText(/stereo, louder channel per window.*0\.100 s to 0\.200 s/s).waitFor()
   const support=p.getByText('Redact support text',{exact:true})
   await support.click()
   const source=p.locator('#privacy-text'), exact=p.locator('#privacy-exact'), reviewed=p.locator('#privacy-text-output')

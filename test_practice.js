@@ -32,3 +32,15 @@ test('malformed, unbound, stale selection and failed expectations are rejected',
  assert.equal(applyBoard(initial,{kind:'click',key:'star'}).starred,true)
  assert.equal(initial.starred,false)
 })
+
+test('quoted chains are transient rehearsal only',()=>{
+ const raw='click Title, then type “A; and then B” and then click Star; expect Starred'
+ const plan=compileBoard(raw,{rehearsal:true})
+ const result=runBoard(plan,{})
+ assert.equal(result.title,'A; and then B')
+ assert.equal(result.starred,true)
+ assert.throws(()=>compileBoard(raw))
+ for(const bad of ['click Title; type "bad','click Title; type "bad“','click Title then launch Calculator','click Title; type " "']){
+   assert.throws(()=>compileBoard(bad,{rehearsal:true}))
+ }
+})

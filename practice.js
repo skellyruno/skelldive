@@ -3,11 +3,40 @@ const freshBoard = () => ({title:'Untitled', selected:false, starred:false, acce
 const demoWorkflow = 'click Title; type {{project}}; click Star; expect Starred'
 const boardSyntax = typeof module==='undefined' ? globalThis.practiceSyntax : require('./practice_syntax.json')
 const boardPatterns = Object.entries(boardSyntax.steps).map(([kind,pattern])=>[kind,new RegExp('^(?:'+pattern+')$','i')])
-function compileBoard(input) {
+// Draft 2's explicit rehearsal accepts "then" only outside quoted dictation.
+function splitRehearsal(input){
+  const commands=[]
+  let start=0, quote=''
+  for(const match of input.matchAll(/["“”]|;|,?\s+(?:and\s+)?then\s+/gi)){
+    const token=match[0]
+    if(quote){
+      if(token===quote)quote=''
+    }else if(token==='"'||token==='“'){
+      quote=token==='“'?'”':'"'
+    }else if(token==='”'){
+      throw Error('Match the opening quotation mark.')
+    }else{
+      commands.push(input.slice(start,match.index))
+      start=match.index+token.length
+    }
+  }
+  if(quote)throw Error('Close the quoted practice text.')
+  commands.push(input.slice(start))
+  return commands
+}
+function compileBoard(input,{rehearsal=false}={}) {
   if (typeof input !== 'string' || input.length > boardSyntax.maxSource) throw Error('Use no more than 1,900 characters.')
-  const commands = input.split(';').map(x=>x.trim())
+  const commands = (rehearsal?splitRehearsal(input):input.split(';')).map(x=>x.trim())
   if (!commands.length || commands.length > boardSyntax.maxSteps) throw Error('Use 1–40 steps.')
   return commands.map((s,i)=>{
+    if(rehearsal){
+      const literal=/^type (?:"([^"“”]*)"|“([^"“”]*)”)$/i.exec(s)
+      if(literal){
+        const text=literal[1]??literal[2]
+        if(!validBoardText(text))throw Error('Step '+(i+1)+': enter 1–60 printable characters.')
+        return {kind:'literal',text}
+      }
+    }
     for(const [kind,pattern] of boardPatterns){
       const match=pattern.exec(s)
       if(match&&kind==='target')return {kind,verb:match[1].toLowerCase(),field:match[2]}
@@ -15,6 +44,9 @@ function compileBoard(input) {
     }
     throw Error('Step '+(i+1)+': use click Title/Star/Color, type {{field}}, or expect Starred/Unstarred/Green/Purple.')
   })
+}
+function validBoardText(value){
+  return typeof value==='string'&&value.trim()&&value.length<=60&&!/[\p{Cc}\p{Cf}\p{Cs}]/u.test(value)
 }
 function applyBoard(state, step, inputs={}) {
   if(step.kind==='target'){
@@ -29,10 +61,10 @@ function applyBoard(state, step, inputs={}) {
     s.selected=step.key==='title'
     if(step.key==='star')s.starred=!s.starred
     if(step.key==='color')s.accent=!s.accent
-  } else if(step.kind==='type'){
+  } else if(step.kind==='type'||step.kind==='literal'){
     if(!s.selected)throw Error('Click Title before typing.')
-    const value=Object.hasOwn(inputs,step.field)?inputs[step.field]:undefined
-    if(typeof value!=='string'||!value.trim()||value.length>60||/[\p{Cc}\p{Cf}]/u.test(value))throw Error('Enter 1–60 printable characters for '+step.field+'.')
+    const value=step.kind==='literal'?step.text:Object.hasOwn(inputs,step.field)?inputs[step.field]:undefined
+    if(!validBoardText(value))throw Error('Enter 1–60 printable characters for '+(step.field??'the practice title')+'.')
     s.title=value
     s.selected=false
   } else if(step.kind==='wait'){

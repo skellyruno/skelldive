@@ -214,7 +214,7 @@ field.addEventListener('input',clearBoardPlan)
 $('boardPrepare').onclick=()=>{
  clearBoardPlan()
  try{
-  const plan=compileBoard(field.value);preparedBoard={plan,source:field.value}
+  const plan=compileBoard(field.value,{rehearsal:true});preparedBoard={plan,source:field.value}
   for(const k of new Set(plan.map(s=>s.field).filter(Boolean))){
     const label=document.createElement('label'),input=document.createElement('input');label.textContent=k+' ';input.maxLength=60
     if(plan.some(step=>step.kind==='target'&&step.field===k))input.placeholder='Board label, e.g. Star';input.dataset.field=k;label.append(input);$('boardFields').append(label)

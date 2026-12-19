@@ -53,3 +53,16 @@ test('flags a dense caret-shaped change without dropping pixels',()=>{
   assert.equal(isPossibleCaret({count,bounds:{width,height}}),false)
  assert.equal(isPossibleCaret({count:0,bounds:null}),false)
 })
+
+test('sparse groups bridge one pixel but do not wrap at image edges or alter totals',()=>{
+ const w=12,h=10,a=new Uint8Array(w*h*4),b=a.slice()
+ for(const [x,y] of [[1,1],[3,3],[11,4],[0,5]])b[(y*w+x)*4]=255
+ const detailed=compareStillPixels(a,b,w,h,0,true)
+ const {groups,groupCount,...report}=detailed
+ assert.equal(groupCount,3)
+ assert.deepEqual(groups,[{count:2,x:1,y:1,width:3,height:3},
+  {count:1,x:11,y:4,width:1,height:1},{count:1,x:0,y:5,width:1,height:1}])
+ assert.deepEqual(report,compareStillPixels(a,b,w,h,0))
+ const full=new Uint8Array(100*100*4)
+ assert.equal(compareStillPixels(full,full.map(()=>255),100,100,0,true).groups,undefined)
+})

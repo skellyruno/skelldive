@@ -144,7 +144,8 @@
  const keys=['x','y','width','height'],boxInputs=keys.map(k=>by('still-'+k))
  let worker=null,timer=null,report=null
  const cancel=by('still-cancel'),save=by('still-save'),refine=by('still-refine')
- function clearReport(){report=null;save.hidden=true;refine.hidden=true}
+ const group=by('still-group'),groupLabel=by('still-group-label')
+ function clearReport(){report=null;save.hidden=true;refine.hidden=true;group.replaceChildren();groupLabel.hidden=true}
  function stop(){
   if(worker)worker.terminate()
   worker=null;clearTimeout(timer);timer=null
@@ -170,7 +171,7 @@
  by('still-panel').addEventListener('toggle',e=>{if(!e.target.open)clear()})
  window.clearSkellStillComparison=clear
  refine.onclick=()=>{
-  const bounds=report?.changeBounds
+  const bounds=report?.changeGroups?.[Number(group.value)-1]??report?.changeBounds
   if(refine.hidden||!bounds||!by('still-panel').open)return
   region.checked=true
   boxInputs.forEach((input,i)=>{input.value=String(bounds[keys[i]])})
@@ -198,11 +199,17 @@
   job.onmessage=({data})=>{
    if(worker!==job)return
    if(data.error){finish(data.error);return}
-   const {count,total,bounds,possibleCaret}=data.report
+   const {count,total,bounds,possibleCaret,groupCount,groups}=data.report
    report={schema:1,threshold,selection:box,changedPixels:count,comparedPixels:total,
     changeBounds:bounds,possibleCaret,scope:'Selected PNG pixels only; not action verification'}
+   if(groupCount>1){
+    report.groupCount=groupCount;report.changeGroups=groups
+    group.append(new Option('All changed pixels','0'))
+    groups.forEach((entry,i)=>group.append(new Option('Area '+(i+1)+' · '+entry.count+' pixels · '+entry.x+', '+entry.y,String(i+1))))
+    groupLabel.hidden=false
+   }
    save.hidden=false
-   refine.hidden=!bounds||bounds.width*bounds.height>=total
+   refine.hidden=groupCount>1?false:!bounds||bounds.width*bounds.height>=total
    finish(count?`${count.toLocaleString()} of ${total.toLocaleString()} pixels changed (${(100*count/total).toFixed(2)}%)${box?' in the selected region':''}. Changed region: x ${bounds.x}, y ${bounds.y}, ${bounds.width} × ${bounds.height}.${possibleCaret?' The change may be a text caret; all pixels are included.':''}`:
     (threshold?'No changes above the selected tolerance.':'No pixel changes found.'))
   }

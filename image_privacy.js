@@ -77,11 +77,12 @@ function findScreenshotText(words,query){
 if(typeof module!=='undefined')module.exports={pngDimensions,clippedBox,blackoutBitmap,parseScreenshotTsv,findScreenshotText}
 
 // LocalDive Draft 4 color threshold; still files only, no capture or UI inference.
-function compareStillPixels(before,after,width,height,threshold=12){
+function compareStillPixels(before,after,width,height,threshold=12,groupSparse=false){
  const total=width*height
  if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>4096||height>4096||total>8388608||
     !Number.isInteger(threshold)||threshold<0||threshold>255||
     before?.length!==total*4||after?.length!==total*4)throw Error('Screenshots have invalid pixel data.')
+ const points=groupSparse?new Set():null
  let count=0,left=width,top=height,right=0,bottom=0
  // Packed equality is endian-independent; inspect channels only when the words differ.
  const packed=p=>ArrayBuffer.isView(p)&&p.BYTES_PER_ELEMENT===1&&p.byteOffset%4===0
@@ -96,6 +97,7 @@ function compareStillPixels(before,after,width,height,threshold=12){
    if((!usePacked||threshold!==0)&&Math.abs(before[k]-after[k])<=threshold&&
       Math.abs(before[k+1]-after[k+1])<=threshold&&Math.abs(before[k+2]-after[k+2])<=threshold&&before[k+3]===after[k+3])continue
    count++;rowChanged=true
+   if(points&&count<=5000)points.add(i)
    if(x<left)left=x
    if(x>=right)right=x+1
   }
@@ -104,7 +106,30 @@ function compareStillPixels(before,after,width,height,threshold=12){
    bottom=y+1
   }
  }
- return {count,total,bounds:count?{x:left,y:top,width:right-left,height:bottom-top}:null}
+ const report={count,total,bounds:count?{x:left,y:top,width:right-left,height:bottom-top}:null}
+ if(points&&count<=5000)Object.assign(report,sparseChangeGroups(points,width,height))
+ return report
+}
+// LocalDive Draft 4 _pieces: join changes separated by at most one pixel,
+// including diagonals. Keep all pixel counts; group hints never suppress pixels.
+function sparseChangeGroups(points,width,height){
+ const groups=[]
+ for(const start of points){
+  points.delete(start)
+  const queue=[start]
+  let left=width,right=0,top=height,bottom=0
+  for(let j=0;j<queue.length;j++){
+   const i=queue[j],x=i%width,y=Math.floor(i/width)
+   left=Math.min(left,x);right=Math.max(right,x+1);top=Math.min(top,y);bottom=Math.max(bottom,y+1)
+   for(let ny=Math.max(0,y-2);ny<=Math.min(height-1,y+2);ny++)
+    for(let nx=Math.max(0,x-2);nx<=Math.min(width-1,x+2);nx++){
+     const n=ny*width+nx
+     if(points.delete(n))queue.push(n)
+    }
+  }
+  groups.push({count:queue.length,x:left,y:top,width:right-left,height:bottom-top})
+ }
+ return {groupCount:groups.length,groups:groups.sort((a,b)=>b.count-a.count||a.y-b.y||a.x-b.x).slice(0,8)}
 }
 // A visual clue only: do not suppress pixels or infer that an action succeeded.
 function isPossibleCaret({count,bounds}){

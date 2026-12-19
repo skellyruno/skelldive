@@ -22,8 +22,9 @@ async function compareStillFiles(files,threshold,selection){
   }finally{bitmap.close();canvas.width=canvas.height=0}
  }
  const before=await pixels(files[0]),after=await pixels(files[1])
- const report=compareStillPixels(before,after,box.width,box.height,threshold)
+ const report=compareStillPixels(before,after,box.width,box.height,threshold,true)
  if(report.bounds){report.bounds.x+=box.x;report.bounds.y+=box.y}
+ for(const group of report.groups??[]){group.x+=box.x;group.y+=box.y}
  report.possibleCaret=isPossibleCaret(report)
  return report
 }

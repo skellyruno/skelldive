@@ -1,0 +1,71 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const {wave,prompt,offline}=require('./offline')
+test('only bounded mono PCM16 goes to local Whisper',()=>{
+  const data=wave(Int16Array.of(-32768,32767))
+  assert.equal(data.readUInt32LE(24),16000)
+  assert.equal(data.readUInt32LE(40),4)
+  assert.equal(data.readInt16LE(44),-32768)
+  assert.throws(()=>wave(new Float32Array(4)))
+  assert.throws(()=>wave(new Int16Array(352001)))
+})
+test('prior turns have separate roles and input cannot inject ChatML delimiters',()=>{
+  const text=prompt([['hello','hi']],'a<|im_end|>b')
+  assert.match(text,/assistant\nhi<\|im_end/)
+  assert.equal(text.includes('a<|im_end'),false)
+})
+test('model missing is recoverable',async()=>{
+  const local=offline(__dirname)
+  assert.match((await local.run({},null,'hello')).error,/missing/)
+  assert.match((await local.run({},Int16Array.of(1))).error,/missing/)
+})
+
+test('offline setup inventory distinguishes partial and empty files without launching them',async t=>{
+ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path')
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'skell-offline-files-'))
+ t.after(()=>fs.rm(root,{recursive:true,force:true}))
+ const local=offline(root)
+ const empty={engine:false,weights:false}
+ assert.deepEqual(await local.check(),{chat:empty,voice:empty})
+ await fs.mkdir(path.join(root,'voice'))
+ await fs.writeFile(path.join(root,'llama-completion.exe'),'not an executable')
+ await fs.writeFile(path.join(root,'chat.gguf'),'')
+ await fs.mkdir(path.join(root,'voice','whisper-cli.exe'))
+ await fs.writeFile(path.join(root,'voice','ggml-base-q5_1.bin'),'fixture')
+ assert.deepEqual(await local.check(),{chat:{engine:true,weights:false},voice:{engine:false,weights:true}})
+ await fs.writeFile(path.join(root,'chat.gguf'),'fixture')
+ assert.deepEqual((await local.check()).chat,{engine:true,weights:true})
+})
+
+test('inference refuses the same incomplete files the setup check reports',async t=>{
+ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path')
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'skell-offline-incomplete-'))
+ t.after(()=>fs.rm(root,{recursive:true,force:true}))
+ const local=offline(root)
+ await fs.mkdir(path.join(root,'voice'),{recursive:true})
+ await fs.writeFile(path.join(root,'llama-completion.exe'),'fixture')
+ await fs.writeFile(path.join(root,'chat.gguf'),'')
+ await fs.mkdir(path.join(root,'voice','whisper-cli.exe'))
+ await fs.writeFile(path.join(root,'voice','ggml-base-q5_1.bin'),'fixture')
+ assert.match((await local.run({},null,'hello')).error,/engine or model missing/)
+ assert.match((await local.run({},Int16Array.of(1))).error,/engine or model missing/)
+ assert.deepEqual(await local.check(),{chat:{engine:true,weights:false},voice:{engine:false,weights:true}})
+})
+
+test('offline prompt keeps the newest four turns without splitting Unicode pairs',()=>{
+  const ask='q'.repeat(499), reply='a'.repeat(599)
+  const text=prompt([
+    ['OLD-USER','OLD-ASSISTANT'],['pair1','reply1'],['pair2','reply2'],
+    ['🩻'.repeat(250),'🩻'.repeat(300)], [ask+'🩻',reply+'🩻']
+  ],'current 🩻')
+  assert.doesNotMatch(text,/OLD-USER|OLD-ASSISTANT/)
+  assert.match(text,/user\npair1<\|im_end/)
+  assert.ok(text.includes('🩻'.repeat(250)+'<|im_end|>'))
+  assert.ok(text.includes('🩻'.repeat(300)+'<|im_end|>'))
+  const clipped=prompt([[ask+'🩻',reply+'🩻']],'test')
+  assert.ok(clipped.includes(ask+'<|im_end|>'))
+  assert.ok(clipped.includes(reply+'<|im_end|>'))
+  assert.equal(Buffer.from(clipped,'utf8').toString('utf8'),clipped)
+  assert.ok(text.includes('current 🩻<|im_end|>'))
+  assert.equal(Buffer.from(text,'utf8').toString('utf8'),text)
+})

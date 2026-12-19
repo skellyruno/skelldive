@@ -1,0 +1,13 @@
+# SkellDive roadmap
+
+1. **Prove the Windows build.** Run on clean Windows 10 and 11 x64 under a standard user with no Python. Exercise paths with spaces, default browser startup, shut down and reopen, restricted PowerShell, DPI changes, multiple displays, failures and offline launch. Add signed checksums, dependency hashes, a reproducible build and an installer only after portable validation.
+2. **Establish feature parity tests.** Map every original command, setting, provider, hotkey, IPC method, overlay and test to an owner and an acceptance fixture. Restore missing manifests with provenance. Capture reference sessions. Run each draft against its fixtures and document irreconcilable platform differences. Keep stable behavior behind one action interface.
+3. **Protect the desktop.** Mask sensitive fields before capture, default to window-only capture, isolate logs, verify actual foreground window and control identity immediately before each action, deny ambiguous targets and stale frames. Exercise Esc, user interruption, held keys, capture loss and shutdown. Verify no unintended egress.
+4. **Finish automation.** Port numbered control targeting, local OCR and grounding, overlays, annotated practice, deterministic workflows with variables and preconditions, pause, resume and step results. Compare repeat and refusal behavior across all six engines. Require approval for consequential actions.
+5. **Finish voice and model support.** Package verified local speech setup, hotkeys, endpoint detection, interruption, echo control, model settings, diagnostics and provider-specific consent. Benchmark transcript accuracy and first action latency on held-out recordings. Do not enable remote clients by default.
+6. **Expand Skelly tools.** Add opt-in project indexing with source citations, approved Quick4 capture, FL Studio read-only diagnostics, VST3 import and dependency analysis, loudness and true-peak checks, and release manifests. Validate on owned fixtures.
+7. **Optimize after parity.** Record cold and warm startup, idle CPU, memory, capture and inference latency percentiles, model quality and errors on identical hardware. Test long sessions and concurrent workloads. Promote faster implementations only after matching safety and correctness. Complete independent review before distribution.
+
+## Progress from this pass
+
+The browser practice board, Windows window chooser, and float WAV checks are in source. The board is simulation-only. The next priority is real Windows testing of Inspect and Review focus before adding more live control. Track remaining draft functions and validation in [CONSOLIDATION.md](CONSOLIDATION.md).

@@ -1,0 +1,7 @@
+{
+  "name": "skelldive-desktop",
+  "productName": "SkellDive",
+  "version": "0.2.0",
+  "private": true,
+  "main": "main.js"
+}

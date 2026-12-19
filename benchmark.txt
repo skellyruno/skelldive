@@ -1,0 +1,32 @@
+Linux x86_64 3.12.16
+equal thumbnails: 19.832 → 2.640 us, 7.51x
+different thumbnails: 23.443 → 16.045 us, 1.46x
+14 rows, both representations prepared in 1.38 ms
+Skell Master crackling: 7.186 → 6.938 us, 1.04x
+Skellay: 3.526 → 3.156 us, 1.12x
+Windows VST3: 5.646 → 4.924 us, 1.15x
+3014 rows, both representations prepared in 56.73 ms
+Skell Master crackling: 213.974 → 6.205 us, 34.48x
+Skellay: 107.894 → 3.299 us, 32.70x
+Windows VST3: 215.256 → 5.133 us, 41.94x
+
+Single-tag guide cache (Linux, synthetic corpus of 3,000 sections plus bundled guides):
+Warm median across four repeated single terms: 233.87 to 0.97 microseconds/query.
+Mixed exact workload on the same corpus: 354.93 to 302.04 microseconds/query.
+The warm case reuses at most three document indices per term (128 terms per
+index). These are in-process search measurements, not cold startup, model
+generation, Windows, or end-to-end UI latency.
+
+Portable-candidate verification (Linux, warm 256 MiB stored synthetic engine plus
+minimal launcher fixtures): median 417.88 to 310.15 ms (ten alternating trials).
+All members still receive a ZIP CRC check and engine files must match the expected
+placement and SHA-256. This measures verification only, not assembly or Windows.
+
+Multi-tag guide ranking cache (Linux, baseline fbbe8e6, CPython 3.12).
+benchmark_index.py, warm repeated queries, median microseconds/query:
+Bundled exact 2.12 -> 1.55; 3,000-section exact 282.87 -> 1.49;
+large repeated typo 58.80 -> 1.54; large single tag 1.14 -> 1.19.
+A separate 3,000-section fixture with 140 distinct 'chorus stereo tagN'
+queries, alternating revision order, measured miss-path median 443.56 ->
+446.23 us and p95 568.74 -> 561.34 us. All ordered hits were identical.
+These are Index.search timings, not startup, indexing, or Windows benchmarks.

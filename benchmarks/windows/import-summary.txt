@@ -1,0 +1,34 @@
+
+82216514870cb0ed26ac51cc300d116d3294cb26 (5 runs), median / p95
+Launch → usable bar (ms) | 1002.6 / 1212.3
+First guide after the bar is usable (ms) | 2432.6 / 2448.3
+Launch + first guide, sum of timed intervals (ms) | 3436.4 / 3660.6
+First Workspace open after guide (ms) | 694.4 / 5607.7
+Workspace reopen (ms) | 907.1 / 986.6
+Large-library, distinct typo query (ms) | 90.7 / 180.3
+Renderer tool switch including 2 animation frames (ms) | 33.3 / 34.3
+WAV A/B, pairs of 1 MiB (ms) | 171.9 / 173.2
+WAV A/B, pairs of 96 MiB (ms) | 888.4 / 1401.8
+Electron exit wall time (ms) | 681.0 / 3531.3
+Peak sampled Electron working set, whole scenario (MiB) | 689.0 / 694.9
+Peak sampled Electron working set, WAV stage (MiB) | 689.0 / 694.9
+Sampled Electron CPU, project-guide stage (core-ms) | 1209.3 / 1383.1
+Sampled Electron CPU, WAV stage (core-ms) | 1534.1 / 1749.0
+Electron idle CPU (% of one core) | 4.5 / 65.7
+
+8ed989ceadf481a144d9113a64bec10bb88657a0 (3 runs), median / p95
+Launch → usable bar (ms) | 1210.5 / 16964.7
+First guide after the bar is usable (ms) | 1447.8 / 2063.0
+Launch + first guide, sum of timed intervals (ms) | 2658.3 / 19027.7
+First Workspace open after guide (ms) | 929.0 / 1029.7
+Workspace reopen (ms) | 803.0 / 1042.2
+Large-library, distinct typo query (ms) | 83.0 / 182.2
+Renderer tool switch including 2 animation frames (ms) | 33.3 / 34.4
+WAV A/B, pairs of 1 MiB (ms) | 203.9 / 212.0
+WAV A/B, pairs of 96 MiB (ms) | 1435.4 / 1450.0
+Electron exit wall time (ms) | 1237.8 / 8890.1
+Peak sampled Electron working set, whole scenario (MiB) | 694.7 / 696.7
+Peak sampled Electron working set, WAV stage (MiB) | 694.7 / 696.7
+Sampled Electron CPU, project-guide stage (core-ms) | 1291.3 / 1383.1
+Sampled Electron CPU, WAV stage (core-ms) | 1883.0 / 2045.3
+Electron idle CPU (% of one core) | 4.6 / 4.8

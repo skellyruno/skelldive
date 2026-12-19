@@ -721,6 +721,10 @@ if(window.skellWorkspace?.offlineFiles){
  const describe=entry=>entry.engine&&entry.weights?'engine and model files present':
    entry.engine?'model file missing':entry.weights?'engine file missing':'engine and model files missing'
  $('offline-files-panel').hidden=false
+ $('offline-files-skip').onclick=()=>{
+  choose(2)
+  $('boardShowHint').focus()
+ }
  check.onclick=async()=>{
   check.disabled=true
   note.textContent='Checking bundled files…'

@@ -30,3 +30,15 @@ test('stereo finds either channel and does not cancel opposite-polarity speech',
  }
  a.throws(()=>speechRegions(fixture(i=>i===1?NaN:0)),/non-finite/)
 })
+
+test('window RMS measures brief sound without counting it as a region',()=>{
+ const r=speechRegions({rate:1000,frames:300,data:0,stride:1,read:i=>i<10?.5:0})
+ a.equal(r.count,0);a.equal(r.spanSeconds,0);a.equal(r.peakRms,.5)
+})
+test('span totals include every endpoint even when rendered region rows are capped',()=>{
+ const r=speechRegions({rate:1000,frames:220*200,data:0,stride:1,read:i=>i%220<50?.125:0})
+ a.equal(r.count,200);a.equal(r.regions.length,200);a.equal(r.clipped,false)
+ const more=speechRegions({rate:1000,frames:220*205,data:0,stride:1,read:i=>i%220<50?.125:0})
+ a.equal(more.count,205);a.equal(more.regions.length,200);a.equal(more.clipped,true)
+ a.ok(Math.abs(more.spanSeconds-10.25)<1e-9)
+})

@@ -24,10 +24,10 @@ function speechRegions(wave){
   const {rate,frames,data,stride,read,channels,sampleBytes}=wave
   const stereo=channels===2
   const maxWindow=Math.max(1,Math.floor(rate/100)), state=new SpeechBoundary(), regions=[]
-  let clipped=false
+  let count=0,spanSeconds=0,peakRms=0
   function save(start,end){
+    count++;spanSeconds+=end-start
     if(regions.length<200)regions.push({start,end})
-    else clipped=true
   }
   for(let start=0;start<frames;start+=maxWindow){
     const n=Math.min(maxWindow,frames-start);let leftEnergy=0,rightEnergy=0
@@ -41,19 +41,25 @@ function speechRegions(wave){
         rightEnergy+=right*right
       }
     }
-    const edge=state.observe(Math.sqrt(Math.max(leftEnergy,rightEnergy)/n),n/rate,(start+n)/rate)
+    const rms=Math.sqrt(Math.max(leftEnergy,rightEnergy)/n)
+    if(rms>peakRms)peakRms=rms
+    const edge=state.observe(rms,n/rate,(start+n)/rate)
     if(edge?.edge==='ended')save(state.onset,edge.time)
   }
   if(state.voiced)save(state.onset,state.lastVoice)
-  return {regions,clipped}
+  return {regions,clipped:count>regions.length,count,spanSeconds,peakRms}
 }
 function speechRegionReport(bytes){
  const wave=readWave(bytes), result=speechRegions(wave)
  const f=t=>t.toFixed(3)+' s'
+ const duration=wave.frames/wave.rate, percentage=Math.min(100,100*result.spanSeconds/duration)
+ const maxRms=result.peakRms?(20*Math.log10(result.peakRms)).toFixed(2):'−∞'
  return [
   'Speech-boundary preview · '+wave.rate+' Hz · '+(wave.channels===2?'stereo, louder channel per window':'mono'),
   ...(result.regions.length?result.regions.map((q,i)=>(i+1)+'. '+f(q.start)+' to '+f(q.end)):['No sustained active region detected.']),
-  ...(result.clipped?['List capped at 200 regions.']:[]),
+  'Detected spans: '+result.count+' · '+f(result.spanSeconds)+' of '+f(duration)+' ('+percentage.toFixed(1)+'%, including short gaps)',
+  'Highest window RMS: '+maxRms+' dBFS (not sample peak or loudness)',
+  ...(result.clipped?['Showing the first 200 regions; the summary covers all detected spans.']:[]),
   'Energy-based estimates only. This does not recognize speech or open the microphone.'
  ].join('\n')
 }

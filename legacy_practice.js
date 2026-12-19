@@ -16,7 +16,14 @@ function reviewLegacyPractice(value, compile, {allowDuplicateNames=false}={}){
     entries=Object.entries(value)
   }
   if(entries.length>64)throw Error('This review accepts up to 64 workflows at once.')
-  const result=[],seen=new Set()
+  const result=[],seen=new Set(),stepSupport=new Map()
+  const unsupportedStep=line=>{
+    if(stepSupport.has(line))return stepSupport.get(line)
+    let unsupported=false
+    try{compile(line)}catch{unsupported=true}
+    stepSupport.set(line,unsupported)
+    return unsupported
+  }
   for(const [i,[raw,lines]] of entries.entries()){
     const name=typeof raw==='string'?raw.trim():''
     const display=name.length&&name.length<=48&&!/[\p{Cc}\p{Cf}\p{Cs}]/u.test(name)?name:'Workflow '+(i+1)
@@ -31,10 +38,9 @@ function reviewLegacyPractice(value, compile, {allowDuplicateNames=false}={}){
     }
     const invalid=lines.findIndex(x=>typeof x!=='string'||x.length>350||/[;\p{Cc}\p{Cf}]/u.test(x))
     if(invalid>=0){state.issue='Step '+(invalid+1)+' needs review';continue}
-    const source=lines.map(v=>v.trim()).join('; ')
-    const unsupported=lines.findIndex(line=>{
-      try{compile(line.trim());return false}catch{return true}
-    })
+    const clean=lines.map(v=>v.trim())
+    const source=clean.join('; ')
+    const unsupported=clean.findIndex(unsupportedStep)
     if(unsupported>=0){state.issue='Step '+(unsupported+1)+' is not supported in Practice';continue}
     try{compile(source);state.source=source}catch{state.issue='This workflow exceeds the Practice size limit'}
   }

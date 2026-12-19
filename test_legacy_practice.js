@@ -65,3 +65,23 @@ test('Opensky template names can coincide with Opendive envelope keys',()=>{
  a.throws(()=>reviewLegacyPractice({workflows:[{name:'Unversioned',lines:['click Star']}]},compileBoard),/Opendive version 1/)
  a.throws(()=>reviewLegacyPractice({version:2,workflows:['click Star']},compileBoard),/Opendive version 1/)
 })
+
+test('file-scoped step cache preserves row validation and never bypasses full workflow compilation',()=>{
+ const compileCalls=[]
+ function fixtureCompile(source){
+  compileCalls.push(source)
+  if(source.includes('bad'))throw Error('unsupported')
+  compileBoard(source)
+ }
+ const fixture={
+   First:[' click Star ', 'expect Starred'],
+   Second:['click Star','expect Starred'],
+   Third:['click Star','bad'],
+   Fourth:['bad','click Star']
+ }
+ const result=reviewLegacyPractice(fixture,fixtureCompile)
+ a.deepEqual(result.entries.map(e=>e.issue),[null,null,'Step 2 is not supported in Practice','Step 1 is not supported in Practice'])
+ a.deepEqual(compileCalls,['click Star','expect Starred','click Star; expect Starred','click Star; expect Starred','bad'])
+ const fresh=reviewLegacyPractice({First:['click Star']},()=>{throw Error('changed compiler')})
+ a.equal(fresh.entries[0].source,null)
+})

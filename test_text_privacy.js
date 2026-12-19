@@ -22,3 +22,23 @@ test('matches literal and percent-encoded extras without treating them as regex'
 test('removes forbidden controls without merging lines and keeps benign text',()=>{
  a.equal(redactSupportText('support\u0000\r\nref\t12').text,'support\nref\t12')
 })
+
+test('ports Draft 5 connection-string and inline header rules without dropping useful fields',()=>{
+ const input='Storage AccountKey=made-up+/=;AccountName=fixture;SharedAccessSignature=signed-canary&expiry=tomorrow\n'+
+   'request x-goog-api-key: "another fixture" status=503\n'+
+   'provider vck_12345678901234567890\n'+'X-API-Key: already-masked-in-first-pass'
+ const out=redactSupportText(input)
+ a.equal(out.text,'Storage AccountKey=[redacted];AccountName=fixture;SharedAccessSignature=[redacted]\n'+
+    'request x-goog-api-key: "[redacted]" status=503\nprovider [redacted]\nX-API-Key: [redacted]')
+ a.equal(out.count,5)
+})
+test('pasted text and exact-match budgets count UTF-8 bytes',()=>{
+ a.equal(redactSupportText('é'.repeat(32768)).text.length,32768)
+ a.throws(()=>redactSupportText('é'.repeat(32769)),/64 KiB/)
+ a.throws(()=>redactSupportText('note',('😀'.repeat(100)+'\n').repeat(11)),/4 KiB/)
+})
+
+test('inline field assignments never redact the following line',()=>{
+ const input='Error: AccountKey=\nUseful detail at next line'
+ a.equal(redactSupportText(input).text,input)
+})

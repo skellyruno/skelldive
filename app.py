@@ -73,11 +73,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     return self.send({'error':str(exc)})
                 except OSError:
                     return self.send({'error':'Local template storage is unavailable.'})
-            if kind in ('notes-list', 'notes-add', 'notes-remove'):
+            if kind in ('notes-list', 'notes-add', 'notes-remove', 'notes-remove-line'):
                 name = data.get('app')
                 try:
                     if kind=='notes-add':
                         srv.notes.add(name, data.get('line'))
+                    elif kind=='notes-remove-line':
+                        srv.notes.remove_line(name, data.get('line'))
                     elif kind=='notes-remove':
                         if not isinstance(name,str) or not name.strip():
                             raise ValueError()

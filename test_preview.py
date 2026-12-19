@@ -25,6 +25,16 @@ class PreviewTests(unittest.TestCase):
         self.assertNotIn('synthfixturexy', str(self.ask('synthfixturexy',kind='guides')))
         self.assertEqual(self.ask(kind='notes-remove',app='Mixer'), {'notes':{}})
 
+    def test_remove_note_preserves_other_lines_and_apps(self):
+        for name, line in [('Mixer', 'keep this'), ('Mixer', 'remove this'), ('Editor', 'same note')]:
+            self.assertIn('notes', self.ask(kind='notes-add', app=name, line=line))
+        remaining = {'Mixer': ['keep this'], 'Editor': ['same note']}
+        self.assertEqual(self.ask(kind='notes-remove-line', app='mixer.exe', line='remove this'), {'notes': remaining})
+        self.assertEqual(self.ask(kind='notes-remove-line', app='Mixer', line='REMOVE THIS'), {'notes': remaining})
+        self.assertIn('error', self.ask(kind='notes-remove-line', app='Mixer', line=None))
+        self.assertEqual(self.ask(kind='notes-list'), {'notes': remaining})
+        self.assertEqual(self.ask(kind='notes-remove-line', app='Mixer', line='keep this'), {'notes': {'Editor': ['same note']}})
+
     def close_server(self):
         self.server.shutdown()
         self.thread.join(3)

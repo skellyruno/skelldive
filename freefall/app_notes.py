@@ -258,6 +258,20 @@ class AppNotes:
             self._write(notes)
         return stored
 
+    def remove_line(self, app: str, line: str) -> bool:
+        """Forget only the exact line the user selected."""
+        app, line = _check_app(app), _check_line(line)
+        with self._locked():
+            notes = self._read()
+            stored = next((name for name in notes if app_key(name) == app_key(app)), None)
+            if stored is None or line not in notes[stored]:
+                return False
+            notes[stored].remove(line)
+            if not notes[stored]:
+                del notes[stored]
+            self._write(notes)
+        return True
+
     def clear(self) -> None:
         """Delete the notes file (all apps)."""
         with self._locked():

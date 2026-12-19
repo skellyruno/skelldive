@@ -570,6 +570,10 @@ async function updateNotes(kind,app,line){
          clearFlowSuggestion()
          task.focus()
        },row)
+       const remove=btn('Remove note',()=>{
+         if(window.confirm('Remove this note from '+name+'?'))updateNotes('notes-remove-line',name,note)
+       },row)
+       remove.setAttribute('aria-label','Remove note from '+name+': '+note)
        list.append(row)
      }
      btn('Forget notes for '+name,()=>{

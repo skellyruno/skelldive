@@ -1,6 +1,6 @@
 # Draft 3 port: local PNG blackout
 
-In **Workspace → Studio → Redact a support screenshot**, choose a PNG, drag over a sensitive area, or enter original-pixel coordinates. Review the opaque black rectangles and save a new `SkellDive-redacted.png`. The original remains unchanged. Open the saved copy before sharing and check everything you intend to hide.
+In **Workspace → Studio → Redact a support screenshot**, choose a PNG, drag over a sensitive area, or enter original-pixel coordinates. Review the opaque black rectangles and save a new `SkellDive-redacted.png`. The original remains unchanged. A local worker prepares the full-size PNG off the Workspace thread. Cancel stops the export but keeps your masks. Closing the panel, clearing the screenshot, or selecting a replacement cancels the job and prevents a late download. Open the saved copy before sharing and check everything you intend to hide.
 
 This ports Opendive Draft 3's actual `blackoutBitmap` idea from `src/core/frameGuard.ts` (SHA-256 `0a9ac9643656d18c318cbed69dc3dc05cdcfced0e385003a224fd25d84c4ebfe`). The output overwrites RGBA pixels directly and re-encodes the PNG; it does not save a reversible overlay. Coordinates are clipped and rounded outward, invalid selections fail closed, and the UI adds a 2-pixel margin. Main UI limits files to PNG, 20 MiB and no more than 4096 × 4096. No screenshot acquisition, automatic password detection, uploaded pixels, logging, or connection to an agent is introduced. Clearing or leaving Studio discards the local editor state.
 

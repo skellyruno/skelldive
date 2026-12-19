@@ -105,25 +105,34 @@ const path=require('node:path')
    await p.locator('#privacy-width').fill('10');await p.locator('#privacy-height').fill('12')
    await p.getByRole('button',{name:'Black out region'}).click()
    await p.evaluate(()=>{
-     const encode=HTMLCanvasElement.prototype.toBlob
-     HTMLCanvasElement.prototype.toBlob=function(callback,type){
-       HTMLCanvasElement.prototype.toBlob=encode
-       window.finishPngExport=()=>callback(new Blob(['finished'],{type}))
+     window.terminatedPngWorkers=0
+     window.Worker=class {
+       postMessage({kind,file,boxes,size}){
+         if(kind!=='blackout'||!(file instanceof File)||boxes.length!==1||size.width!==100)throw Error('Unexpected worker input')
+         window.finishPngExport=()=>this.onmessage({data:{png:new Blob(['late'],{type:'image/png'})}})
+       }
+       terminate(){window.terminatedPngWorkers++}
      }
      const create=URL.createObjectURL
      window.lateExports=0
      URL.createObjectURL=(...args)=>{window.lateExports++;return create(...args)}
    })
    await p.getByRole('button',{name:'Save redacted PNG'}).click()
-   await p.waitForFunction(()=>!!window.finishPngExport)
+   await p.getByText('Preparing redacted PNG locally…').waitFor()
+   await p.getByRole('button',{name:'Cancel PNG export'}).click()
+   assert.equal(await p.evaluate(()=>{window.finishPngExport();return window.lateExports}),0)
+   assert.equal(await p.evaluate(()=>window.terminatedPngWorkers),1)
+   assert.equal(await p.getByRole('button',{name:'Save redacted PNG'}).isEnabled(),true)
+   await p.getByRole('button',{name:'Save redacted PNG'}).click()
    await p.getByText('Redact a support screenshot',{exact:true}).click()
    await p.waitForFunction(()=>document.querySelector('#privacy-canvas').hidden)
    assert.equal(await p.evaluate(()=>{window.finishPngExport();return window.lateExports}),0)
+   assert.equal(await p.evaluate(()=>window.terminatedPngWorkers),2)
    await p.getByText('Redact a support screenshot',{exact:true}).click()
    await p.getByText('No screenshot selected.',{exact:true}).waitFor()
    assert.ok(posts.every(raw=>JSON.parse(raw).kind==='ping'))
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
    assert.deepEqual(errors,[])
-   console.log('Chromium passed: real local PNG export, exact opaque blackout and unchanged surrounding pixels, undo, clear on collapse or navigation, stale decode skipped, no upload.')
+   console.log('Chromium passed: real worker PNG export, exact opaque blackout and unchanged surrounding pixels, undo, clear on collapse or navigation, stale decode skipped, cancellation blocks late downloads, no upload.')
  }finally{await browser?.close();proc.kill()}
 })().catch(e=>{console.error(e);process.exitCode=1})

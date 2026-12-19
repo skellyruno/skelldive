@@ -28,6 +28,31 @@ async function compareStillFiles(files,threshold,selection){
  report.possibleCaret=isPossibleCaret(report)
  return report
 }
+// Only original-size blacked-out pixels ever reach the PNG encoder.
+async function exportRedactedPng(file,boxes,size){
+ if(!(file instanceof File)||file.size<33||file.size>20*1024*1024)
+  throw Error('Choose a PNG screenshot up to 20 MiB.')
+ if(typeof OffscreenCanvas!=='function')throw Error('Redacted PNG export is not available.')
+ importScripts('/image_privacy.js')
+ const {width,height}=pngDimensions(await file.slice(0,33).arrayBuffer())
+ if(size?.width!==width||size?.height!==height)throw Error('Screenshot size changed; review the file again.')
+ const bitmap=await createImageBitmap(file)
+ let canvas
+ try{
+  if(bitmap.width!==width||bitmap.height!==height)throw Error('PNG dimensions could not be verified.')
+  canvas=new OffscreenCanvas(width,height)
+  const ctx=canvas.getContext('2d',{willReadFrequently:true})
+  if(!ctx)throw Error('Redacted PNG export is not available.')
+  ctx.drawImage(bitmap,0,0)
+  const pixels=ctx.getImageData(0,0,width,height)
+  blackoutBitmap(pixels.data,width,height,boxes)
+  ctx.putImageData(pixels,0,0)
+  return await canvas.convertToBlob({type:'image/png'})
+ }finally{
+  bitmap.close()
+  if(canvas)canvas.width=canvas.height=0
+ }
+}
 async function preflightWave(file){
  const invalid=()=>Error('Choose a complete RIFF/WAVE file.')
  if(file.size<12)throw invalid()
@@ -44,6 +69,7 @@ function readWaveEnvelope(file,end){
 }
 onmessage=async ({data})=>{
  try{
+  if(data.kind==='blackout'){postMessage({png:await exportRedactedPng(data.file,data.boxes,data.size)});return}
   if(data.kind==='still'){postMessage({report:await compareStillFiles(data.files,data.threshold,data.box)});return}
   const files=data.files, max=128*1024*1024
   if(!Array.isArray(files)||files.length!==(data.kind==='pair'?2:1)||files.some(f=>!(f instanceof File)||f.size>max||f.size<1))throw new Error('Choose valid files up to 128 MiB each.')

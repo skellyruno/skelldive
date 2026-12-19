@@ -3,8 +3,9 @@
  const panel=by('privacy-panel')
  const canvas=by('privacy-canvas'), ctx=canvas.getContext('2d')
  if(!ctx)return
- let image=null, boxes=[], undoHistory=[], start=null, preview=null, candidate=null, inputVersion=0, exporting=false
+ let image=null, sourceFile=null, exportJob=null, exportTimer=null, boxes=[], undoHistory=[], start=null, preview=null, candidate=null, inputVersion=0
  const file=by('privacy-file'), status=by('privacy-status'), save=by('privacy-save'), undo=by('privacy-undo')
+ const cancelExport=by('privacy-cancel')
  const edit=by('privacy-edit'), coords=['x','y','width','height'].map(k=>by('privacy-'+k))
  let ocrVersion=0, suggestionVersion=0, words=[]
  const tsv=by('privacy-tsv'), query=by('privacy-query'), matches=by('privacy-matches'), find=by('privacy-find')
@@ -69,8 +70,16 @@
    }
    paintCandidates()
  }
+ function stopExport(){
+   exportJob?.terminate();exportJob=null;clearTimeout(exportTimer);exportTimer=null
+   cancelExport.hidden=true
+ }
+ function finishExport(message){
+   stopExport();status.textContent=message;display()
+ }
+ cancelExport.onclick=()=>finishExport('Export canceled. Your blackout regions are still here.')
  function empty(){
-   forgetOcr();inputVersion++;image?.close();image=null;boxes=[];undoHistory=[];start=null;preview=candidate=null;exporting=false
+   stopExport();forgetOcr();inputVersion++;image?.close();image=sourceFile=null;boxes=[];undoHistory=[];start=null;preview=candidate=null
    canvas.width=1;canvas.height=1;canvas.hidden=true;edit.hidden=true;file.value=''
    for(const c of coords)c.value=''
    undo.textContent='Undo region'
@@ -91,10 +100,10 @@
   }
   const lastSize=undoHistory.at(-1)?.size
   undo.textContent=lastSize>1?'Undo '+lastSize+' regions':'Undo region'
-  save.disabled=!boxes.length||exporting;undo.disabled=!boxes.length||exporting;by('privacy-add').disabled=exporting
+  save.disabled=!boxes.length||Boolean(exportJob);undo.disabled=!boxes.length||Boolean(exportJob);by('privacy-add').disabled=Boolean(exportJob)
  }
  function addRegions(areas,restore=null){
-  if(!image||exporting||!areas.length)return false
+  if(!image||exportJob||!areas.length)return false
   if(boxes.length+areas.length>MAX_AREAS){status.textContent='This would exceed '+MAX_AREAS+' regions. No areas added. Undo a region or select fewer matches.';return false}
   const clipped=areas.map(box=>clippedBox(box,image.width,image.height,2))
   if(clipped.some(box=>!box)){status.textContent='Choose a nonempty region inside the image.';return false}
@@ -113,7 +122,7 @@
    const decoded=await createImageBitmap(f)
    if(current!==inputVersion||!panel.open){decoded.close();return}
    if(decoded.width!==header.width||decoded.height!==header.height){decoded.close();throw Error('PNG dimensions changed during decode.')}
-   image=decoded
+   image=decoded;sourceFile=f
    const scale=Math.min(1,960/image.width,720/image.height)
    canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale))
    canvas.hidden=false;edit.hidden=false
@@ -128,7 +137,7 @@
  }
  function dragBox(a,b){return {x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(a.x-b.x),height:Math.abs(a.y-b.y)}}
  canvas.onpointerdown=e=>{
-  if(!image||exporting||e.button!==0||start)return
+  if(!image||exportJob||e.button!==0||start)return
   canvas.setPointerCapture(e.pointerId);start={id:e.pointerId,point:position(e)}
  }
  canvas.onpointermove=e=>{if(image&&start?.id===e.pointerId){preview=dragBox(start.point,position(e));display()}}
@@ -143,35 +152,33 @@
   const [x,y,width,height]=coords.map(c=>Number(c.value));add({x,y,width,height})
  }
  undo.onclick=()=>{
-  if(exporting)return
+  if(exportJob)return
   const entry=undoHistory.pop();if(!entry)return
   boxes.splice(-entry.size);entry.restore?.()
   status.textContent=boxes.length+' blacked-out region(s).';display()
  }
  by('privacy-clear').onclick=empty
  save.onclick=()=>{
-  if(!image||!boxes.length||exporting)return
-  const current=inputVersion
-  const out=document.createElement('canvas');out.width=image.width;out.height=image.height
-  const c=out.getContext('2d',{willReadFrequently:true})
-  if(!c){status.textContent='Could not prepare the export.';return}
-  exporting=true;display()
-  try{
-   c.drawImage(image,0,0)
-   const pixels=c.getImageData(0,0,out.width,out.height)
-   blackoutBitmap(pixels.data,out.width,out.height,boxes)
-   c.putImageData(pixels,0,0)
-   out.toBlob(blob=>{
-    out.width=out.height=1
-    if(current!==inputVersion||!panel.open)return
-    exporting=false;display()
-    if(!blob){status.textContent='Could not encode the redacted copy.';return}
-    const url=URL.createObjectURL(blob), link=document.createElement('a')
-    link.href=url;link.download='SkellDive-redacted.png';link.click()
-    setTimeout(()=>URL.revokeObjectURL(url),3000)
-    status.textContent='Redacted copy prepared. Open it separately and check all sensitive areas before sharing.'
-   },'image/png')
-  }catch{out.width=out.height=1;exporting=false;display();status.textContent='Redaction failed; no copy was downloaded.'}
+  if(!image||!sourceFile||!boxes.length||exportJob)return
+  let job
+  try{job=new Worker('/studio_worker.js')}
+  catch{finishExport('Could not start redacted PNG export.');return}
+  exportJob=job;cancelExport.hidden=false;start=preview=null;display()
+  status.textContent='Preparing redacted PNG locally…'
+  job.onmessage=({data})=>{
+   if(exportJob!==job||!panel.open)return
+   if(!(data?.png instanceof Blob)||data.png.type!=='image/png'||!data.png.size){
+    finishExport('Redaction failed; no copy was downloaded.');return
+   }
+   finishExport('Redacted copy prepared. Open it separately and check all sensitive areas before sharing.')
+   const url=URL.createObjectURL(data.png),link=document.createElement('a')
+   link.href=url;link.download='SkellDive-redacted.png';link.click()
+   setTimeout(()=>URL.revokeObjectURL(url),3000)
+  }
+  job.onerror=()=>{if(exportJob===job)finishExport('Redaction failed; no copy was downloaded.')}
+  exportTimer=setTimeout(()=>{if(exportJob===job)finishExport('PNG export took too long. Try a smaller screenshot.')},30000)
+  try{job.postMessage({kind:'blackout',file:sourceFile,boxes,size:{width:image.width,height:image.height}})}
+  catch{finishExport('Could not start redacted PNG export.')}
  }
  panel.addEventListener('toggle',()=>{if(!panel.open)empty()})
  window.clearSkellImagePrivacy=empty

@@ -52,7 +52,7 @@ window.addEventListener('pagehide',()=>{clearReview();stopRequest()})
 function choose(i){
  if(tab===5&&i!==5){clearVoice();closeNotes()}
  if(tab===3&&i!==3)clearStudioInputs()
- if(tab===2&&i!==2){discardSteps();clearBoardPlan();clearLegacyReview();clearSpeechReview();clearBoardArrow();$('board-template-filter').value=''}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
+ if(tab===2&&i!==2){discardSteps();clearBoardPlan();clearLegacyReview();clearSpeechReview();closeCoach();clearBoardArrow();$('board-template-filter').value=''}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
  for(let [id,v] of Object.entries({tag:t,heading:h,desc:d,go:g}))$(id).textContent=v
  document.querySelectorAll('nav button').forEach((b,j)=>{const active=(j===0?5:j-1)===i;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})
  $('unified-workflow').hidden=i!==5;$('flow-return').hidden=i===5
@@ -108,7 +108,7 @@ async function send(confirm,snapshot){
  finally{if(id===generation){$('go').disabled=false;$('request-cancel').hidden=true;generationJob=null;if(!currentReview)$('status').textContent='● LOCAL'}}
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
-$('clear').onclick=()=>{closeNotes();discardSteps();forgetChat();$('flow-task').value='';clearFlowSuggestion();clearStudioInputs();clearVoice();contextWindow.clear();reset();boardState=freshBoard();clearBoardArrow();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
+$('clear').onclick=()=>{closeNotes();discardSteps();forgetChat();$('flow-task').value='';clearFlowSuggestion();clearStudioInputs();clearVoice();contextWindow.clear();reset();boardState=freshBoard();closeCoach();clearBoardArrow();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
 $('quit').onclick=async()=>{reset();clearInterval(heartbeat);await post({kind:'quit'});document.querySelector('main').textContent='SkellDive closed. Separate agent consoles remain independent.'}
 $('request-cancel').onclick=dismiss
 let lastEscape=-Infinity
@@ -138,7 +138,7 @@ document.onkeydown=e=>{
 }
 const heartbeat=window.skellWorkspace?null:setInterval(()=>post({kind:'ping'}).catch(()=>$('status').textContent='OFFLINE'),30000)
 choose(5)
-let boardState=freshBoard(), preparedBoard=null, showHint=false, boardArrow=null
+let boardState=freshBoard(), preparedBoard=null, showHint=false, coachStep=0, boardArrow=null
 function drawBoardArrow(){
  const svg=$('boardArrow')
  svg.hidden=!boardArrow
@@ -163,10 +163,19 @@ function displayBoard(){
 }
 function renderHint(){
  const hint=$('boardHint'),canvas=$('boardCanvas')
- hint.hidden=!showHint
+ hint.hidden=$('boardCoach').hidden=!showHint
  if(!showHint||$('board').hidden)return
- const target=boardState.selected?$('boardStar'):$('boardSelect')
- hint.textContent=boardState.selected?'Star the practice note':'Select the practice title'
+ const cards=[
+   ['boardSelect','Select the practice title',boardState.selected],
+   ['boardStar','Star the practice note',boardState.starred],
+   ['boardColor','Turn the board purple',boardState.accent]
+ ]
+ const [id,copy,done]=cards[coachStep]
+ const target=$(id)
+ hint.textContent=copy
+ $('coachProgress').textContent='Coach step '+(coachStep+1)+' of '+cards.length+(done?' · done':'')
+ $('coachBack').disabled=coachStep===0
+ $('coachNext').textContent=done?(coachStep===cards.length-1?'Finish coach':'Next hint'):'Skip hint'
  hint.classList.remove('fallback')
  const rect=(e)=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height}}
  const region=rect(canvas)
@@ -175,9 +184,22 @@ function renderHint(){
  if(placed?.clear){hint.style.left=(placed.x-region.x)+'px';hint.style.top=(placed.y-region.y)+'px'}
  else{hint.classList.add('fallback')}
 }
+function closeCoach(){
+ showHint=false;coachStep=0
+ $('boardShowHint').setAttribute('aria-pressed','false')
+ $('boardShowHint').textContent='Show coach hint'
+ renderHint()
+}
 $('boardShowHint').onclick=()=>{
- showHint=!showHint;$('boardShowHint').setAttribute('aria-pressed',String(showHint))
- $('boardShowHint').textContent=showHint?'Hide coach hint':'Show coach hint';renderHint()
+ if(showHint){closeCoach();return}
+ showHint=true;coachStep=0;$('boardShowHint').setAttribute('aria-pressed','true')
+ $('boardShowHint').textContent='Hide coach hint';renderHint()
+}
+$('coachBack').onclick=()=>{if(showHint&&coachStep>0){coachStep--;renderHint();if(coachStep===0)$('coachNext').focus()}}
+$('coachNext').onclick=()=>{
+ if(!showHint)return
+ if(coachStep===2){closeCoach();$('boardShowHint').focus();return}
+ coachStep++;renderHint()
 }
 new ResizeObserver(()=>{renderHint();drawBoardArrow()}).observe($('boardCanvas'))
 // A recorder confined to Practice. Never hooks system input or stores values.
@@ -227,7 +249,7 @@ for(const k of ['Title','Star','Color'])$('board'+(k==='Title'?'Select':k)).oncl
  }
  boardState=applyBoard(boardState,{kind:'click',key:k.toLowerCase()});displayBoard()}
 function clearBoardPlan(){preparedBoard=null;$('boardRun').hidden=true;$('boardFields').replaceChildren();$('boardStatus').textContent=''}
-$('boardReset').onclick=()=>{discardSteps();boardState=freshBoard();clearBoardArrow();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
+$('boardReset').onclick=()=>{discardSteps();boardState=freshBoard();closeCoach();clearBoardArrow();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
 $('boardDemo').onclick=()=>{field.value=demoWorkflow;clearBoardPlan();field.focus()}
 field.addEventListener('input',clearBoardPlan)
 $('boardPrepare').onclick=()=>{

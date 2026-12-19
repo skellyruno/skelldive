@@ -599,7 +599,12 @@ for(const tool of WORKFLOW_TOOLS){
   }
   // Do not prefill text into Studio or the Practice command simulator.
   if([0,4].includes(tool.tab)){field.value=draft;field.focus()}
-  if(tool.tab===1){$('mode').value='ask';field.focus()}
+  if(tool.tab===1){
+   $('mode').value='ask'
+   const target=recommendDesktopDestination(draft)
+   if(target)field.value=target.command
+   field.focus()
+  }
  }
  $('flow-tools').append(b)
 }
@@ -609,7 +614,7 @@ $('flow-suggest').onclick=()=>{
  clearFlowSuggestion()
  if(!$('flow-task').value.trim()){$('flow-route').textContent='Enter what you want to do first.';return}
  const item=recommendWorkflow($('flow-task').value)
- const panel=item.id==='studio'?recommendStudioPanel($('flow-task').value):item.id==='practice'?recommendPracticeDestination($('flow-task').value):null
+ const panel=item.id==='studio'?recommendStudioPanel($('flow-task').value):item.id==='practice'?recommendPracticeDestination($('flow-task').value):item.id==='desktop'?recommendDesktopDestination($('flow-task').value):null
  $('flow-route').textContent='Suggested: '+item.title+'. '+(panel?panel.title+'.':item.help)+' Choose it below when you’re ready.'
  $('flow-tools').querySelector('[data-flow-tool="'+item.id+'"]').setAttribute('aria-current','true')
 }

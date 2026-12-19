@@ -1,5 +1,5 @@
 const test=require('node:test'),a=require('node:assert/strict')
-const {recommendWorkflow,recommendStudioPanel,recommendPracticeDestination,WORKFLOW_TOOLS}=require('./unified_workflow')
+const {recommendWorkflow,recommendStudioPanel,recommendPracticeDestination,recommendDesktopDestination,WORKFLOW_TOOLS}=require('./unified_workflow')
 test('one suggestion per request; Studio and Practice aren’t sent to an action route',()=>{
  for(const [q,id] of [['redact a screenshot','studio'],['mask private fields in a support log','studio'],['compare WAVs','studio'],['compare two screenshots','studio'],['combine draft templates','practice'],['review workflow files from the drafts','practice'],
   ['list open windows','desktop'],['ask my local model','answer'],['preview a transcript','practice'],['Skell Master crackling','guides'],['open calculator','guides']]){
@@ -26,4 +26,13 @@ test('Practice guidance distinguishes review files from transcript preview',()=>
  a.equal(recommendPracticeDestination('preview a voice transcript').id,'speech-review-panel')
  a.equal(recommendPracticeDestination('practice a workflow'),null)
  a.equal(recommendPracticeDestination('review both a voice transcript and draft workflow files'),null)
+})
+
+test('support report routes to a fixed local command rather than forwarding private text',()=>{
+ const ask='Create a diagnostic report for private issue'
+ a.equal(recommendWorkflow(ask).id,'desktop')
+ a.equal(recommendDesktopDestination(ask).command,'support report')
+ a.equal(recommendWorkflow('redact a support log for my support report').id,'studio')
+ a.equal(recommendDesktopDestination('redact a support report'),null)
+ a.equal(recommendDesktopDestination('inspect a window'),null)
 })

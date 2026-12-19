@@ -6,13 +6,15 @@ The preceding portable Windows checkpoint is source commit 82216514870cb0ed26ac5
 
 ## Verified consolidation checkpoint 2026-12-19
 
-Source `63abe3936c4cbde7eb0cbcb639879c9255e4e29c`, draft PR #1. On Linux, Node 24.24.0 ran 89 JavaScript checks and Python 3.12.16 with pytest 8.4.2 ran 776 checks. Eight Chromium 131 flows passed: draft import, image privacy, offline setup, launcher renderer, still comparison, Studio, unified Workspace, and Practice persistence. These use local test data and mock platform bridges where applicable. The six-draft inner ZIP matched the inventory digest and all 1,918 entries passed CRC checks. Archive integrity and the portable tests do not establish full behavior parity.
+Source `ea6be5445ffcf85ff55c94c7a1cb0629c527cc8a`, draft PR #1. Linux validation passed **873 checks** (97 JavaScript with Node 24.24.0; 776 Python with Python 3.12.16 and pytest 8.4.2) and eight Chromium 131 flows: draft import, image privacy, offline setup, launcher renderer, still comparison, Studio, unified Workspace, and Practice persistence. These use synthetic files or loopback and mocked platform bridges where applicable.
 
-- **Workflow:** Start with the original editable request, choose a tool, then review or act explicitly. The support report route fills a fixed command, requires Review, and saves only allowlisted runtime metadata on request. Offline setup can be skipped to try the simulated Practice coach.
-- **Practice and draft review:** Reviews report why entries were skipped by position, without showing skipped names or private commands. Repeated step checks are reused per file; every full workflow is still validated. A late save cannot clear a newer draft. A passed check that preceded the last simulated action is labeled as such.
-- **Studio:** A narrow image difference may be labeled a possible text caret without altering pixel counts. Files still stay local.
+The original six-draft inner ZIP matched the existing inventory digest and passed all 1,918 file CRCs. That verifies the preserved inputs, not full behavior parity. The [earlier checkpoint](https://github.com/skellyruno/skelldive/blob/42c71a5f66ce3ce6c9f907867a9f69e2508d34b8/HANDOFF.md#verified-consolidation-checkpoint-2026-12-19) covers the prior baseline.
 
-Continue from the [capability ledger](UNIFIED_WORKFLOW.md), not the archived file count. Full draft parity remains open. No new portable Windows package was produced: exact pinned `whisper-cli.exe` is still missing. Native Windows microphone, shortcuts, tray, mixed DPI, FL Studio and performance remain unverified. Keep the originals outside Git and leave the PR in draft.
+- **Workflow:** One editable request, then choose, review, and act explicitly. Single WAV or VST3 requests focus a visible picker. Mixed Studio requests leave the tool choice open. No file is selected or read by routing.
+- **Practice and draft review:** Review reasons are shown by position, without names or private commands. Invalid UTF-8 does not silently change names. OpenSkydive arrows connect control edges on the simulated board; transcript follow-up review uses explicitly simulated context only.
+- **Studio:** Screenshot comparison can reuse a changed region and save a local report without pixels or names. WAV A/B reports a mismatched tail separately from the common range, and identifies missing or malformed inputs by side. Stereo speech boundary detection measures both channels. The mono metrics pass was 29–46% faster on synthetic Linux inputs with identical outputs; see [the benchmark](benchmarks/studio/README.md). Those measurements are not end-to-end app timings.
+
+Continue from [the current capability ledger](UNIFIED_WORKFLOW.md), not the archived file count or the historical table below. No new Windows package was produced: the exact pinned `whisper-cli.exe` is still missing. Native Windows microphone, shortcuts, tray, mixed DPI, FL Studio and performance remain unverified. Keep the originals outside Git and leave the PR in draft.
 
 ## Continuation prompt
 
@@ -22,7 +24,9 @@ Continue from the [capability ledger](UNIFIED_WORKFLOW.md), not the archived fil
 
 The empty public repository was initialized with 753084f. Continue on feature/windows-preview. Do not merge until qualified. The private source package contains the active code and private-drafts/skelldive/skelldivedraft1 through 6. All 1,918 original files were extracted and read back against the original ZIP. private-drafts/SHA256.json enumerates each. Recovery is independent of the active modules. Keep private drafts, captures, recordings, personal notes and logs out of Git. The supplied ZIP omits several original root build manifests. Do not infer that each draft is independently buildable.
 
-## Integration ledger
+## Historical integration ledger
+
+This table describes the early preview, not the latest ports. Use UNIFIED_WORKFLOW.md for present coverage.
 
 | Draft | Used by the preview | Still outside the unified Windows path |
 |---|---|---|

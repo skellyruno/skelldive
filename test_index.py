@@ -82,3 +82,66 @@ class IndexTests(unittest.TestCase):
                               word[:i] + 'x' + word[i+1:]):
                     with self.subTest(query=query):
                         self.assertEqual(index.search(query), legacy_search(index, query))
+
+    def test_single_guide_queries_preserve_ties_and_return_fresh_lists(self):
+        text = '\n'.join(f'# SkellForge chapter{i}\nchorus note{i}' for i in range(150))
+        index = Index(text)
+        for query in ('skellforge', 'skellforg', 'ChOrUs chorus', 'unmatched'):
+            with self.subTest(query=query):
+                first = index.search(query)
+                self.assertEqual(first, legacy_search(index, query))
+                first.clear()
+                self.assertEqual(index.search(query), legacy_search(index, query))
+        for i in range(150):
+            index.search(f'chapter{i}')
+        self.assertLessEqual(index._single.cache_info().currsize, 128)
+
+    def test_multi_term_rank_cache_preserves_order_multiplicity_and_fresh_lists(self):
+        source = '\n'.join(f'# SkellForge chapter{i}\nchorus note{i}' for i in range(150))
+        index = Index(source)
+        queries = ('skellforg skellforge chorus', 'chorus skellforge', 'chorus skellforge no_match',
+                   'chapter4 chapter3 chorus', 'chapter3 chapter4 chorus',
+                   ' '.join(f'chapter{i}' for i in range(10)))
+        for query in queries:
+            expected = legacy_search(index, query)
+            result = index.search(query)
+            self.assertEqual(result, expected)
+            result.clear()
+            self.assertEqual(index.search(query), expected)
+        self.assertEqual(index._ranked.cache_info().currsize, 4)
+        for i in range(150):
+            index.search(f'chorus chapter{i}')
+        self.assertEqual(index._ranked.cache_info().currsize, 128)
+
+    def test_search_uses_last_complete_index_during_reload(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        from unittest.mock import patch
+        from core import Session
+        rebuilding, finish = Event(), Event()
+        old = Index('# Archive\nneedle old')
+        new = Index('# Current\nneedle new')
+        session = Session()
+        with patch('core.load', return_value=old):
+            self.assertEqual(session.guides('needle')['hits'], old.docs)
+
+        def load_new():
+            rebuilding.set()
+            if not finish.wait(3):
+                raise TimeoutError('test never released the rebuild')
+            return new
+
+        with patch('core.load', side_effect=load_new), ThreadPoolExecutor(2) as pool:
+            reload = pool.submit(session.reload_guides)
+            self.assertTrue(rebuilding.wait(2))
+            try:
+                search = pool.submit(session.guides, 'needle')
+                self.assertEqual(search.result(timeout=.5)['hits'], old.docs)
+            finally:
+                finish.set()
+            self.assertEqual(reload.result(timeout=2), {'text': '1 sections indexed.'})
+        self.assertEqual(session.guides('needle')['hits'], new.docs)
+        with patch('core.load', side_effect=ValueError('malformed source')):
+            with self.assertRaises(ValueError):
+                session.reload_guides()
+        self.assertEqual(session.guides('needle')['hits'], new.docs)

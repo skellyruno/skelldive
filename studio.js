@@ -24,28 +24,39 @@ function readWave(bytes) {
   if (fmt < 0 || data < 0) invalid()
   let format = u16(fmt)
   const channels = u16(fmt + 2), rate = u32(fmt + 4), bits = u16(fmt + 14)
+  let validBits = bits
   if (format === 0xfffe) {
     if (fmtSize < 40 || u16(fmt + 16) < 22 || u16(fmt + 16) + 18 > fmtSize ||
-        u16(fmt + 18) !== bits || u16(fmt + 26) !== 0 || u32(fmt + 28) !== 0x00100000 ||
+        u16(fmt + 26) !== 0 || u32(fmt + 28) !== 0x00100000 ||
         u32(fmt + 32) !== 0xaa000080 || u32(fmt + 36) !== 0x719b3800) invalid()
+    validBits = u16(fmt + 18)
     format = u16(fmt + 24)
   }
   const float = format === 3
   if (![1, 2].includes(channels) || !rate || !(float ? bits === 32 : format === 1 && [16, 24, 32].includes(bits))) invalid()
+  if (!validBits || validBits > bits || (float && validBits !== bits)) invalid()
   const sampleBytes = bits / 8, stride = channels * sampleBytes, frames = length / stride
   if (!Number.isInteger(frames) || u16(fmt + 12) !== stride || u32(fmt + 8) !== rate * stride) invalid()
   const scale = 2 ** (bits - 1)
+  const integer = bits === 16 ? p => view.getInt16(p, true)
+    : bits === 24 ? p => u16(p) + 65536 * view.getInt8(p + 2)
+    : p => view.getInt32(p, true)
+  // WAVEFORMATEXTENSIBLE PCM stores valid bits at the high end of the container.
+  const padding = 2 ** (bits - validBits) - 1
   const read = float ? p => view.getFloat32(p, true)
-    : bits === 16 ? p => view.getInt16(p, true) / scale
-    : bits === 24 ? p => (u16(p) + 65536 * view.getInt8(p + 2)) / scale
-    : p => view.getInt32(p, true) / scale
-  return {channels, rate, bits, float, frames, sampleBytes, stride, data, length, scale, read}
+    : !padding ? p => integer(p) / scale
+    : p => {
+        const sample = integer(p)
+        if (sample & padding) throw Error('WAV contains nonzero sample padding.')
+        return sample / scale
+      }
+  return {channels, rate, bits, validBits, float, frames, sampleBytes, stride, data, length, read}
 }
 function analyzeWave(bytes) {
-  const {channels, rate, bits, float, frames, sampleBytes, stride, data, length, scale, read} = readWave(bytes)
+  const {channels, rate, bits, validBits, float, frames, sampleBytes, stride, data, length, read} = readWave(bytes)
   const invalid = () => { throw new Error('Unsupported WAV') }
   let leftPeak = 0, rightPeak = 0, ll = 0, rr = 0, lr = 0, sumL = 0, sumR = 0, fullScale = 0
-  const threshold = float ? 1 : 1 - 1 / scale
+  const threshold = float ? 1 : 1 - 2 ** (1 - validBits)
   for (let p = data; p < data + length; p += stride) {
     const l = read(p), r = channels === 2 ? read(p + sampleBytes) : l
     if (float && (!Number.isFinite(l) || !Number.isFinite(r))) invalid()
@@ -57,7 +68,7 @@ function analyzeWave(bytes) {
     ll += l * l; rr += r * r; lr += l * r; sumL += l; sumR += r
   }
   const rms = Math.sqrt((ll + rr) / (2 * frames)), peak = Math.max(leftPeak, rightPeak)
-  return {channels, rate, bits, float, frames, peak, rms, fullScale,
+  return {channels, rate, bits, validBits, float, frames, peak, rms, fullScale,
     crest: rms ? 20 * Math.log10(peak / rms) : null,
     dc: channels === 2 ? [sumL / frames, sumR / frames] : [sumL / frames],
     channelPeaks: channels === 2 ? [leftPeak, rightPeak] : [leftPeak],
@@ -66,8 +77,10 @@ function analyzeWave(bytes) {
 }
 function waveReport(bytes) {
   const w = analyzeWave(bytes), db = a => a ? (20 * Math.log10(a)).toFixed(2) + ' dBFS' : '−∞ dBFS'
+  const precision = w.validBits + '-bit ' + (w.float ? 'float' : 'PCM') +
+    (w.validBits === w.bits ? '' : ' in ' + w.bits + '-bit storage')
   return [
-    w.rate + ' Hz   /   ' + w.channels + ' ch   /   ' + w.bits + '-bit ' + (w.float ? 'float' : 'PCM') + '   /   ' + (w.frames / w.rate).toFixed(2) + ' s',
+    w.rate + ' Hz   /   ' + w.channels + ' ch   /   ' + precision + '   /   ' + (w.frames / w.rate).toFixed(2) + ' s',
     'Sample peak   ' + db(w.peak),
     'Per-channel peaks   ' + w.channelPeaks.map(db).join(' / '),
     'RMS   ' + db(w.rms),

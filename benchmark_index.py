@@ -29,7 +29,7 @@ rnd=random.Random(9)
 synthetic=base+"\n"+"\n".join(f"# Skellbench{i}\n"+" ".join(rnd.choices(["chorus","release","stereo","vst3","window","latency","skellforge"],k=8)) for i in range(3000))
 exact=["windows vst3","skellforge","stereo chorus","latency release"]
 typos=["skellforg","skellforg windows","skellbenc0","skellbenc3"]
-for n,label,text,queries in [(1800,'built-in exact',base,exact),(180,'large exact',synthetic,exact),(18,'large repeated typo',synthetic,typos)]:
+for n,label,text,queries in [(1800,'built-in exact',base,exact),(180,'large exact',synthetic,exact),(300,'large repeated single tag',synthetic,['chorus','release','latency','SkellForge']),(18,'large repeated typo',synthetic,typos)]:
  a,b=old.Index(text),Index(text)
  assert [a.search(q) for q in queries]==[b.search(q) for q in queries]
  for idx in (a,b):

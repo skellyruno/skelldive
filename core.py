@@ -42,6 +42,8 @@ class Index:
             weight = math.log1p(size / (1 + len(hits)))
             self.post[term] = tuple((i, tf * weight) for i, tf in hits)
         self._nearest = lru_cache(maxsize=128)(self._uncached_nearest)
+        self._single = lru_cache(maxsize=128)(self._uncached_single)
+        self._ranked = lru_cache(maxsize=128)(self._uncached_ranked)
 
     @cached_property
     def _alphabet(self):
@@ -63,14 +65,36 @@ class Index:
         eligible = (candidate for candidate in self.post if low <= len(candidate) <= high)
         return next(iter(difflib.get_close_matches(term, eligible, 1, .79)), term)
 
+    def _uncached_single(self, term):
+        return tuple(i for i, _ in heapq.nlargest(
+            3, self.post.get(term, ()), key=lambda hit: hit[1]))
+
     def search(self, query):
-        scores = {}
-        for term in dict.fromkeys(tokens(query)):
+        terms = dict.fromkeys(tokens(query))
+        if len(terms) == 1:
+            term = next(iter(terms))
             if term not in self.post and 5 <= len(term) <= 32 and term.startswith('sk'):
                 term = self._nearest(term)
-            for i, weight in self.post.get(term, ()):
+            return [self.docs[i] for i in self._single(term)] if term in self.post else []
+        resolved = []
+        for term in terms:
+            if term not in self.post and 5 <= len(term) <= 32 and term.startswith('sk'):
+                term = self._nearest(term)
+            if term in self.post:
+                resolved.append(term)
+        if len(resolved) == 1:
+            return [self.docs[i] for i in self._single(resolved[0])]
+        # Keep order and multiplicity for floating-point sums and stable ties.
+        # Cache only small keys made of indexed terms, never raw queries.
+        rank = self._ranked if 2 <= len(resolved) <= 8 else self._uncached_ranked
+        return [self.docs[i] for i in rank(tuple(resolved))]
+
+    def _uncached_ranked(self, terms):
+        scores = {}
+        for term in terms:
+            for i, weight in self.post[term]:
                 scores[i] = scores.get(i, 0) + weight
-        return [self.docs[i] for i in heapq.nlargest(3, scores, key=scores.__getitem__)]
+        return tuple(heapq.nlargest(3, scores, key=scores.__getitem__))
 
 def load():
     text = (ROOT/'knowledge.md').read_text('utf8')
@@ -180,12 +204,18 @@ class Session:
 
     @property
     def index(self):
+        # Existing searches use the last complete snapshot while the next one
+        # builds. Cold readers still serialize behind the first index creation.
+        ready = self._index
+        if ready is not None:
+            return ready
         with self._index_lock:
             if self._index is None:
                 start, cpu = time.perf_counter(), time.process_time()
-                self._index = load()
+                built = load()
                 self.index_cost = {'wallMs': (time.perf_counter()-start)*1000,
                                    'cpuMs': (time.process_time()-cpu)*1000}
+                self._index = built
             return self._index
 
     def reload_guides(self):

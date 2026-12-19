@@ -1,16 +1,16 @@
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
-const {analyzeWave, waveReport} = require('./studio')
+const {analyzeWave, waveReport, compareWaves} = require('./studio')
 function chunk(id, body) {
   const out = Buffer.alloc(8 + body.length + (body.length & 1))
   out.write(id, 0); out.writeUInt32LE(body.length, 4); body.copy(out, 8); return out
 }
-function wav(samples, {format=1, channels=1, bits=16, extended=false, reorder=false}={}) {
+function wav(samples, {format=1, channels=1, bits=16, extended=false, reorder=false, validBits=bits}={}) {
   const fmt = Buffer.alloc(extended ? 40 : 16), bytes = bits/8, rate=48000
   fmt.writeUInt16LE(extended ? 0xfffe : format, 0);fmt.writeUInt16LE(channels, 2)
   fmt.writeUInt32LE(rate, 4);fmt.writeUInt32LE(rate*bytes*channels, 8)
   fmt.writeUInt16LE(bytes*channels, 12);fmt.writeUInt16LE(bits, 14)
-  if(extended){fmt.writeUInt16LE(22,16);fmt.writeUInt16LE(bits,18);fmt.writeUInt16LE(format,24);Buffer.from('00001000800000aa00389b71','hex').copy(fmt,28)}
+  if(extended){fmt.writeUInt16LE(22,16);fmt.writeUInt16LE(validBits,18);fmt.writeUInt16LE(format,24);Buffer.from('00001000800000aa00389b71','hex').copy(fmt,28)}
   const data = Buffer.alloc(samples.length*bytes)
   samples.forEach((x,i)=>format===3?data.writeFloatLE(x,i*bytes):data.writeIntLE(x,i*bytes,bytes))
   const chunks = [chunk('fmt ',fmt),chunk('JUNK',Buffer.from([3])),chunk('data',data)]
@@ -48,4 +48,28 @@ test('silence and invalid data',()=>{
   assert.throws(()=>analyzeWave(ab(wav([0]).subarray(0,-1))))
   const broken=wav([0]);broken.writeUInt16LE(8,32)
   assert.throws(()=>analyzeWave(ab(broken)))
+})
+
+test('extensible padded PCM measures declared precision and matches equivalent samples',()=>{
+  for(const [bits,validBits] of [[24,20],[32,24]]){
+    const max=2**(validBits-1), pad=2**(bits-validBits)
+    const values=[-max,max-1,max-2,max/2,0]
+    const padded=ab(wav(values.map(x=>x*pad),{bits,validBits,extended:true}))
+    const equivalent=ab(wav(values.map(x=>x/max),{format:3,bits:32}))
+    const w=analyzeWave(padded)
+    assert.equal(w.peak,1)
+    assert.equal(w.fullScale,2)
+    assert.equal(w.validBits,validBits)
+    assert.match(waveReport(padded),new RegExp(validBits+'-bit PCM in '+bits+'-bit storage'))
+    const result=compareWaves(padded,equivalent)
+    assert.equal(result.differenceRms,0)
+    assert.equal(result.matchedDifferenceRms,0)
+  }
+})
+test('extensible PCM rejects impossible precision and nonzero padding',()=>{
+  for(const validBits of [0,33]){
+    assert.throws(()=>analyzeWave(ab(wav([0],{bits:32,validBits,extended:true}))),/Unsupported WAV/)
+  }
+  assert.throws(()=>analyzeWave(ab(wav([-255],{bits:32,validBits:24,extended:true}))),/padding/)
+  assert.throws(()=>analyzeWave(ab(wav([0],{format:3,bits:32,validBits:24,extended:true}))),/Unsupported WAV/)
 })

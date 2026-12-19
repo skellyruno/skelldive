@@ -26,6 +26,20 @@ RUNTIME_FILES = ("app.py", "core.py", "index.html", "ui.js", "practice.js", "pra
 DOCS = ("README.md", "HANDOFF.md", "ROADMAP.md", "CONSOLIDATION.md", "DESKTOP.md", "IMPORT_PROGRESS.md", "STUDIO_QA.md", "DRAFT_COMPATIBILITY.md", "SCREENSHOT_PRIVACY.md", "UNIFIED_WORKFLOW.md")
 
 
+VOICE_ONLY = {"whisper-cli.exe", "ggml-base-q5_1.bin"}
+VOICE_SHARED = {"msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"}
+
+
+def engine_layout(pins):
+    layout = {}
+    for name in pins:
+        if name not in VOICE_ONLY:
+            layout["engines/" + name] = name
+        if name in VOICE_ONLY or name in VOICE_SHARED:
+            layout["engines/voice/" + name] = name
+    return layout
+
+
 def sha(p):
     with p.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
@@ -176,26 +190,35 @@ def _assemble(args, candidate):
                 copy_entry(archive,entry,out,dest)
         for name,p in files.items():
             out.write(p,name)
-        for name in pins:
-            if name not in ("whisper-cli.exe", "ggml-base-q5_1.bin"):
-                out.write(args.engines/name, "engines/"+name, compress_type=zipfile.ZIP_STORED)
-            if name in ("whisper-cli.exe", "ggml-base-q5_1.bin", "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
-                out.write(args.engines/name, "engines/voice/"+name, compress_type=zipfile.ZIP_STORED)
+        for member, name in engine_layout(pins).items():
+            out.write(args.engines/name, member, compress_type=zipfile.ZIP_STORED)
         out.writestr("PREVIEW-BUILD.txt",report)
     verify_candidate(candidate, files, pins)
 
 
 def verify_candidate(candidate, files, pins):
+    layout = engine_layout(pins)
     with zipfile.ZipFile(candidate) as z:
-        for member in z.namelist():
-            if member.startswith("engines/"):
-                with z.open(member) as f:
-                    if hashlib.file_digest(f, "sha256").hexdigest() != pins[Path(member).name]:
-                        raise ValueError(f"Packaged engine does not match its pin: {member}")
-        if z.testzip() is not None:
-            raise ValueError("Packaged archive failed its CRC check")
-        if len(z.namelist()) != len(set(z.namelist())):
+        entries = z.infolist()
+        names = {entry.filename for entry in entries}
+        if len(names) != len(entries):
             raise ValueError("Packaged archive contains duplicate members")
+        if {name for name in names if name.casefold().startswith("engines/")} != layout.keys():
+            raise ValueError("Packaged archive has missing or unexpected engine members")
+        # Reading a member once through EOF checks its CRC. Hash models during
+        # that same read instead of scanning hundreds of MiB a second time.
+        for entry in entries:
+            member = entry.filename
+            try:
+                with z.open(entry) as source:
+                    if member in layout:
+                        if hashlib.file_digest(source, "sha256").hexdigest() != pins[layout[member]]:
+                            raise ValueError(f"Packaged engine does not match its pin: {member}")
+                    else:
+                        while source.read(1024 * 1024):
+                            pass
+            except zipfile.BadZipFile as exc:
+                raise ValueError(f"Packaged archive failed its CRC check: {member}") from exc
         for name, path in files.items():
             if z.read(name) != path.read_bytes():
                 raise ValueError(f"Packaged source differs from the checkout: {name}")
@@ -208,7 +231,7 @@ def verify_candidate(candidate, files, pins):
             raise ValueError("Invalid Windows launcher PE signature")
         if struct.unpack_from("<H", header, off + 4)[0] != 0x8664:
             raise ValueError("Windows launcher is not x64")
-        if "runtime/python.exe" not in z.namelist():
+        if "runtime/python.exe" not in names:
             raise ValueError("Packaged Python launcher is missing")
 
 

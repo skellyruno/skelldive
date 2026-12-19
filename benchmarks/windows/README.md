@@ -37,10 +37,11 @@ Each sample uses a fresh process and profile; OS caches are uncontrolled. The dr
 
 Linux harness checks verify trial ordering and old summary compatibility. They do not establish Windows timings; rerun both scenarios on the same Windows machine to compare.
 
-## Import checkpoint
+Idle CPU is an estimate in percent of one core. New traces use the measured
+interval between sample request midpoints, separately for Electron and Python.
+Electron deltas include only matching processes with valid, monotonic counters;
+the summary warns when process turnover or missing counters exclude samples
+from the idle estimate. Older archives retain their recorded interval and match
+Electron by PID and process type when creation time was not recorded.
 
-The five process launches in import-before.json.gz use the portable 8221651 application. Three launches in import-merged.json.gz use 8ed989c on the same Windows host, synthetic index, working directory and 1/96 MiB pairs. See import-summary.txt. Both sets use the guide-first scenario. The old driver predates the scenario field. No trials were trimmed. Windows filesystem caches, background compilation and CPU load were uncontrolled. Separate system snapshots showed 100% load during parts of qualification. This is a small, noisy comparison. It includes a 16.96 second launch and an 8.89 second exit. Do not claim uniform performance gains from these runs.
-
-The later driver sets --skelldive-bench-trace in its isolated profile. The executable reports Python process creation and readiness from the same start timestamp. The ready interval includes spawn. Index measurements are nested within the first search. They use Python process CPU and wall clocks, so wall minus CPU is only a rough indicator of waiting. Memory is the Python process working set, separate from Electron. The Python idle sample includes two diagnostic requests. Renderer load starts after BrowserWindow construction and ends on loadURL resolution. The Playwright timer additionally includes UI readiness and visibility. Teardown measures closing the sidecar input through child close. It is part of the full quit interval. Benchmark metadata includes no task text, tokens, audio, windows or file names. Plain launches do not write trace files.
-
-The failed synchronous Blob slice experiment remains in rejected-range-read.json.gz. The import batch retains bulk WAV reads. The later leading-silence change in Studio is computational and does not reintroduce synchronous range reads.
+Earlier import measurements are in import-before.json.gz, import-merged.json.gz and import-summary.txt. These predate the compact launcher.

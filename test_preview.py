@@ -25,6 +25,26 @@ class PreviewTests(unittest.TestCase):
         self.assertNotIn('synthfixturexy', str(self.ask('synthfixturexy',kind='guides')))
         self.assertEqual(self.ask(kind='notes-remove',app='Mixer'), {'notes':{}})
 
+    def test_remove_note_preserves_other_lines_and_apps(self):
+        for name, line in [('Mixer', 'keep this'), ('Mixer', 'remove this'), ('Editor', 'same note')]:
+            self.assertIn('notes', self.ask(kind='notes-add', app=name, line=line))
+        remaining = {'Mixer': ['keep this'], 'Editor': ['same note']}
+        self.assertEqual(self.ask(kind='notes-remove-line', app='mixer.exe', line='remove this'), {'notes': remaining})
+        self.assertEqual(self.ask(kind='notes-remove-line', app='Mixer', line='REMOVE THIS'), {'notes': remaining})
+        self.assertIn('error', self.ask(kind='notes-remove-line', app='Mixer', line=None))
+        self.assertEqual(self.ask(kind='notes-list'), {'notes': remaining})
+        self.assertEqual(self.ask(kind='notes-remove-line', app='Mixer', line='keep this'), {'notes': {'Editor': ['same note']}})
+
+    def test_edit_note_rejects_stale_and_duplicate_without_losing_original(self):
+        for line in ('first', 'other'):
+            self.ask(kind='notes-add', app='Mixer', line=line)
+        original = {'notes': {'Mixer': ['first', 'other']}}
+        for before, after in (('stale', 'updated'), ('first', 'other'), ('first', '')):
+            self.assertIn('error', self.ask(kind='notes-edit-line', app='Mixer', line=before, replacement=after))
+            self.assertEqual(self.ask(kind='notes-list'), original)
+        self.assertEqual(self.ask(kind='notes-edit-line', app='mixer.exe', line='first', replacement='updated'),
+                         {'notes': {'Mixer': ['updated', 'other']}})
+
     def close_server(self):
         self.server.shutdown()
         self.thread.join(3)
@@ -69,6 +89,15 @@ class PreviewTests(unittest.TestCase):
         self.assertIn('expired', self.ask(confirm=old)['text'])
         self.assertEqual(self.ask(confirm=new)['text'], 'Opened')
         execute.assert_called_once_with('notepad')
+
+    def test_import_compares_command_case_without_folding_named_fields(self):
+        original = self.ask(kind="templates-save", name="Template", source="Click Title; type {{Vocal}}")["items"]
+        result = self.ask(kind="templates-import", entries=[
+            {"name": "Template", "source": "CLICK TITLE; TYPE {{Vocal}}"},
+            {"name": "Template", "source": "click title; type {{vocal}}"},
+        ])
+        self.assertEqual(result["batch"], {"added": 0, "duplicates": 1, "conflicts": 1})
+        self.assertEqual(result["items"], original)
 
     def test_template_routes_are_local_and_do_not_execute_commands(self):
         with patch('core.execute') as execute:

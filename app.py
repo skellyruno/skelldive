@@ -73,18 +73,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     return self.send({'error':str(exc)})
                 except OSError:
                     return self.send({'error':'Local template storage is unavailable.'})
-            if kind in ('notes-list', 'notes-add', 'notes-remove'):
+            if kind in ('notes-list', 'notes-add', 'notes-remove', 'notes-remove-line', 'notes-edit-line'):
                 name = data.get('app')
                 try:
                     if kind=='notes-add':
                         srv.notes.add(name, data.get('line'))
+                    elif kind=='notes-edit-line':
+                        srv.notes.replace_line(name, data.get('line'), data.get('replacement'))
+                    elif kind=='notes-remove-line':
+                        srv.notes.remove_line(name, data.get('line'))
                     elif kind=='notes-remove':
                         if not isinstance(name,str) or not name.strip():
                             raise ValueError()
                         srv.notes.remove(name)
                     return self.send({'notes':srv.notes.all()})
                 except (OSError, AppNotesError):
-                    return self.send({'error':'Could not update local notes. Check for duplicate lines, storage errors or the note limit.'})
+                    return self.send({'error':'Could not update local notes. Check for stale or duplicate notes, storage errors or the note limit.'})
             if kind=='quit':
                 srv.generations.cancel()
                 self.send({'text':'Session closed.'})

@@ -110,3 +110,47 @@ class AssemblyPublicationTests(unittest.TestCase):
                 str(archive)], cwd=package_windows.ROOT, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn('Packaged engine does not match its pin', result.stderr)
+
+    def test_candidate_verifies_full_layout_and_reads_each_engine_once(self):
+        import struct
+        from zipfile import ZipFile
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "fixture.zip"
+            header = bytearray(72)
+            header[:2] = b"MZ"
+            struct.pack_into("<I", header, 60, 64)
+            header[64:70] = b"PE\0\0\x64\x86"
+            payloads = {"chat.gguf": b"engine bytes", "msvcp140.dll": bytes(header)}
+            pins = {name: hashlib.sha256(data).hexdigest() for name, data in payloads.items()}
+            members = {"SkellDive.exe": bytes(header), "runtime/python.exe": bytes(header),
+                       "README.md": b"NON_ENGINE_CRC_MARKER",
+                       "engines/chat.gguf": payloads["chat.gguf"],
+                       "engines/msvcp140.dll": bytes(header),
+                       "engines/voice/msvcp140.dll": bytes(header)}
+
+            def write():
+                with ZipFile(archive, "w") as z:
+                    for name, data in members.items():
+                        z.writestr(name, data)
+
+            write()
+            opens = []
+            original = ZipFile.open
+
+            def track(z, member, *args, **kwargs):
+                name = getattr(member, 'filename', member)
+                if name.startswith('engines/'):
+                    opens.append(name)
+                return original(z, member, *args, **kwargs)
+
+            with patch.object(ZipFile, 'open', track):
+                package_windows.verify_candidate(archive, {}, pins)
+            self.assertCountEqual(opens, [name for name in members if name.startswith("engines/")])
+
+            archive.write_bytes(archive.read_bytes().replace(b"NON_ENGINE_CRC_MARKER", b"NON_ENGINE_CRC_MARKEZ"))
+            with self.assertRaisesRegex(ValueError, "CRC check: README"):
+                package_windows.verify_candidate(archive, {}, pins)
+            del members["engines/voice/msvcp140.dll"]
+            write()
+            with self.assertRaisesRegex(ValueError, "missing or unexpected engine"):
+                package_windows.verify_candidate(archive, {}, pins)

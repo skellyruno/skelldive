@@ -42,6 +42,15 @@ def normalize_template(name, source):
     return name, "; ".join(steps)
 
 
+def template_steps_key(source):
+    """Compare validated commands without changing case-sensitive field names."""
+    steps = []
+    for step in source.split(";"):
+        command, marker, field = step.strip().partition("{{")
+        steps.append(command.lower() + marker + field)
+    return tuple(steps)
+
+
 def default_directory():
     root = os.environ.get("LOCALAPPDATA") if os.name == "nt" else os.environ.get("XDG_DATA_HOME")
     root = Path(root) if root and Path(root).is_absolute() else Path.home() / ".local" / "share"
@@ -112,18 +121,19 @@ class PracticeLibrary:
                 raise TemplateError("Invalid template entry.")
             normalized.append(normalize_template(entry["name"], entry["source"]))
         with self.lock:
-            names = {e["name"].casefold(): e["source"] for e in self.list()}
+            names = {e["name"].casefold(): template_steps_key(e["source"]) for e in self.list()}
             pending = []
             duplicates = conflicts = 0
             for name, source in normalized:
                 key = name.casefold()
+                steps_key = template_steps_key(source)
                 if key in names:
-                    if names[key] == source:
+                    if names[key] == steps_key:
                         duplicates += 1
                     else:
                         conflicts += 1
                     continue
-                names[key] = source
+                names[key] = steps_key
                 pending.append((name, source))
             if len(self._files()) + len(pending) > MAX_TEMPLATES:
                 raise TemplateError("Not enough room in the 64-template library. Nothing imported.")

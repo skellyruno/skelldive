@@ -45,6 +45,19 @@ The desktop preview uses the Electron packaging path in [DESKTOP.md](DESKTOP.md)
 
 The portable build at 8ed989ceadf481a144d9113a64bec10bb88657a0 contains both offline models. SHA-256 cf10e5f627a24e887799b1d35695282f588b8a6cac6e8a6ded464a4b53f80412. The standalone archive checker found 998 entries and 86 x64 PE files. It verifies paths, architecture and hashes, not every runtime behavior. From a checkout with matching build pins, run `python desktop/check_portable.py PATH_TO_ZIP 8ed989ceadf481a144d9113a64bec10bb88657a0 --sha256 cf10e5f627a24e887799b1d35695282f588b8a6cac6e8a6ded464a4b53f80412`. This reads the archive without extracting or running it, checks every file's ZIP CRC, and compares the packaged engines to the checkout's pins rather than trusting the embedded manifest alone. For a different build, use that build's exact revision, pins and expected ZIP digest. A pass does not establish runtime behavior.
 
+The later packaged sample-transcription checkpoint `2da40ecc5339d0215d83155851f4536e18a3d300`
+pins the same `whisper-cli.exe` SHA-256 as this branch. Its extracted executable is
+another recovery candidate, not an available artifact or a substitute for the
+full portable ZIP preflight. Verify the executable against `desktop/engines.json`
+before staging it and use a physical Windows host for new runtime qualification.
+
+
 The Windows package compiles desktop/InspectControls.cs with the .NET Framework 4 x64 compiler, WindowsBase, UIAutomationClient, UIAutomationTypes and System.Web.Extensions. The runtime needs Windows .NET Framework 4.x. The packaged path calls this child with the reviewed handle and PID. The PowerShell fallback stays available for source checkouts without the compiled helper. Both paths require the old snapshot to remain current, exclude password fields and never invoke a control. The compiled walker uses cached UI Automation properties and limits traversal to 450 controls within the selected process.
 
 The [inventory](DRAFT_INVENTORY.md) is reproducible with desktop/audit_drafts.py and the original inner ZIP outside Git. Its counts are for navigation only. See [the capability ledger](UNIFIED_WORKFLOW.md) for active routes, original sources, limits and qualification tasks. Do not upload source archives, personal guides, recordings or user note stores.
+
+## Stop checkpoint 2026-12-17
+
+Integrated remote dfc342c and compact launcher cfa2c80. Icon expands to the bar. Ctrl+D toggles recording, Ctrl+Alt+V is push-to-talk, Ctrl+Shift+M collapses and Ctrl+W hides. Review editable transcripts before submission. This integration is untested. Earlier portable a9a8da6 predates it.
+
+Imports remain incomplete. Resume with the six private originals outside Git and UNIFIED_WORKFLOW.md. Check OpenSkydive Practice.swift and Commands.swift for quoted command chains, two-target arrows and clearing marks, then Opensky coach.js for guided Practice. Keep desktop approval explicit. Finish imports before running suites, then improve performance and retest the clean extracted package. Hardware, mixed DPI and FL Studio remain unqualified. Keep PR 1 draft.

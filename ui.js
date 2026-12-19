@@ -3,7 +3,7 @@ if(token)sessionStorage.setItem('dive',token)
 history.replaceState(null,'','/')
 const contextWindow=new ContextWindow()
 const clearVoice=voiceCapture()
-let tab=5, generation=0, request, currentReview, reviewTimer, studioJob, generationJob
+let tab=5, generation=0, request, currentReview, reviewTimer, studioJob, studioResultKind, generationJob
 const tabs=[
  ['SKELL KNOWLEDGE','What are you working on?','Search the bundled Skelly guides and your local notes. Choose Local AI for a generated answer.','Search','Try “Skell Master crackling”',['Skell Master crackling','Skell Preset','SkellForge','Windows VST3 release','reload']],
  ['DESKTOP AGENT','Inspect your workspace','List windows, then choose Inspect or Review focus. Typed commands still work. Screen modes send frames to your local Ollama vision model. Voice also needs local Whisper. Live runs require console approval.','Review','Enter a command or screen task',['windows','apps','open VST3','open notepad','open calculator','shortcuts','support report']],
@@ -15,7 +15,13 @@ const tabs=[
 function btn(text,fn,parent=output){let b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b}
 function card(title,text=''){let a=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('div');h.textContent=title;p.textContent=text;a.append(h,p);output.append(a);return p}
 function post(body,signal,keepalive=false){return fetch('/api',{method:'POST',headers:{'X-Dive':token,'Content-Type':'application/json'},body:JSON.stringify(body),signal,keepalive}).then(r=>{if(!r.ok)throw Error();return r})}
-let localChat = false
+let localChat = false, reading
+function stopReading(){
+ if(!reading)return
+ reading=null
+ $('flow-read').textContent='Read aloud'
+ window.speechSynthesis.cancel()
+}
 function stopRequest(){
  if(localChat){
    localChat=false
@@ -24,7 +30,7 @@ function stopRequest(){
    $('flow-chat').disabled=false
    $('flow-answer').textContent='Reply stopped.'
  }
- window.speechSynthesis?.cancel()
+ stopReading()
  request?.abort()
  if(generationJob)post({kind:'cancel-generation',job:generationJob},undefined,true).catch(()=>{})
  generationJob=null
@@ -35,7 +41,7 @@ function clearReview(){
  if(currentReview)post({kind:'cancel',confirm:currentReview},undefined,true).catch(()=>{})
  currentReview=null
 }
-function reset(){window.skellWorkspace?.dismissMark?.();generation++;stopRequest();stopStudio();output.replaceChildren();field.value='';$('go').disabled=false;$('status').textContent='● LOCAL';clearReview()}
+function reset(){window.skellWorkspace?.dismissMark?.();generation++;stopRequest();stopStudio();studioResultKind=null;output.replaceChildren();field.value='';$('go').disabled=false;$('status').textContent='● LOCAL';clearReview()}
 function dismiss(){
  const draft=field.value
  const active=Boolean(currentReview || generationJob || studioJob || !$('request-cancel').hidden)
@@ -45,7 +51,7 @@ function dismiss(){
 window.addEventListener('pagehide',()=>{clearReview();stopRequest()})
 function choose(i){
  if(tab===5&&i!==5){clearVoice();closeNotes()}
- if(tab===3&&i!==3){window.clearSkellImagePrivacy?.();window.clearSkellStillComparison?.();clearSupportText()}
+ if(tab===3&&i!==3)clearStudioInputs()
  if(tab===2&&i!==2){discardSteps();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value=''}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
  for(let [id,v] of Object.entries({tag:t,heading:h,desc:d,go:g}))$(id).textContent=v
  document.querySelectorAll('nav button').forEach((b,j)=>{const active=(j===0?5:j-1)===i;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})
@@ -60,6 +66,7 @@ async function send(confirm,snapshot){
  if(!input&&!kind.includes('voice')&&!confirm)return
  if(!['ask','chat','guides'].includes(kind)&&!window.confirm('Start '+kind+' in a separate console? Screen frames go to Ollama, voice to local Whisper. Close sensitive windows first. Esc twice stops live input.'))return
  if(confirm)currentReview=null
+ const started=performance.now()
  reset();field.value=input;const id=generation;request=new AbortController();$('go').disabled=true;$('status').textContent='WORKING'
  $('request-cancel').hidden=Boolean(confirm)
  if(kind==='chat')generationJob=crypto.randomUUID()
@@ -83,7 +90,7 @@ async function send(confirm,snapshot){
    }
  }
  }
- else if(a.hits){if(kind==='guides')rememberRequest('Guides',input);if(!a.hits.length)card('No matching guide','Try another keyword or add a section to personal.md.');for(const [title,text] of a.hits)card(title,text)}
+ else if(a.hits){if(kind==='guides')rememberRequest('Guides',input,started,a.hits.length?'References found':'No reference found');if(!a.hits.length)card('No matching guide','Try another keyword or add a section to personal.md.');for(const [title,text] of a.hits)card(title,text)}
  else if(a.controls)showLabels(a,q,id)
  else card(a.review?'Confirm within 20 seconds':tab===2?'Practice':'SkellDive',a.text)
  if(a.review){
@@ -101,7 +108,7 @@ async function send(confirm,snapshot){
  finally{if(id===generation){$('go').disabled=false;$('request-cancel').hidden=true;generationJob=null;if(!currentReview)$('status').textContent='● LOCAL'}}
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
-$('clear').onclick=()=>{closeNotes();discardSteps();forgetChat();$('flow-task').value='';clearFlowSuggestion();clearSupportText();clearVoice();contextWindow.clear();window.clearSkellImagePrivacy?.();window.clearSkellStillComparison?.();reset();$('studio-a').value='';$('studio-b').value='';boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
+$('clear').onclick=()=>{closeNotes();discardSteps();forgetChat();$('flow-task').value='';clearFlowSuggestion();clearStudioInputs();clearVoice();contextWindow.clear();reset();boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
 $('quit').onclick=async()=>{reset();clearInterval(heartbeat);await post({kind:'quit'});document.querySelector('main').textContent='SkellDive closed. Separate agent consoles remain independent.'}
 $('request-cancel').onclick=dismiss
 let lastEscape=-Infinity
@@ -295,7 +302,7 @@ function renderBoardTemplates(){
 $('board-template-filter').oninput=renderBoardTemplates
 async function loadBoardTemplates(kind='templates-list', data={}){
  if(templateBusy)return
- const mine=++templateGeneration
+ const mine=++templateGeneration, reviewAtRequest=legacyGeneration
  if(kind!=='templates-list'){templateBusy=true;templateButtons()}
  try{
   const result=await (await post({kind,...data})).json()
@@ -307,7 +314,7 @@ async function loadBoardTemplates(kind='templates-list', data={}){
   if(kind==='templates-delete')$('boardStatus').textContent='Template deleted.'
   if(kind==='templates-import'){
    const {added,duplicates,conflicts}=result.batch
-   $('legacy-status').textContent='Reviewed the compatible batch. Unsupported entries stay in the original file.'
+   if(reviewAtRequest===legacyGeneration)$('legacy-status').textContent='Reviewed the compatible batch. Unsupported entries stay in the original file.'
    $('boardStatus').textContent=added+' saved · '+duplicates+' already present · '+conflicts+' name conflict(s). Nothing was run or overwritten.'
   }
  }catch(e){if(mine===templateGeneration&&tab===2)$('boardStatus').textContent=e.message||'Local templates unavailable.'}
@@ -342,24 +349,38 @@ $('boardDelete').onclick=()=>{
  const entry=boardTemplates.find(e=>e.id===$('boardSaved').value)
  if(entry&&window.confirm('Delete local template “'+entry.name+'”?'))loadBoardTemplates('templates-delete',{id:entry.id})
 }
+function clearStudioInputs(){
+ for(const id of ['file','studio-a','studio-b'])$(id).value=''
+ window.clearSkellImagePrivacy?.();window.clearSkellStillComparison?.();clearSupportText()
+}
 function stopStudio(){
  if(studioJob){studioJob.terminate();studioJob=null}
  $('studio-cancel').hidden=true
 }
 function runStudio(kind,files){
  reset()
- const id=generation,title=kind==='pair'?'WAV comparison: A vs B':kind==='speech'?'Speech regions in A':files[0].name
+ studioResultKind=kind
+ const id=generation
+ const label=kind==='pair'?'WAV comparison':kind==='speech'?'Speech regions':/\.vst3$/i.test(files[0].name)?'VST3 static inspection':'WAV analysis'
+ const title=kind==='pair'?'WAV comparison: A vs B':kind==='speech'?'Speech regions in A':files[0].name
  $('studio-cancel').hidden=false
  $('status').textContent='ANALYZING'
  const current=card(title,'Analyzing locally…')
  try{
   const worker=new Worker('/studio_worker.js')
   studioJob=worker
-  const done=(text)=>{
+  const done=(text,exportable=false)=>{
    if(id!==generation || studioJob!==worker)return
    current.textContent=text;stopStudio();$('status').textContent='● LOCAL'
+   if(exportable&&typeof text==='string'&&text)btn('Save analysis report',()=>{
+    if(id!==generation||tab!==3)return
+    const blob=new Blob(['SkellDive '+label+'\n\n',text,'\n'],{type:'text/plain;charset=utf-8'})
+    const url=URL.createObjectURL(blob),link=document.createElement('a')
+    link.href=url;link.download='SkellDive-'+label.replaceAll(' ','-')+'.txt';link.click()
+    setTimeout(()=>URL.revokeObjectURL(url),3000)
+   },current.parentElement)
   }
-  worker.onmessage=({data})=>done(data.error||data.report)
+  worker.onmessage=({data})=>done(data.error||data.report,!data.error)
   worker.onerror=()=>done('The local analysis worker stopped unexpectedly.')
   worker.postMessage({kind,files})
  }catch{current.textContent='Local analysis is unavailable in this browser.';stopStudio();$('status').textContent='● LOCAL'}
@@ -369,6 +390,13 @@ $('file').onchange=e=>{
  const f=e.target.files[0];e.target.value=''
  if(f)runStudio('single',[f])
 }
+function studioSelectionChanged(reference){
+ if(studioResultKind!=='pair'&&!(reference&&studioResultKind==='speech'))return
+ reset()
+ card('WAV selection changed','Run the analysis again for the current selection.')
+}
+$('studio-a').onchange=()=>studioSelectionChanged(true)
+$('studio-b').onchange=()=>studioSelectionChanged(false)
 $('studio-speech').onclick=()=>{
  const a=$('studio-a').files[0]
  if(a)runStudio('speech',[a])
@@ -396,9 +424,9 @@ $('detect').onclick=async()=>{
  }catch{note.textContent='Could not check models: SkellDive’s local service did not respond.'}
  finally{button.disabled=false}
 }
-function workflow(){
- let steps=field.value.split(';').map(v=>v.trim())
- if(!steps.length||steps.length>12||steps.some(s=>!s||s.length>350)||field.value.length>1900)throw Error()
+function workflow(value=field.value){
+ let steps=value.split(';').map(v=>v.trim())
+ if(!steps.length||steps.length>12||steps.some(s=>!s||s.length>350)||value.length>1900)throw Error()
  return steps
 }
 $('save').onclick=()=>{
@@ -408,13 +436,26 @@ $('save').onclick=()=>{
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='SkellDive-steps.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
  }catch{card('Enter 1–12 steps','Use semicolons between steps and keep each under 350 characters.')}
 }
+let stepsImport=0
 $('import').onchange=async e=>{
- let f=e.target.files[0];e.target.value='';if(!f)return
- try{if(f.size>12000)throw Error()
- let data=JSON.parse(await f.text())
- if(data.version!==1||!Array.isArray(data.steps)||!data.steps.every(s=>typeof s==='string'&&!/[;\p{Cc}\p{Cf}]/u.test(s)))throw Error()
- reset();field.value=data.steps.join('; ');workflow();card('Review imported steps',field.value)
- }catch{reset();card('Invalid steps file')}
+ const f=e.target.files[0];e.target.value='';if(!f)return
+ const id=++stepsImport, current=generation, original=field.value
+ const isCurrent=()=>id===stepsImport&&current===generation&&tab===2&&field.value===original
+ try{
+  if(f.size>12000)throw Error()
+  const data=JSON.parse(await f.text())
+  if(!isCurrent())return
+  if(data.version!==1||!Array.isArray(data.steps)||!data.steps.every(s=>typeof s==='string'&&!/[;\p{Cc}\p{Cf}]/u.test(s)))throw Error()
+  const imported=workflow(data.steps.join('; ')).join('; ')
+  reset();clearBoardPlan();field.value=imported;card('Review imported steps',imported)
+ }catch{
+  if(isCurrent()){
+   const previous=output.querySelector('[data-steps-import-error]')
+   previous?.remove()
+   const message=card('Invalid steps file','The current draft was kept.')
+   message.parentElement.dataset.stepsImportError=''
+  }
+ }
 }
 $('handoff').onclick=()=>{
  try{let q=workflow().join('; ');choose(1);$('mode').value='screen';field.value=q;field.focus()}
@@ -445,6 +486,8 @@ function invalidateSupportText(){
 function clearSupportText(){
  $('privacy-text').value='';$('privacy-exact').value='';invalidateSupportText()
 }
+const supportPanel=$('text-privacy-panel')
+supportPanel.addEventListener('toggle',()=>{if(!supportPanel.open)clearSupportText()})
 $('privacy-clear-text').onclick=clearSupportText
 $('privacy-text').oninput=$('privacy-exact').oninput=invalidateSupportText
 $('privacy-preview-text').onclick=()=>{
@@ -459,7 +502,7 @@ $('privacy-preview-text').onclick=()=>{
  }catch(err){$('privacy-text-status').textContent=err.message}
 }
 $('privacy-download-text').onclick=()=>{
- if($('privacy-download-text').disabled)return
+ if(!supportPanel.open||$('privacy-download-text').disabled)return
  const url=URL.createObjectURL(new Blob([$('privacy-text-output').value],{type:'text/plain;charset=utf-8'}))
  const link=document.createElement('a')
  link.href=url;link.download='SkellDive-reviewed-support.txt';link.click()
@@ -476,6 +519,22 @@ for(const tool of WORKFLOW_TOOLS){
  b.onclick=()=>{
   const draft=$('flow-task').value.trim()
   choose(tool.tab)
+  // Only open the suggested review panel after the user chooses Studio.
+  if(tool.tab===3){
+   const panel=recommendStudioPanel(draft)
+   if(panel){
+    for(const entry of STUDIO_PANELS)$(entry.id).open=entry.id===panel.id
+    $(panel.id).querySelector('summary').focus()
+   }
+  }
+  if(tool.tab===2){
+   const target=recommendPracticeDestination(draft)
+   if(target){
+    const element=$(target.id)
+    if(element.tagName==='DETAILS'){element.open=true;element.querySelector('summary').focus()}
+    else{$('speech-review-panel').open=false;element.focus()}
+   }
+  }
   // Do not prefill text into Studio or the Practice command simulator.
   if([0,4].includes(tool.tab)){field.value=draft;field.focus()}
   if(tool.tab===1){$('mode').value='ask';field.focus()}
@@ -488,7 +547,8 @@ $('flow-suggest').onclick=()=>{
  clearFlowSuggestion()
  if(!$('flow-task').value.trim()){$('flow-route').textContent='Enter what you want to do first.';return}
  const item=recommendWorkflow($('flow-task').value)
- $('flow-route').textContent='Suggested: '+item.title+'. '+item.help+' Choose it below when you’re ready.'
+ const panel=item.id==='studio'?recommendStudioPanel($('flow-task').value):item.id==='practice'?recommendPracticeDestination($('flow-task').value):null
+ $('flow-route').textContent='Suggested: '+item.title+'. '+(panel?panel.title+'.':item.help)+' Choose it below when you’re ready.'
  $('flow-tools').querySelector('[data-flow-tool="'+item.id+'"]').setAttribute('aria-current','true')
 }
 $('flow-task').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('flow-suggest').click()}}
@@ -508,12 +568,13 @@ function closeNotes(){
  $('notes-name').value=$('notes-line').value=$('notes-status').textContent=''
  $('notes-add').disabled=false
 }
-async function updateNotes(kind,app,line){
+async function updateNotes(kind,app,line,replacement){
+ if($('notes-add').disabled&&kind!=='notes-list')return
  const version=++notesVersion
  const status=$('notes-status')
  $('notes-add').disabled=true
  try{
-   const result=await (await post({kind,app,line})).json()
+   const result=await (await post({kind,app,line,replacement})).json()
    if(version!==notesVersion)return
    if(result.error){status.textContent=result.error;return}
    const list=$('notes-list')
@@ -534,6 +595,27 @@ async function updateNotes(kind,app,line){
          clearFlowSuggestion()
          task.focus()
        },row)
+       const edit=btn('Edit note',()=>{
+         const field=document.createElement('input')
+         field.maxLength=200
+         field.value=note
+         field.setAttribute('aria-label','Replacement note for '+name)
+         const actions=[...row.children]
+         for(const control of actions)control.hidden=true
+         row.append(field)
+         const save=btn('Save edit',()=>updateNotes('notes-edit-line',name,note,field.value),row)
+         const cancel=btn('Cancel edit',()=>{
+           field.remove();save.remove();cancel.remove()
+           for(const control of actions)control.hidden=false
+           edit.focus()
+         },row)
+         field.focus()
+       },row)
+       edit.setAttribute('aria-label','Edit note from '+name+': '+note)
+       const remove=btn('Remove note',()=>{
+         if(window.confirm('Remove this note from '+name+'?'))updateNotes('notes-remove-line',name,note)
+       },row)
+       remove.setAttribute('aria-label','Remove note from '+name+': '+note)
        list.append(row)
      }
      btn('Forget notes for '+name,()=>{
@@ -553,13 +635,15 @@ function renderRecent(){
  const filter=$('task-filter').value.normalize('NFKC').trim().toLowerCase()
  const list=$('task-list')
  list.replaceChildren()
- for(const {tool,text,time} of recent){
+ for(const {tool,text,time,outcome,elapsed} of recent){
    if(!text.normalize('NFKC').toLowerCase().includes(filter))continue
    const row=document.createElement('div')
    row.className='row window-row'
    const label=document.createElement('span')
    label.textContent=time+' · '+tool+' · '+text
-   row.append(label)
+   const detail=document.createElement('small')
+   detail.textContent=outcome+' · '+(elapsed<1000?elapsed+' ms':(elapsed/1000).toFixed(1)+' s')
+   row.append(label,detail)
    btn('Restore draft',()=>{
      const task=$('flow-task')
      if(task.value.trim()&&!window.confirm('Replace your current draft?'))return
@@ -571,8 +655,9 @@ function renderRecent(){
  }
  if(!list.childElementCount)list.textContent='No matching requests.'
 }
-function rememberRequest(tool,text){
- recent.unshift({tool,text,time:new Date().toLocaleTimeString()})
+function rememberRequest(tool,text,started,outcome){
+ const elapsed=Math.max(0,Math.round(performance.now()-started))
+ recent.unshift({tool,text,time:new Date().toLocaleTimeString(),outcome,elapsed})
  recent.splice(20)
  renderRecent()
 }
@@ -672,14 +757,20 @@ if(window.skellWorkspace?.chat){
  refreshVoices()
  read.onclick=()=>{
    const synth=window.speechSynthesis
-   if(synth.speaking){synth.cancel();return}
+   if(reading){stopReading();return}
    const voice=synth.getVoices().find(v=>v.localService&&v.voiceURI===voices.value)
    if(!voice){$('flow-route').textContent='No local voice available.';return}
    const utterance=new SpeechSynthesisUtterance(answer.textContent)
    utterance.voice=voice
-   utterance.onstart=()=>read.textContent='Stop reading'
-   utterance.onend=utterance.onerror=()=>read.textContent='Read aloud'
-   synth.speak(utterance)
+   reading=utterance
+   read.textContent='Stop reading'
+   const finished=()=>{
+     if(reading!==utterance)return
+     reading=null
+     read.textContent='Read aloud'
+   }
+   utterance.onend=utterance.onerror=finished
+   try{synth.speak(utterance)}catch{finished();$('flow-route').textContent='Local voice unavailable.'}
  }
  chat.onclick=async()=>{
    const q=task.value.trim()
@@ -700,11 +791,12 @@ if(window.skellWorkspace?.chat){
    answer.textContent='Thinking locally…'
    task.focus()
    try{
+     const started=performance.now()
      const result=await host.chat(q)
      if(id!==generation||!localChat)return
      answer.textContent=result.text||result.error
      if(result.text){
-       rememberRequest('Chat',q)
+       rememberRequest('Chat',q,started,'Local reply ready')
        copy.hidden=reuse.hidden=false
        read.hidden=!window.speechSynthesis
        window.speechSynthesis?.getVoices()

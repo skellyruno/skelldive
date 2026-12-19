@@ -51,3 +51,21 @@ test('inference refuses the same incomplete files the setup check reports',async
  assert.match((await local.run({},Int16Array.of(1))).error,/engine or model missing/)
  assert.deepEqual(await local.check(),{chat:{engine:true,weights:false},voice:{engine:false,weights:true}})
 })
+
+test('offline prompt keeps the newest four turns without splitting Unicode pairs',()=>{
+  const ask='q'.repeat(499), reply='a'.repeat(599)
+  const text=prompt([
+    ['OLD-USER','OLD-ASSISTANT'],['pair1','reply1'],['pair2','reply2'],
+    ['🩻'.repeat(250),'🩻'.repeat(300)], [ask+'🩻',reply+'🩻']
+  ],'current 🩻')
+  assert.doesNotMatch(text,/OLD-USER|OLD-ASSISTANT/)
+  assert.match(text,/user\npair1<\|im_end/)
+  assert.ok(text.includes('🩻'.repeat(250)+'<|im_end|>'))
+  assert.ok(text.includes('🩻'.repeat(300)+'<|im_end|>'))
+  const clipped=prompt([[ask+'🩻',reply+'🩻']],'test')
+  assert.ok(clipped.includes(ask+'<|im_end|>'))
+  assert.ok(clipped.includes(reply+'<|im_end|>'))
+  assert.equal(Buffer.from(clipped,'utf8').toString('utf8'),clipped)
+  assert.ok(text.includes('current 🩻<|im_end|>'))
+  assert.equal(Buffer.from(text,'utf8').toString('utf8'),text)
+})

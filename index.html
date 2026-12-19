@@ -39,7 +39,7 @@
 <p id="offline-files-note"></p>
 </details>
 <details id="recent-tasks"><summary>Recent requests in this window</summary>
-<p>Only local chats and guide searches from this Workspace are listed. Selecting a request restores editable text. Clear removes the list.</p>
+<p>See completed local chats and guide searches, including the outcome and elapsed time. Restore brings back editable text without running it. Forget removes the list.</p>
 <div class="row"><input id="task-filter" aria-label="Filter recent requests" type="search"><button id="task-forget">Forget recent requests</button></div>
 <div id="task-list"></div></details>
 <details id="app-notes">
@@ -54,9 +54,11 @@
 <details id="voice-note" hidden><summary>Record a local voice note</summary>
 <p>Record up to 20 seconds. Transcribe offline adds words to your editable request. Review them before choosing Chat or a tool.</p>
 <div class="row"><select id="voice-device" aria-label="Recording device"><option value="">Default microphone</option></select>
+<button type="button" id="voice-refresh">Refresh inputs</button>
 <button type="button" id="voice-start">Record microphone</button>
 <button type="button" id="voice-stop" disabled>Stop recording</button>
 <button type="button" id="voice-transcribe" hidden>Transcribe offline</button><button type="button" id="voice-clear">Discard recording</button></div>
+<p id="voice-devices-status" role="status"></p>
 <p id="voice-status" role="status">Ready.</p>
 <label>Or review a short WAV or WebM (up to 20 seconds, 4 MiB)
 <input type="file" accept=".wav,.webm" id="voice-import"></label>
@@ -79,9 +81,9 @@
 <p id="flow-return" hidden><button id="flow-back" type="button">Back to workflow</button> <span id="flow-step"></span></p>
 <div class="row" id="setup"><datalist id="installed"></datalist><input list="installed" id="model" placeholder="Local model name" aria-label="Installed Ollama model"><button id="detect">Check local models</button><small id="model-check" role="status">Not checked. This does not run a model.</small><select id="mode" aria-label="Agent mode"><option value="ask">Local controls</option><option value="screen">Screen preview</option><option value="voice">Voice preview</option><option value="live">Live screen</option><option value="voice-live">Live voice</option></select></div>
 <form><input id="q" autocomplete="off" aria-label="Request" autofocus><button id="go">Search</button><button type="button" id="request-cancel" hidden>Cancel request</button></form>
-<div class="row" id="chips"></div><div class="row" id="work"><button id="save">Export steps</button><label class="file">Load steps<input id="import" type="file" accept=".json"></label><button id="handoff">Review in Desktop</button></div><div id="studio" class="row"><label class="file">Choose WAV or VST3<input type="file" id="file" accept=".wav,.vst3"></label><small>READ ONLY · IN THIS TAB</small><div class="row studio-compare"><label>A · Reference WAV <input type="file" id="studio-a" accept=".wav"></label><label>B · Candidate WAV <input type="file" id="studio-b" accept=".wav"></label><button id="studio-compare">Compare WAVs</button><button id="studio-speech">Find regions in A</button></div><button id="studio-cancel" hidden>Cancel analysis</button>
+<div class="row" id="chips"></div><div class="row" id="work"><button id="save">Export steps</button><label class="file">Load steps<input id="import" type="file" accept=".json"></label><button id="handoff">Review in Desktop</button></div><div id="studio" class="row"><label class="file">Choose WAV or VST3<input type="file" id="file" accept=".wav,.vst3"></label><small>READ ONLY · FILES CLEAR WHEN YOU LEAVE STUDIO</small><div class="row studio-compare"><label>A · Reference WAV <input type="file" id="studio-a" accept=".wav"></label><label>B · Candidate WAV <input type="file" id="studio-b" accept=".wav"></label><button id="studio-compare">Compare WAVs</button><button id="studio-speech">Find regions in A</button></div><button id="studio-cancel" hidden>Cancel analysis</button>
 <details id="privacy-panel"><summary>Redact a support screenshot</summary>
-<p>Choose a PNG and black out sensitive areas yourself before sharing. No capture, upload, or automatic detection.</p>
+<p>Choose a PNG and black out sensitive areas yourself before sharing. Closing this panel clears the preview. No capture or upload.</p>
 <label class="file">Choose screenshot<input id="privacy-file" type="file" accept=".png,image/png"></label>
 <button id="privacy-clear" type="button">Clear screenshot</button>
 <canvas id="privacy-canvas" aria-label="Screenshot redaction preview" hidden></canvas>
@@ -114,7 +116,7 @@
 <label>Height <input id="still-height" type="number" min="1" max="4096" step="1"></label>
 </div><p id="still-status" role="status">Choose two screenshots.</p></details>
 <details id="text-privacy-panel" style="flex:1 1 100%;min-width:0"><summary>Redact support text</summary>
-<p>Paste a short log or note to remove common credentials and URL details. Review the copy yourself: names, paths and unknown secrets can remain. Nothing is sent.</p>
+<p>Paste a short log or note to remove common credentials and URL details. Review the copy yourself: names, paths and unknown secrets can remain. Closing this panel clears the text. Nothing is sent.</p>
 <label for="privacy-text">Text to review</label>
 <textarea id="privacy-text" rows="5" maxlength="65536" spellcheck="false" autocomplete="off"></textarea>
 <label for="privacy-exact">Extra exact text to remove (optional, one value per line)</label>
@@ -136,7 +138,7 @@
 <button type="button" id="boardCheck" hidden>Add state checks</button>
 <button type="button" id="boardUndo" hidden>Undo step</button>
 <output id="boardRecording"></output><button id="boardDemo">Load example</button><button id="boardPrepare">Prepare board run</button><button id="boardRun" hidden>Run on board</button></div><div class="row" id="boardFields"></div>
-<div id="boardLibrary" class="row"><label class="file">Review draft workflow files<input id="legacy-workflows" type="file" multiple accept=".json,application/json"></label><label id="legacy-pick-label" hidden>Reviewed draft workflow <select id="legacy-pick"><option value="">None selected</option></select></label><button id="legacy-load" hidden disabled>Load for practice</button>
+<h3 id="board-library-title" tabindex="-1">Practice template library</h3><div id="boardLibrary" class="row"><label class="file">Review draft workflow files<input id="legacy-workflows" type="file" multiple accept=".json,application/json"></label><label id="legacy-pick-label" hidden>Reviewed draft workflow <select id="legacy-pick"><option value="">None selected</option></select></label><button id="legacy-load" hidden disabled>Load for practice</button>
 <button id="legacy-export-combined" type="button" hidden disabled>Download combined library</button>
 <button id="legacy-save-ready" type="button" hidden disabled>Save all compatible</button>
 <button id="board-export-templates" type="button" disabled>Export saved templates</button>

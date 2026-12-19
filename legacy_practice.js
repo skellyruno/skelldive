@@ -3,12 +3,15 @@
 function reviewLegacyPractice(value, compile, {allowDuplicateNames=false}={}){
   if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Use a draft workflows JSON object.')
   let format, entries
-  if(Object.hasOwn(value,'workflows')){
+  const hasVersion=Object.hasOwn(value,'version'), hasWorkflows=Object.hasOwn(value,'workflows')
+  // In an Opensky map both keys may simply be names of step lists.
+  const legacyWorkflows=Array.isArray(value.workflows)&&value.workflows.every(step=>typeof step==='string')
+  if(hasWorkflows&&((hasVersion&&!Array.isArray(value.version))||!legacyWorkflows)){
     if(value.version!==1||!Array.isArray(value.workflows))throw Error('Expected an Opendive version 1 workflow file.')
     format='Opendive v1'
     entries=value.workflows.map(e=>[e?.name,e?.lines])
   }else{
-    if(Object.hasOwn(value,'version')&&typeof value.version!=='object')throw Error('Unsupported workflow export version.')
+    if(hasVersion&&!Array.isArray(value.version))throw Error('Unsupported workflow export version.')
     format='Opensky'
     entries=Object.entries(value)
   }
@@ -16,7 +19,7 @@ function reviewLegacyPractice(value, compile, {allowDuplicateNames=false}={}){
   const result=[],seen=new Set()
   for(const [i,[raw,lines]] of entries.entries()){
     const name=typeof raw==='string'?raw.trim():''
-    const display=name.length&&name.length<=48&&!/[\p{Cc}\p{Cf}]/u.test(name)?name:'Workflow '+(i+1)
+    const display=name.length&&name.length<=48&&!/[\p{Cc}\p{Cf}\p{Cs}]/u.test(name)?name:'Workflow '+(i+1)
     const state={name:display,source:null,issue:null}
     result.push(state)
     if(display!==name||!name){state.issue='Unsupported name';continue}
@@ -54,7 +57,7 @@ function combinePracticeReviews(reviews, max=64){
   if(known.size){
    do{
     const suffix=' ('+(n++)+')'
-    name=base.slice(0,48-suffix.length).trimEnd()+suffix
+    name=base.slice(0,48-suffix.length).replace(/\p{Cs}$/u,'').trimEnd()+suffix
     slug=name.normalize('NFKC').toLowerCase()
    }while(seen.has(slug))
    stats.renamed++

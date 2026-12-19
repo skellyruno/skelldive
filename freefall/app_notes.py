@@ -258,6 +258,35 @@ class AppNotes:
             self._write(notes)
         return stored
 
+    def remove_line(self, app: str, line: str) -> bool:
+        """Forget only the exact line the user selected."""
+        app, line = _check_app(app), _check_line(line)
+        with self._locked():
+            notes = self._read()
+            stored = next((name for name in notes if app_key(name) == app_key(app)), None)
+            if stored is None or line not in notes[stored]:
+                return False
+            notes[stored].remove(line)
+            if not notes[stored]:
+                del notes[stored]
+            self._write(notes)
+        return True
+
+    def replace_line(self, app: str, before: str, after: str) -> None:
+        """Replace an existing line in place, without losing it on error."""
+        app, before, after = _check_app(app), _check_line(before), _check_line(after)
+        with self._locked():
+            notes = self._read()
+            stored = next((name for name in notes if app_key(name) == app_key(app)), None)
+            if stored is None or before not in notes[stored]:
+                raise AppNotesError("note has changed")
+            if before == after:
+                return
+            if after in notes[stored]:
+                raise AppNotesError("duplicate note")
+            notes[stored][notes[stored].index(before)] = after
+            self._write(notes)
+
     def clear(self) -> None:
         """Delete the notes file (all apps)."""
         with self._locked():

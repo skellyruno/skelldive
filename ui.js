@@ -464,18 +464,23 @@ function runStudio(kind,files){
  try{
   const worker=new Worker('/studio_worker.js')
   studioJob=worker
-  const done=(text,exportable=false)=>{
+  const done=(text,exportable=false,regionsCsv=null,capped=false)=>{
    if(id!==generation || studioJob!==worker)return
    current.textContent=text;stopStudio();$('status').textContent='● LOCAL'
-   if(exportable&&typeof text==='string'&&text)btn('Save analysis report',()=>{
+   const save=(name,contents,type)=>{
     if(id!==generation||tab!==3)return
-    const blob=new Blob(['SkellDive '+label+'\n\n',text,'\n'],{type:'text/plain;charset=utf-8'})
-    const url=URL.createObjectURL(blob),link=document.createElement('a')
-    link.href=url;link.download='SkellDive-'+label.replaceAll(' ','-')+'.txt';link.click()
+    const url=URL.createObjectURL(new Blob([contents],{type})),link=document.createElement('a')
+    link.href=url;link.download=name;link.click()
     setTimeout(()=>URL.revokeObjectURL(url),3000)
+   }
+   if(exportable&&typeof text==='string'&&text)btn('Save analysis report',()=>{
+    save('SkellDive-'+label.replaceAll(' ','-')+'.txt','SkellDive '+label+'\n\n'+text+'\n','text/plain;charset=utf-8')
+   },current.parentElement)
+   if(exportable&&kind==='speech'&&typeof regionsCsv==='string'&&regionsCsv)btn(capped?'Save first 200 regions as CSV':'Save regions as CSV',()=>{
+    save('SkellDive-speech-regions.csv',regionsCsv,'text/csv;charset=utf-8')
    },current.parentElement)
   }
-  worker.onmessage=({data})=>done(data.error||data.report,!data.error)
+  worker.onmessage=({data})=>done(data.error||data.report,!data.error,data.regionsCsv,data.regionsCapped)
   worker.onerror=()=>done('The local analysis worker stopped unexpectedly.')
   worker.postMessage({kind,files})
  }catch{current.textContent='Local analysis is unavailable in this browser.';stopStudio();$('status').textContent='● LOCAL'}

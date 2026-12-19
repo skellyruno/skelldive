@@ -23,7 +23,7 @@ function harness(){
   importScripts:(...paths)=>imports.push(...paths),
   wavePairReport:(a,b)=>'Pair '+(a.byteLength+b.byteLength),
   waveReport:buffer=>'WAV '+buffer.byteLength,
-  speechRegionReport:buffer=>'Speech '+buffer.byteLength,
+  speechRegionAnalysis:buffer=>({report:'Speech '+buffer.byteLength,regionsCsv:null,regionsCapped:false}),
   pluginReport:async buffer=>'Plugin '+buffer.byteLength})
  vm.runInContext(source,scope)
  return {reads,headers,imports,messages,run:(kind,...names)=>scope.onmessage({data:{kind,files:names.map(name=>new File(name))}})}

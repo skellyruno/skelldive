@@ -49,12 +49,21 @@ function speechRegions(wave){
   if(state.voiced)save(state.onset,state.lastVoice)
   return {regions,clipped:count>regions.length,count,spanSeconds,peakRms}
 }
-function speechRegionReport(bytes){
+// Numeric cells only: the source path, audio and any transcript are not included.
+function speechRegionCsv(regions,rate){
+ const rows=['region,start_frame,end_frame_exclusive,sample_rate_hz,start_seconds,end_seconds']
+ for(const [i,{start,end}] of regions.entries()){
+  const from=Math.round(start*rate),to=Math.round(end*rate)
+  rows.push([i+1,from,to,rate,(from/rate).toFixed(9),(to/rate).toFixed(9)].join(','))
+ }
+ return rows.join('\r\n')+'\r\n'
+}
+function speechRegionAnalysis(bytes){
  const wave=readWave(bytes), result=speechRegions(wave)
  const f=t=>t.toFixed(3)+' s'
  const duration=wave.frames/wave.rate, percentage=Math.min(100,100*result.spanSeconds/duration)
  const maxRms=result.peakRms?(20*Math.log10(result.peakRms)).toFixed(2):'−∞'
- return [
+ const report=[
   'Speech-boundary preview · '+wave.rate+' Hz · '+(wave.channels===2?'stereo, louder channel per window':'mono'),
   ...(result.regions.length?result.regions.map((q,i)=>(i+1)+'. '+f(q.start)+' to '+f(q.end)):['No sustained active region detected.']),
   'Detected spans: '+result.count+' · '+f(result.spanSeconds)+' of '+f(duration)+' ('+percentage.toFixed(1)+'%, including short gaps)',
@@ -62,5 +71,6 @@ function speechRegionReport(bytes){
   ...(result.clipped?['Showing the first 200 regions; the summary covers all detected spans.']:[]),
   'Energy-based estimates only. This does not recognize speech or open the microphone.'
  ].join('\n')
+ return {report,regionsCsv:result.regions.length?speechRegionCsv(result.regions,wave.rate):null,regionsCapped:result.clipped}
 }
-if(typeof module!=='undefined')module.exports={SpeechBoundary,speechRegions}
+if(typeof module!=='undefined')module.exports={SpeechBoundary,speechRegions,speechRegionCsv}

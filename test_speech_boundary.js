@@ -1,5 +1,5 @@
 const {test}=require('node:test'),a=require('node:assert/strict')
-const {SpeechBoundary,speechRegions}=require('./speech_boundary')
+const {SpeechBoundary,speechRegions,speechRegionCsv}=require('./speech_boundary')
 function voice(seconds,rms,state){let end=0,events=[];for(let i=0;i<seconds*100;i++){
  end+=.01
  const e=state.observe(rms(i),.01,end);if(e)events.push(e)
@@ -41,4 +41,10 @@ test('span totals include every endpoint even when rendered region rows are capp
  const more=speechRegions({rate:1000,frames:220*205,data:0,stride:1,read:i=>i%220<50?.125:0})
  a.equal(more.count,205);a.equal(more.regions.length,200);a.equal(more.clipped,true)
  a.ok(Math.abs(more.spanSeconds-10.25)<1e-9)
+})
+
+test('CSV keeps absolute frame positions, with a clearly exclusive end',()=>{
+ const rate=44100, csv=speechRegionCsv([{start:401/rate,end:2468/rate}],rate).trim().split('\r\n')
+ a.deepEqual(csv,['region,start_frame,end_frame_exclusive,sample_rate_hz,start_seconds,end_seconds',
+  '1,401,2468,44100,0.009092971,0.055963719'])
 })

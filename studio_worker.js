@@ -89,7 +89,7 @@ onmessage=async ({data})=>{
   const bytes=wav?await readWaveEnvelope(f,await preflightWave(f)):await f.arrayBuffer()
   if(data.kind==='speech'){
    importScripts('/studio.js','/speech_boundary.js')
-   postMessage({report:speechRegionReport(bytes)});return
+   postMessage(speechRegionAnalysis(bytes));return
   }
   if(wav){importScripts('/studio.js');postMessage({report:waveReport(bytes)});return}
   importScripts('/vst_report.js');postMessage({report:await pluginReport(bytes)})

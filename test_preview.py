@@ -35,6 +35,16 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(self.ask(kind='notes-list'), {'notes': remaining})
         self.assertEqual(self.ask(kind='notes-remove-line', app='Mixer', line='keep this'), {'notes': {'Editor': ['same note']}})
 
+    def test_edit_note_rejects_stale_and_duplicate_without_losing_original(self):
+        for line in ('first', 'other'):
+            self.ask(kind='notes-add', app='Mixer', line=line)
+        original = {'notes': {'Mixer': ['first', 'other']}}
+        for before, after in (('stale', 'updated'), ('first', 'other'), ('first', '')):
+            self.assertIn('error', self.ask(kind='notes-edit-line', app='Mixer', line=before, replacement=after))
+            self.assertEqual(self.ask(kind='notes-list'), original)
+        self.assertEqual(self.ask(kind='notes-edit-line', app='mixer.exe', line='first', replacement='updated'),
+                         {'notes': {'Mixer': ['updated', 'other']}})
+
     def close_server(self):
         self.server.shutdown()
         self.thread.join(3)

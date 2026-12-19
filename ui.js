@@ -544,12 +544,13 @@ function closeNotes(){
  $('notes-name').value=$('notes-line').value=$('notes-status').textContent=''
  $('notes-add').disabled=false
 }
-async function updateNotes(kind,app,line){
+async function updateNotes(kind,app,line,replacement){
+ if($('notes-add').disabled&&kind!=='notes-list')return
  const version=++notesVersion
  const status=$('notes-status')
  $('notes-add').disabled=true
  try{
-   const result=await (await post({kind,app,line})).json()
+   const result=await (await post({kind,app,line,replacement})).json()
    if(version!==notesVersion)return
    if(result.error){status.textContent=result.error;return}
    const list=$('notes-list')
@@ -570,6 +571,23 @@ async function updateNotes(kind,app,line){
          clearFlowSuggestion()
          task.focus()
        },row)
+       const edit=btn('Edit note',()=>{
+         const field=document.createElement('input')
+         field.maxLength=200
+         field.value=note
+         field.setAttribute('aria-label','Replacement note for '+name)
+         const actions=[...row.children]
+         for(const control of actions)control.hidden=true
+         row.append(field)
+         const save=btn('Save edit',()=>updateNotes('notes-edit-line',name,note,field.value),row)
+         const cancel=btn('Cancel edit',()=>{
+           field.remove();save.remove();cancel.remove()
+           for(const control of actions)control.hidden=false
+           edit.focus()
+         },row)
+         field.focus()
+       },row)
+       edit.setAttribute('aria-label','Edit note from '+name+': '+note)
        const remove=btn('Remove note',()=>{
          if(window.confirm('Remove this note from '+name+'?'))updateNotes('notes-remove-line',name,note)
        },row)

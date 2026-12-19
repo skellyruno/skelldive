@@ -86,3 +86,13 @@ The command matches the outer ZIP and both file hashes against the reviewed
 checkout, leaves existing files alone, and stages no other ZIP members.
 Follow with the full package preflight. This does not recover either input
 unless you already have a matching archive, and does not test Whisper.
+
+If a trusted prior machine has the standalone binary rather than the full ZIP, use the exact cache pin. Stage the pinned Whisper license first:
+
+```sh
+python desktop/stage_public_engines.py --engines ENGINE_CACHE --voice-exe PATH_TO_PRIOR_WHISPER_CLI
+```
+
+This route does not download or execute anything. It validates the notice and the executable against the same manifest, refuses mismatches and leaves any existing different file intact. This is a recovery option, not a substitute for testing inference in the finished Windows app.
+
+On Linux/Python 3.12.16, hashing while staging a synthetic 128 MiB stream reduced median copy-and-verify time from 126.95 ms to 107.07 ms (11 alternating trials per version after three warmups; every output independently matched the same digest). No network, Windows, engine performance or inference claim.

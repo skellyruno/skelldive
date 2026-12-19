@@ -2,7 +2,7 @@
 
 Explicit developer command only. It neither installs nor launches anything.
 The locally built Whisper binary is never downloaded by this command.
-A known prior portable ZIP remains an offline recovery route.
+A known prior portable ZIP or exact local executable remains an offline recovery route.
 """
 import argparse
 import hashlib
@@ -44,11 +44,14 @@ def installed(dest, expected):
 
 def bounded_copy(src, target, limit):
     count = 0
+    digest = hashlib.sha256()
     while chunk := src.read(1024 * 1024):
         count += len(chunk)
         if count > limit:
             raise ValueError("Input exceeded its expected size bound")
         target.write(chunk)
+        digest.update(chunk)
+    return digest.hexdigest()
 
 
 def save(src, dest, expected, limit):
@@ -56,11 +59,10 @@ def save(src, dest, expected, limit):
     with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as target:
         tmp = Path(target.name)
         try:
-            bounded_copy(src, target, limit)
+            digest = bounded_copy(src, target, limit)
             target.close()
-            with tmp.open("rb") as handle:
-                if hashlib.file_digest(handle, "sha256").hexdigest() != expected:
-                    raise ValueError(f"{dest.name}: downloaded bytes do not match the pin")
+            if digest != expected:
+                raise ValueError(f"{dest.name}: staged bytes do not match the pin")
             # Link rather than replace so a concurrent cache writer cannot be overwritten.
             dest.hardlink_to(tmp)
         finally:
@@ -115,6 +117,21 @@ def recover_voice(bundle, bundle_sha256, dest):
     print("Verified both pinned Whisper inputs; no engine launched and no ZIP assembled.")
 
 
+def recover_voice_exe(source, dest):
+    pins = json.loads(PINS.read_text(encoding="utf-8"))
+    name = "whisper-cli.exe"
+    notice = "Whisper-LICENSE.txt"
+    if not installed(dest / notice, pins[notice]):
+        raise ValueError("Stage the pinned Whisper license first")
+    target = dest / name
+    if not installed(target, pins[name]):
+        if source.is_symlink() or not source.is_file():
+            raise ValueError("Choose a regular local Whisper executable file")
+        with source.open("rb") as handle:
+            save(handle, target, pins[name], 96 * 1024**2)
+    print("Verified both pinned Whisper inputs; no engine launched and no ZIP assembled.")
+
+
 def stage(dest):
     pins = json.loads(PINS.read_text(encoding="utf-8"))
     if any(PurePosixPath(n).name != n or n in ("", ".", "..") or ":" in n or "\\" in n for n in pins):
@@ -145,7 +162,9 @@ def stage(dest):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engines", required=True, type=Path)
-    parser.add_argument("--voice-bundle", type=Path, help="Known prior portable ZIP; disables downloads")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--voice-bundle", type=Path, help="Known prior portable ZIP; disables downloads")
+    source.add_argument("--voice-exe", type=Path, help="Exact local Whisper executable; disables downloads")
     parser.add_argument("--voice-bundle-sha256", help="Previously recorded SHA-256, not a newly computed candidate hash")
     options = parser.parse_args()
     if bool(options.voice_bundle) != bool(options.voice_bundle_sha256):
@@ -153,6 +172,8 @@ if __name__ == "__main__":
     try:
         if options.voice_bundle:
             recover_voice(options.voice_bundle, options.voice_bundle_sha256, options.engines)
+        elif options.voice_exe:
+            recover_voice_exe(options.voice_exe, options.engines)
         else:
             stage(options.engines)
     except (OSError, ValueError, BadZipFile) as exc:

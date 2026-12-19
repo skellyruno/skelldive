@@ -91,6 +91,39 @@ class StagePublicEnginesTests(unittest.TestCase):
                 recover_voice(archive, digest, dest)
             self.assertEqual(notice.read_bytes(), b"do not replace")
 
+    def test_single_voice_exe_requires_notice_and_hash_without_overwriting(self):
+        import json
+        from unittest.mock import patch
+        from desktop.stage_public_engines import recover_voice_exe
+        dest = self.root / "cache"
+        dest.mkdir()
+        source = self.root / "old-exe"
+        pins = self.root / "pins.json"
+        pins.write_text(json.dumps({"whisper-cli.exe": self.digest,
+                                    "Whisper-LICENSE.txt": self.digest}), encoding="utf-8")
+        with patch("desktop.stage_public_engines.PINS", pins):
+            with self.assertRaisesRegex(ValueError, "license first"):
+                recover_voice_exe(source, dest)
+            (dest / "Whisper-LICENSE.txt").write_bytes(self.payload)
+            source.write_bytes(b"wrong")
+            with self.assertRaisesRegex(ValueError, "do not match"):
+                recover_voice_exe(source, dest)
+            self.assertFalse((dest / "whisper-cli.exe").exists())
+            source.write_bytes(self.payload)
+            recover_voice_exe(source, dest)
+            self.assertTrue(installed(dest / "whisper-cli.exe", self.digest))
+            recover_voice_exe(source, dest)
+            (dest / "whisper-cli.exe").write_bytes(b"another version")
+            with self.assertRaisesRegex(ValueError, "leaving it unchanged"):
+                recover_voice_exe(source, dest)
+            self.assertEqual((dest / "whisper-cli.exe").read_bytes(), b"another version")
+
+    def test_copy_bound_enforced_before_publishing_verified_file(self):
+        dest = self.root / "bound"
+        with self.assertRaisesRegex(ValueError, "size bound"):
+            save(io.BytesIO(self.payload), dest, self.digest, len(self.payload)-1)
+        self.assertEqual(list(self.root.iterdir()), [])
+
     def test_only_custom_executable_requires_local_build(self):
         import json
         from desktop.stage_public_engines import LOCAL_ONLY, PINS, SINGLES

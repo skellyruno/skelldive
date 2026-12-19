@@ -4,6 +4,16 @@ See the Windows import update in UNIFIED_WORKFLOW.md for offline chat, voice, Pr
 
 The preceding portable Windows checkpoint is source commit 82216514870cb0ed26ac51cc300d116d3294cb26, ZIP SHA-256 53ebee49a81fb9b279a8b290525db404e8a80b55ee205ec21af78f1058e65e06. Use [the current capability ledger](UNIFIED_WORKFLOW.md) and [the Windows traces](benchmarks/windows/README.md) for the current state. The entries below that predate this build are historical.
 
+## Verified consolidation checkpoint 2026-12-19
+
+Source `63abe3936c4cbde7eb0cbcb639879c9255e4e29c`, draft PR #1. On Linux, Node 24.24.0 ran 89 JavaScript checks and Python 3.12.16 with pytest 8.4.2 ran 776 checks. Eight Chromium 131 flows passed: draft import, image privacy, offline setup, launcher renderer, still comparison, Studio, unified Workspace, and Practice persistence. These use local test data and mock platform bridges where applicable. The six-draft inner ZIP matched the inventory digest and all 1,918 entries passed CRC checks. Archive integrity and the portable tests do not establish full behavior parity.
+
+- **Workflow:** Start with the original editable request, choose a tool, then review or act explicitly. The support report route fills a fixed command, requires Review, and saves only allowlisted runtime metadata on request. Offline setup can be skipped to try the simulated Practice coach.
+- **Practice and draft review:** Reviews report why entries were skipped by position, without showing skipped names or private commands. Repeated step checks are reused per file; every full workflow is still validated. A late save cannot clear a newer draft. A passed check that preceded the last simulated action is labeled as such.
+- **Studio:** A narrow image difference may be labeled a possible text caret without altering pixel counts. Files still stay local.
+
+Continue from the [capability ledger](UNIFIED_WORKFLOW.md), not the archived file count. Full draft parity remains open. No new portable Windows package was produced: exact pinned `whisper-cli.exe` is still missing. Native Windows microphone, shortcuts, tray, mixed DPI, FL Studio and performance remain unverified. Keep the originals outside Git and leave the PR in draft.
+
 ## Continuation prompt
 
 > Continue draft PR #1 on feature/windows-preview. Recheck the remote head and preserve newer work. Read the capability list and Windows benchmark notes before changing the app. Run the exact portable executable on Windows with physical microphone, shortcut, tray, multiple monitors, mixed DPI and a long session. Trace first guide, Workspace open, WAV A/B and exit, with separate Python and Electron CPU and memory measurements. Keep the same hardware, builds and synthetic fixtures for before/after, report regressions and retain raw evidence. Continue original-draft ports through the existing Workspace, starting with a verified offline speech runtime that returns editable text for review. Preserve the private drafts, old workflows and user data. Leave the PR in draft and deliver a complete portable x64 build with the exact source revision and SHA-256.

@@ -73,3 +73,15 @@ test('extensible PCM rejects impossible precision and nonzero padding',()=>{
   assert.throws(()=>analyzeWave(ab(wav([-255],{bits:32,validBits:24,extended:true}))),/padding/)
   assert.throws(()=>analyzeWave(ab(wav([0],{format:3,bits:32,validBits:24,extended:true}))),/Unsupported WAV/)
 })
+
+test('mono scan matches the corresponding channel of duplicated stereo across encodings',()=>{
+ for(const opts of [{bits:16},{bits:24},{bits:32},{bits:32,extended:true,validBits:24},{format:3,bits:32}]){
+  const samples=opts.format===3?[1.25,-.5,0,.125,-.25]:[-(2**(opts.bits-1)),512,-256,0,256]
+  const mono=analyzeWave(ab(wav(samples,opts)))
+  const stereo=analyzeWave(ab(wav(samples.flatMap(x=>[x,x]),{...opts,channels:2})))
+  for(const key of ['peak','rms','crest','frames']) assert.equal(mono[key],stereo[key])
+  assert.equal(mono.dc[0],stereo.dc[0])
+  assert.equal(mono.channelPeaks[0],stereo.channelPeaks[0])
+  assert.equal(2*mono.fullScale,stereo.fullScale)
+ }
+})

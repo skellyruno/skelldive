@@ -55,14 +55,32 @@ function readWave(bytes) {
 function analyzeWave(bytes) {
   const {channels, rate, bits, validBits, float, frames, sampleBytes, stride, data, length, read} = readWave(bytes)
   const invalid = () => { throw new Error('Unsupported WAV') }
-  let leftPeak = 0, rightPeak = 0, ll = 0, rr = 0, lr = 0, sumL = 0, sumR = 0, fullScale = 0
   const threshold = float ? 1 : 1 - 2 ** (1 - validBits)
-  for (let p = data; p < data + length; p += stride) {
-    const l = read(p), r = channels === 2 ? read(p + sampleBytes) : l
+  const end = data + length
+  let fullScale = 0
+  if (channels === 1) {
+    let peak = 0, energy = 0, sum = 0
+    for (let p = data; p < end; p += stride) {
+      const sample = read(p)
+      if (float && !Number.isFinite(sample)) invalid()
+      const magnitude = Math.abs(sample)
+      if (magnitude >= threshold) fullScale++
+      if (magnitude > peak) peak = magnitude
+      energy += sample * sample
+      sum += sample
+    }
+    const rms = Math.sqrt(energy / frames)
+    return {channels, rate, bits, validBits, float, frames, peak, rms, fullScale,
+      crest: rms ? 20 * Math.log10(peak / rms) : null, dc: [sum / frames],
+      channelPeaks: [peak], balance: null, correlation: null}
+  }
+  let leftPeak = 0, rightPeak = 0, ll = 0, rr = 0, lr = 0, sumL = 0, sumR = 0
+  for (let p = data; p < end; p += stride) {
+    const l = read(p), r = read(p + sampleBytes)
     if (float && (!Number.isFinite(l) || !Number.isFinite(r))) invalid()
     const la = Math.abs(l), ra = Math.abs(r)
     if (la >= threshold) fullScale++
-    if (channels === 2 && ra >= threshold) fullScale++
+    if (ra >= threshold) fullScale++
     if (la > leftPeak) leftPeak = la
     if (ra > rightPeak) rightPeak = ra
     ll += l * l; rr += r * r; lr += l * r; sumL += l; sumR += r
@@ -70,10 +88,10 @@ function analyzeWave(bytes) {
   const rms = Math.sqrt((ll + rr) / (2 * frames)), peak = Math.max(leftPeak, rightPeak)
   return {channels, rate, bits, validBits, float, frames, peak, rms, fullScale,
     crest: rms ? 20 * Math.log10(peak / rms) : null,
-    dc: channels === 2 ? [sumL / frames, sumR / frames] : [sumL / frames],
-    channelPeaks: channels === 2 ? [leftPeak, rightPeak] : [leftPeak],
-    balance: channels === 2 && ll && rr ? 10 * Math.log10(ll / rr) : null,
-    correlation: channels === 2 && ll && rr ? Math.max(-1, Math.min(1, lr / Math.sqrt(ll * rr))) : null}
+    dc: [sumL / frames, sumR / frames],
+    channelPeaks: [leftPeak, rightPeak],
+    balance: ll && rr ? 10 * Math.log10(ll / rr) : null,
+    correlation: ll && rr ? Math.max(-1, Math.min(1, lr / Math.sqrt(ll * rr))) : null}
 }
 function waveReport(bytes) {
   const w = analyzeWave(bytes), db = a => a ? (20 * Math.log10(a)).toFixed(2) + ' dBFS' : '−∞ dBFS'

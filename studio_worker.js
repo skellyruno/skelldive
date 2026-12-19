@@ -24,6 +24,7 @@ async function compareStillFiles(files,threshold,selection){
  const before=await pixels(files[0]),after=await pixels(files[1])
  const report=compareStillPixels(before,after,box.width,box.height,threshold)
  if(report.bounds){report.bounds.x+=box.x;report.bounds.y+=box.y}
+ report.possibleCaret=isPossibleCaret(report)
  return report
 }
 async function preflightWave(file){

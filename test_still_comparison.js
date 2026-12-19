@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict')
-const {compareStillPixels}=require('./image_privacy')
+const {compareStillPixels,isPossibleCaret}=require('./image_privacy')
 test('still comparison counts RGB threshold and alpha independently, with a bounding rectangle',()=>{
  const a=Uint8ClampedArray.from([0,0,0,255, 0,0,0,255, 0,0,0,255, 0,0,0,255]),b=a.slice()
  b[2]=12;b[4]=13;b[11]=254
@@ -41,4 +41,15 @@ test('aligned words and unaligned channels return identical results',()=>{
   assert.deepEqual(compareStillPixels(alignedA,alignedB,w,h,threshold),expected)
   assert.deepEqual(compareStillPixels(offsetA,offsetB,w,h,threshold),expected)
  }
+})
+
+test('flags a dense caret-shaped change without dropping pixels',()=>{
+ const a=new Uint8Array(20*100*4),b=a.slice()
+ for(let y=4;y<20;y++)b[(y*20+1)*4]=255
+ const result=compareStillPixels(a,b,20,100)
+ assert.equal(result.count,16)
+ assert.equal(isPossibleCaret(result),true)
+ for(const [width,height,count] of [[4,16,64],[1,7,7],[1,81,81],[3,20,30]])
+  assert.equal(isPossibleCaret({count,bounds:{width,height}}),false)
+ assert.equal(isPossibleCaret({count:0,bounds:null}),false)
 })

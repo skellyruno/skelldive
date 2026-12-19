@@ -106,6 +106,11 @@ function compareStillPixels(before,after,width,height,threshold=12){
  }
  return {count,total,bounds:count?{x:left,y:top,width:right-left,height:bottom-top}:null}
 }
+// A visual clue only: do not suppress pixels or infer that an action succeeded.
+function isPossibleCaret({count,bounds}){
+ return Boolean(bounds&&bounds.width<=3&&bounds.height>=8&&bounds.height<=80&&
+   count>=bounds.width*bounds.height*0.75)
+}
 function stillComparisonRegion(region,width,height){
  if(region==null)return {x:0,y:0,width,height}
  const {x,y,width:w,height:h}=region
@@ -113,4 +118,4 @@ function stillComparisonRegion(region,width,height){
     x>width-w||y>height-h)throw Error('Enter a whole-pixel region entirely inside both PNGs.')
  return {x,y,width:w,height:h}
 }
-if(typeof module!=='undefined')Object.assign(module.exports,{compareStillPixels,stillComparisonRegion})
+if(typeof module!=='undefined')Object.assign(module.exports,{compareStillPixels,stillComparisonRegion,isPossibleCaret})

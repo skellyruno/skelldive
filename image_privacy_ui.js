@@ -181,8 +181,8 @@
   job.onmessage=({data})=>{
    if(worker!==job)return
    if(data.error){finish(data.error);return}
-   const {count,total,bounds}=data.report
-   finish(count?`${count.toLocaleString()} of ${total.toLocaleString()} pixels changed (${(100*count/total).toFixed(2)}%)${box?' in the selected region':''}. Changed region: x ${bounds.x}, y ${bounds.y}, ${bounds.width} × ${bounds.height}.`:
+   const {count,total,bounds,possibleCaret}=data.report
+   finish(count?`${count.toLocaleString()} of ${total.toLocaleString()} pixels changed (${(100*count/total).toFixed(2)}%)${box?' in the selected region':''}. Changed region: x ${bounds.x}, y ${bounds.y}, ${bounds.width} × ${bounds.height}.${possibleCaret?' The change may be a text caret; all pixels are included.':''}`:
     (threshold?'No changes above the selected tolerance.':'No pixel changes found.'))
   }
   job.onerror=()=>{if(worker===job)finish('Pixel comparison could not run.')}

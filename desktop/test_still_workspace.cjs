@@ -19,7 +19,9 @@ const {spawn}=require('node:child_process'),path=require('node:path')
    ctx.fillStyle='#000';ctx.fillRect(0,0,20,10);const a=png()
    ctx.fillStyle='#060606';ctx.fillRect(0,0,1,1)
    ctx.fillStyle='#fff';ctx.fillRect(2,4,3,2);const b=png()
-   c.width=19;return [a,b,png()]
+   ctx.fillStyle='#000';ctx.fillRect(0,0,20,10)
+   ctx.fillStyle='#fff';ctx.fillRect(12,1,1,8);const caret=png()
+   c.width=19;return [a,b,png(),caret]
   })
   const file=i=>({name:'test.png',mimeType:'image/png',buffer:Buffer.from(images[i],'base64')})
   const a=p.getByLabel('Before PNG'),b=p.getByLabel('After PNG'),compare=p.getByRole('button',{name:'Compare screenshots'})
@@ -38,6 +40,9 @@ const {spawn}=require('node:child_process'),path=require('node:path')
   await compare.click()
   await p.getByText(/whole-pixel region entirely inside/).waitFor()
   await region.uncheck()
+  await b.setInputFiles(file(3));await compare.click()
+  await p.getByText('8 of 200 pixels changed (4.00%). Changed region: x 12, y 1, 1 × 8. The change may be a text caret; all pixels are included.').waitFor()
+  await b.setInputFiles(file(1))
   const workerRoute='**/studio_worker.js'
   await p.route(workerRoute,async route=>{
    const response=await route.fetch()

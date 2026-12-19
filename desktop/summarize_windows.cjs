@@ -41,7 +41,7 @@ for (const path of paths) {
     ['Sampled Electron CPU, WAV stage (core-ms)', r=>stageCPU(r,'wav')],
     ['Electron idle CPU (% of one core)', elapsedCPU]
   ]
-  if(!workspaceFirst&&runs.every(r=>r.lifecycle?.workspace?.length===2&&r.pythonAfterGuide?.index&&r.pythonIdleEnd?.workingBytes)){
+  if(scenario==='guide-first'&&runs.every(r=>r.lifecycle?.workspace?.length===2&&r.pythonAfterGuide?.index&&r.pythonIdleEnd?.workingBytes)){
     metrics.push(
       ['Python process spawned (ms)', r=>r.lifecycle.spawnMs],
       ['Python ready including spawn (ms)', r=>r.lifecycle.readyMs],

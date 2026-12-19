@@ -92,6 +92,20 @@ async function send(confirm,snapshot){
  }
  else if(a.hits){if(kind==='guides')rememberRequest('Guides',input,started,a.hits.length?'References found':'No reference found');if(!a.hits.length)card('No matching guide','Try another keyword or add a section to personal.md.');for(const [title,text] of a.hits)card(title,text)}
  else if(a.controls)showLabels(a,q,id)
+ else if(a.local_report==='support-metadata'&&tab===1&&kind==='ask'&&typeof a.text==='string'){
+   const preview=card('Local support report',a.text)
+   const parent=preview.parentElement
+   const note=document.createElement('p')
+   note.textContent='Runtime facts only. Review before sharing. Nothing has been sent.'
+   parent.append(note)
+   btn('Save support report',()=>{
+     if(id!==generation||!parent.isConnected)return
+     const url=URL.createObjectURL(new Blob([a.text+'\n'],{type:'application/json'}))
+     const link=document.createElement('a')
+     link.href=url;link.download='SkellDive-support-report.json';link.click()
+     setTimeout(()=>URL.revokeObjectURL(url),3000)
+   },parent)
+ }
  else card(a.review?'Confirm within 20 seconds':tab===2?'Practice':'SkellDive',a.text)
  if(a.review){
    currentReview=a.review

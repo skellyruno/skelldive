@@ -271,7 +271,7 @@ class Session:
                 return {'text':'Review cleared.'}
             if s=='support report':
                 from diagnostics import report
-                return {'text':json.dumps(report(), indent=2, ensure_ascii=False)}
+                return {'text':json.dumps(report(), indent=2, ensure_ascii=False), 'local_report':'support-metadata'}
             if s=='reload':
                 return self.reload_guides()
             if s=='apps':

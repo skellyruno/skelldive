@@ -21,3 +21,6 @@ The LocalDive-style local comparison groups aligned 8-bit RGBA data into pixel w
 Synthetic 1920×1080 Linux Node comparison against `d5050cd`, ten timed alternating runs after five warm-ups per pattern: identical pixels at tolerance 12 improved from 14.57 to 8.12 ms, sparse edits from 11.49 to 9.77 ms, and dense edits from 21.26 to 17.48 ms. Counts and rectangles matched in every case. These figures measure the pixel scan only, not PNG decoding, the Workspace, or Windows.
 
 The WAV worker validates both RIFF envelopes before starting A/B reads. When a file has trailing bytes outside its declared RIFF envelope, single-file, speech-region and A/B analysis read only the declared envelope. The selected-file size cap and all chunk and format validation remain unchanged. The Chromium A/B fixture includes a trailer and checks the same gain-matched result and local report.
+
+
+The single WAV/VST3 picker is visible and keyboard-focusable. Choosing a supported file starts the local check. A/B and speech use explicit buttons: missing files focus the requested picker, and invalid RIFF preflight in A/B identifies the side without including its filename. Tests use local synthetic WAVs only.

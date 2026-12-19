@@ -56,6 +56,7 @@ test('mislabeled WAVs and truncated RIFF lengths stop before any full read',asyn
  assert.deepEqual(h.headers.map(([name,start,end])=>[name,end-start]),[
   ['renamed.wav',12],['truncated.wav',12],['ref.wav',12],['renamed.wav',12]])
  assert.ok(h.messages.every(x=>x.error?.includes('RIFF/WAVE')))
+ assert.match(h.messages[2].error,/^Candidate WAV B:/)
  await h.run('pair','ref.wav','take.WAV')
  assert.deepEqual(h.reads,['ref.wav','take.WAV'])
  assert.equal(h.messages[3].report,'Pair 64')
@@ -69,4 +70,11 @@ test('WAV worker reads only the declared RIFF envelope, including in a pair',asy
  assert.deepEqual(h.reads,['ref.wav'])
  assert.deepEqual(h.headers.filter(([, ,end])=>end>12),Array(3).fill(['trailer.wav',0,24]))
  assert.deepEqual(h.messages.map(x=>x.report),['WAV 24','Speech 24','Pair 56'])
+})
+
+test('comparison identifies the wrong file side without exposing a file name',async()=>{
+ const h=harness()
+ await h.run('pair','private-project.txt','ref.wav')
+ assert.equal(h.messages[0].error,'Reference WAV A: choose a WAV file.')
+ assert.deepEqual(h.reads,[])
 })

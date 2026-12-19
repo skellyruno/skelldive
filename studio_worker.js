@@ -47,8 +47,11 @@ onmessage=async ({data})=>{
   const files=data.files, max=128*1024*1024
   if(!Array.isArray(files)||files.length!==(data.kind==='pair'?2:1)||files.some(f=>!(f instanceof File)||f.size>max||f.size<1))throw new Error('Choose valid files up to 128 MiB each.')
   if(data.kind==='pair'){
-   if(files.some(f=>!/\.wav$/i.test(f.name)))throw new Error('Choose two WAV files.')
-   const ends=await Promise.all(files.map(preflightWave))
+   const ends=await Promise.all(files.map(async(f,i)=>{
+    const side=i===0?'Reference WAV A':'Candidate WAV B'
+    if(!/\.wav$/i.test(f.name))throw new Error(side+': choose a WAV file.')
+    try{return await preflightWave(f)}catch{throw new Error(side+': choose a complete RIFF/WAVE file.')}
+   }))
    importScripts('/studio.js')
    const [a,b]=await Promise.all(files.map((f,i)=>readWaveEnvelope(f,ends[i])))
    postMessage({report:wavePairReport(a,b)});return

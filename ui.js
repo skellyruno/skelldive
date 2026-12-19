@@ -491,12 +491,12 @@ $('studio-b').onchange=()=>studioSelectionChanged(false)
 $('studio-speech').onclick=()=>{
  const a=$('studio-a').files[0]
  if(a)runStudio('speech',[a])
- else{reset();card('Choose reference WAV A','Region timing uses the selected file only.')}
+ else{reset();card('Choose reference WAV A','Region timing uses the selected file only.');$('studio-a').focus()}
 }
 $('studio-compare').onclick=()=>{
  const a=$('studio-a').files[0],b=$('studio-b').files[0]
  if(a&&b)runStudio('pair',[a,b])
- else{reset();card('Choose both WAVs','Use matching A and B exports from the same start point.')}
+ else{reset();card(a?'Choose candidate WAV B':b?'Choose reference WAV A':'Choose both WAVs','Use matching A and B exports from the same start point.');$(a?'studio-b':'studio-a').focus()}
 }
 $('detect').onclick=async()=>{
  const button=$('detect'), note=$('model-check'), field=$('model')

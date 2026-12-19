@@ -3,15 +3,15 @@
  const panel=by('privacy-panel')
  const canvas=by('privacy-canvas'), ctx=canvas.getContext('2d')
  if(!ctx)return
- let image=null, boxes=[], undoSizes=[], start=null, preview=null, inputVersion=0, exporting=false
+ let image=null, boxes=[], undoHistory=[], start=null, preview=null, candidate=null, inputVersion=0, exporting=false
  const file=by('privacy-file'), status=by('privacy-status'), save=by('privacy-save'), undo=by('privacy-undo')
  const edit=by('privacy-edit'), coords=['x','y','width','height'].map(k=>by('privacy-'+k))
- let ocrVersion=0, words=[]
+ let ocrVersion=0, suggestionVersion=0, words=[]
  const tsv=by('privacy-tsv'), query=by('privacy-query'), matches=by('privacy-matches'), find=by('privacy-find')
  const note=by('privacy-ocr-status')
  const initialNote=note.textContent
  function clearSuggestions(){
-   matches.replaceChildren()
+   suggestionVersion++;candidate=null;matches.replaceChildren();display()
    note.textContent=words.length?'Text search is ready. Select any matching areas you want to hide.':initialNote
  }
  function forgetOcr(){
@@ -36,29 +36,41 @@
    clearSuggestions()
    const areas=findScreenshotText(words,query.value)
    if(!areas.length){note.textContent='No exact match. OCR can miss text; check the PNG manually.';return}
+   const search=suggestionVersion
    const remaining=new Map(areas.map((box,i)=>[i,box]))
    function paintCandidates(){
-    matches.replaceChildren()
+    candidate=null;matches.replaceChildren();display()
     note.textContent=remaining.size
-      ?remaining.size+' candidate region(s). None of these candidates have been applied.'+(areas.length===MAX_AREAS?' Showing up to '+MAX_AREAS+' results.':'')
+      ?remaining.size+' candidate region(s). Hover or focus a match to preview its outline. None of these candidates have been applied.'+(areas.length===MAX_AREAS?' Showing up to '+MAX_AREAS+' results.':'')
       :'Matches applied. Check the preview; OCR can miss sensitive text.'
+    function restore(entries){
+     return ()=>{
+      if(search!==suggestionVersion)return
+      for(const [i,box] of entries)remaining.set(i,box)
+      paintCandidates()
+     }
+    }
     if(remaining.size>1){
      const batch=document.createElement('button')
      batch.type='button';batch.textContent='Black out all '+remaining.size+' shown matches'
-     batch.onclick=()=>{if(addRegions([...remaining.values()])){remaining.clear();paintCandidates();undo.focus()}}
+     batch.onclick=()=>{if(search===suggestionVersion&&addRegions([...remaining.values()],restore([...remaining]))){remaining.clear();paintCandidates();undo.focus()}}
      matches.append(batch)
     }
-    for(const [i,box] of remaining){
+    for(const [i,box] of [...remaining].sort(([a],[b])=>a-b)){
      const button=document.createElement('button')
      button.type='button';button.textContent='Black out match '+(i+1)+' at '+box.x+', '+box.y
-     button.onclick=()=>{if(add(box)){remaining.delete(i);paintCandidates();(matches.firstElementChild||undo).focus()}}
+     const show=()=>{if(search===suggestionVersion&&image){candidate=box;display()}}
+     const hide=()=>{if(candidate===box){candidate=null;display()}}
+     button.onpointerenter=button.onfocus=show
+     button.onpointerleave=button.onblur=hide
+     button.onclick=()=>{if(search===suggestionVersion&&addRegions([box],restore([[i,box]]))){remaining.delete(i);paintCandidates();(matches.firstElementChild||undo).focus()}}
      matches.append(button)
     }
    }
    paintCandidates()
  }
  function empty(){
-   forgetOcr();inputVersion++;image?.close();image=null;boxes=[];undoSizes=[];start=null;preview=null;exporting=false
+   forgetOcr();inputVersion++;image?.close();image=null;boxes=[];undoHistory=[];start=null;preview=candidate=null;exporting=false
    canvas.width=1;canvas.height=1;canvas.hidden=true;edit.hidden=true;file.value=''
    for(const c of coords)c.value=''
    undo.textContent='Undo region'
@@ -72,17 +84,21 @@
   ctx.drawImage(image,0,0,canvas.width,canvas.height)
   ctx.fillStyle='#000'
   for(const b of boxes)ctx.fillRect(Math.floor(b.x*sx),Math.floor(b.y*sy),Math.ceil((b.x+b.width)*sx)-Math.floor(b.x*sx),Math.ceil((b.y+b.height)*sy)-Math.floor(b.y*sy))
-  if(preview){ctx.strokeStyle='#89ff74';ctx.lineWidth=2;ctx.strokeRect(preview.x*sx,preview.y*sy,preview.width*sx,preview.height*sy)}
-  const lastSize=undoSizes.at(-1)
+  const outline=preview||candidate
+  if(outline){
+   ctx.strokeStyle=preview?'#89ff74':'#ffd465';ctx.lineWidth=2
+   ctx.strokeRect(outline.x*sx,outline.y*sy,outline.width*sx,outline.height*sy)
+  }
+  const lastSize=undoHistory.at(-1)?.size
   undo.textContent=lastSize>1?'Undo '+lastSize+' regions':'Undo region'
   save.disabled=!boxes.length||exporting;undo.disabled=!boxes.length||exporting;by('privacy-add').disabled=exporting
  }
- function addRegions(areas){
+ function addRegions(areas,restore=null){
   if(!image||exporting||!areas.length)return false
   if(boxes.length+areas.length>MAX_AREAS){status.textContent='This would exceed '+MAX_AREAS+' regions. No areas added. Undo a region or select fewer matches.';return false}
   const clipped=areas.map(box=>clippedBox(box,image.width,image.height,2))
   if(clipped.some(box=>!box)){status.textContent='Choose a nonempty region inside the image.';return false}
-  boxes.push(...clipped);undoSizes.push(clipped.length)
+  boxes.push(...clipped);undoHistory.push({size:clipped.length,restore})
   status.textContent=boxes.length+' blacked-out region(s). Check the preview before saving.'
   display();return true
  }
@@ -126,7 +142,12 @@
   if(coords.some(c=>!c.value.trim())){status.textContent='Enter all four pixel coordinates.';return}
   const [x,y,width,height]=coords.map(c=>Number(c.value));add({x,y,width,height})
  }
- undo.onclick=()=>{const size=undoSizes.pop();if(!size)return;boxes.splice(-size);if(size>1){clearSuggestions();note.textContent='Batch undone. Search again to review candidates.'}status.textContent=boxes.length+' blacked-out region(s).';display()}
+ undo.onclick=()=>{
+  if(exporting)return
+  const entry=undoHistory.pop();if(!entry)return
+  boxes.splice(-entry.size);entry.restore?.()
+  status.textContent=boxes.length+' blacked-out region(s).';display()
+ }
  by('privacy-clear').onclick=empty
  save.onclick=()=>{
   if(!image||!boxes.length||exporting)return

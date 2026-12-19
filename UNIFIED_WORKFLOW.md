@@ -98,3 +98,5 @@ Freefall app/Sources/FreefallApp/HistoryView.swift informs recent requests in ui
 Read aloud uses an installed local voice. Stop reading cancels queued or playing speech; leaving Workflow, clearing the chat, or starting a new reply also cancels playback. Chromium tests use a mocked synthesizer and do not qualify installed Windows voices.
 
 Draft 2 OpenSkydive `Sources/OpenSkydive/Commands.swift` (SHA-256 `8418f70559ed924d3c6f40d08b403e5c9141f10cde1eafac2471ef2e59b45bb6`) informs Practice rehearsal chains. Prepare accepts `then` between Board steps and keeps semicolons and “then” inside quoted titles. Quoted text is transient: Save/import still require named fields, and no desktop command is dispatched.
+
+The same Draft 2 source informs a two-label arrow and clear-marks command in transient Practice rehearsal. Only Title, Star and Color are valid arrow endpoints. Drawing starts only on Run and does not click, focus, or alter those controls. The overlay is cleared by reset or leaving Practice. These commands are not stored templates or Windows overlay features.

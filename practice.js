@@ -30,6 +30,13 @@ function compileBoard(input,{rehearsal=false}={}) {
   if (!commands.length || commands.length > boardSyntax.maxSteps) throw Error('Use 1–40 steps.')
   return commands.map((s,i)=>{
     if(rehearsal){
+      const arrow=/^draw an arrow from (title|star|color) to (title|star|color)$/i.exec(s)
+      if(arrow){
+        const from=arrow[1].toLowerCase(),to=arrow[2].toLowerCase()
+        if(from===to)throw Error('Step '+(i+1)+': choose two different board controls.')
+        return {kind:'arrow',from,to}
+      }
+      if(/^clear (?:marks|annotations|drawings)$/i.test(s))return {kind:'clearMarks'}
       const literal=/^type (?:"([^"“”]*)"|“([^"“”]*)”)$/i.exec(s)
       if(literal){
         const text=literal[1]??literal[2]
@@ -67,7 +74,7 @@ function applyBoard(state, step, inputs={}) {
     if(!validBoardText(value))throw Error('Enter 1–60 printable characters for '+(step.field??'the practice title')+'.')
     s.title=value
     s.selected=false
-  } else if(step.kind==='wait'){
+  } else if(['wait','arrow','clearMarks'].includes(step.kind)){
     // The deterministic simulator advances virtual time without blocking the UI.
     return s
   } else if(step.kind==='expect'||step.kind==='waitFor'){

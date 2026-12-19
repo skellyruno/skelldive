@@ -52,7 +52,7 @@ window.addEventListener('pagehide',()=>{clearReview();stopRequest()})
 function choose(i){
  if(tab===5&&i!==5){clearVoice();closeNotes()}
  if(tab===3&&i!==3)clearStudioInputs()
- if(tab===2&&i!==2){discardSteps();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value=''}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
+ if(tab===2&&i!==2){discardSteps();clearBoardPlan();clearLegacyReview();clearSpeechReview();clearBoardArrow();$('board-template-filter').value=''}reset();tab=i;const [t,h,d,g,p,cs]=tabs[i]
  for(let [id,v] of Object.entries({tag:t,heading:h,desc:d,go:g}))$(id).textContent=v
  document.querySelectorAll('nav button').forEach((b,j)=>{const active=(j===0?5:j-1)===i;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})
  $('unified-workflow').hidden=i!==5;$('flow-return').hidden=i===5
@@ -108,7 +108,7 @@ async function send(confirm,snapshot){
  finally{if(id===generation){$('go').disabled=false;$('request-cancel').hidden=true;generationJob=null;if(!currentReview)$('status').textContent='● LOCAL'}}
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();send()}
-$('clear').onclick=()=>{closeNotes();discardSteps();forgetChat();$('flow-task').value='';clearFlowSuggestion();clearStudioInputs();clearVoice();contextWindow.clear();reset();boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
+$('clear').onclick=()=>{closeNotes();discardSteps();forgetChat();$('flow-task').value='';clearFlowSuggestion();clearStudioInputs();clearVoice();contextWindow.clear();reset();boardState=freshBoard();clearBoardArrow();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
 $('quit').onclick=async()=>{reset();clearInterval(heartbeat);await post({kind:'quit'});document.querySelector('main').textContent='SkellDive closed. Separate agent consoles remain independent.'}
 $('request-cancel').onclick=dismiss
 let lastEscape=-Infinity
@@ -138,8 +138,26 @@ document.onkeydown=e=>{
 }
 const heartbeat=window.skellWorkspace?null:setInterval(()=>post({kind:'ping'}).catch(()=>$('status').textContent='OFFLINE'),30000)
 choose(5)
-let boardState=freshBoard(), preparedBoard=null, showHint=false
+let boardState=freshBoard(), preparedBoard=null, showHint=false, boardArrow=null
+function drawBoardArrow(){
+ const svg=$('boardArrow')
+ svg.hidden=!boardArrow
+ svg.style.display=boardArrow?'':'none'
+ if(!boardArrow||$('board').hidden)return
+ const ids={title:'boardSelect',star:'boardStar',color:'boardColor'}
+ const area=$('boardCanvas').getBoundingClientRect()
+ const source=$(ids[boardArrow.from]).getBoundingClientRect()
+ const target=$(ids[boardArrow.to]).getBoundingClientRect()
+ if(!area.width||!area.height)return
+ const cx=r=>r.left+r.width/2-area.left,cy=r=>r.top+r.height/2-area.top
+ const points=[cx(source),cy(source),cx(target),cy(target)]
+ svg.setAttribute('viewBox','0 0 '+area.width+' '+area.height)
+ const line=svg.querySelector('line')
+ for(const [i,key] of ['x1','y1','x2','y2'].entries())line.setAttribute(key,points[i])
+}
+function clearBoardArrow(){boardArrow=null;drawBoardArrow()}
 function displayBoard(){
+ drawBoardArrow()
  $('boardTitle').textContent=boardState.title;$('board').classList.toggle('purple',boardState.accent)
  $('boardSelect').setAttribute('aria-pressed',String(boardState.selected));$('boardStar').setAttribute('aria-pressed',String(boardState.starred));$('boardColor').setAttribute('aria-pressed',String(boardState.accent));renderHint()
 }
@@ -161,7 +179,7 @@ $('boardShowHint').onclick=()=>{
  showHint=!showHint;$('boardShowHint').setAttribute('aria-pressed',String(showHint))
  $('boardShowHint').textContent=showHint?'Hide coach hint':'Show coach hint';renderHint()
 }
-new ResizeObserver(renderHint).observe($('boardCanvas'))
+new ResizeObserver(()=>{renderHint();drawBoardArrow()}).observe($('boardCanvas'))
 // A recorder confined to Practice. Never hooks system input or stores values.
 let recordingSteps=null
 function updateRecording(){
@@ -176,6 +194,7 @@ $('boardRecord').onclick=()=>{
  if(!recordingSteps){
    recordingSteps=[]
    boardState=freshBoard()
+   clearBoardArrow()
    clearBoardPlan()
    displayBoard()
  }else{
@@ -208,7 +227,7 @@ for(const k of ['Title','Star','Color'])$('board'+(k==='Title'?'Select':k)).oncl
  }
  boardState=applyBoard(boardState,{kind:'click',key:k.toLowerCase()});displayBoard()}
 function clearBoardPlan(){preparedBoard=null;$('boardRun').hidden=true;$('boardFields').replaceChildren();$('boardStatus').textContent=''}
-$('boardReset').onclick=()=>{discardSteps();boardState=freshBoard();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
+$('boardReset').onclick=()=>{discardSteps();boardState=freshBoard();clearBoardArrow();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
 $('boardDemo').onclick=()=>{field.value=demoWorkflow;clearBoardPlan();field.focus()}
 field.addEventListener('input',clearBoardPlan)
 $('boardPrepare').onclick=()=>{
@@ -230,12 +249,18 @@ $('boardRun').onclick=()=>{
   if(recordingSteps)throw Error('Finish recording first.')
   const plan=preparedBoard.plan
   let elapsed=0
-  boardState=runBoard(plan,inputs,step=>{if(step.kind==='wait')elapsed+=400})
+  let pendingArrow=null,marksEdited=false
+  boardState=runBoard(plan,inputs,step=>{
+    if(step.kind==='wait')elapsed+=400
+    if(step.kind==='arrow'){pendingArrow=step;marksEdited=true}
+    if(step.kind==='clearMarks'){pendingArrow=null;marksEdited=true}
+  })
+  boardArrow=pendingArrow
   displayBoard()
   const result=verifyPractice(freshBoard(),boardState,{assertions:plan.filter(s=>['expect','waitFor'].includes(s.kind)||(s.kind==='target'&&s.verb!=='click')).length,mutating:plan.some(s=>s.kind!=='expect')})
   const message=result.status==='assertions-passed'
     ? result.assertions+' board check(s) passed.'
-    : result.status==='changed'?'Verified board changes: '+result.changed.join(', ')+'.':'No board change verified.'
+    : result.status==='changed'?'Verified board changes: '+result.changed.join(', ')+'.':marksEdited?(boardArrow?'Practice arrow shown.':'Practice marks cleared.'):'No board change verified.'
   $('boardStatus').textContent=message+(elapsed?' Simulated wait '+elapsed+' ms.':'')+' No desktop action taken.'
  }
  catch(e){$('boardStatus').textContent=e.message+' No desktop action taken.'}

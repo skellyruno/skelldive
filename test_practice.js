@@ -44,3 +44,13 @@ test('quoted chains are transient rehearsal only',()=>{
    assert.throws(()=>compileBoard(bad,{rehearsal:true}))
  }
 })
+
+test('two-target arrows and clear are inert and rehearsal-only',()=>{
+ const raw='draw an arrow from Title to Color; clear marks'
+ const plan=compileBoard(raw,{rehearsal:true})
+ assert.deepEqual(plan,[{kind:'arrow',from:'title',to:'color'},{kind:'clearMarks'}])
+ assert.deepEqual(runBoard(plan,{}),freshBoard())
+ assert.throws(()=>compileBoard(raw))
+ assert.throws(()=>compileBoard('draw an arrow from Star to star',{rehearsal:true}))
+ assert.throws(()=>compileBoard('draw an arrow from Title to a desktop window',{rehearsal:true}))
+})

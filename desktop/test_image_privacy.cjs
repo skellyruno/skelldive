@@ -23,6 +23,25 @@ const path=require('node:path')
    })
    await p.getByLabel('Choose screenshot').setInputFiles({name:'original.png',mimeType:'image/png',buffer:Buffer.from(input,'base64')})
    await p.getByText(/100 × 60/).waitFor()
+   const header='level page_num block_num par_num line_num word_num left top width height conf text'
+   const tsv=[header.split(' '),[1,1,0,0,0,0,0,0,100,60,-1,''],
+      [5,1,1,1,1,1,10,8,9,6,91,'marker'],[5,1,1,1,1,2,47,8,9,6,92,'marker']]
+     .map(row=>row.join('\t')).join('\n')
+   await p.locator('#privacy-tsv').setInputFiles({name:'fixture.tsv',mimeType:'text/tab-separated-values',buffer:Buffer.from(tsv)})
+   await p.locator('#privacy-query').fill('marker')
+   await p.locator('#privacy-find').click()
+   const batch=p.getByRole('button',{name:'Black out all 2 shown matches'})
+   await batch.waitFor()
+   assert.equal(await p.locator('#privacy-save').isDisabled(),true)
+   const readPatches=()=>p.locator('#privacy-canvas').evaluate(el=>[10,47,84].map(x=>[...el.getContext('2d').getImageData(x,8,1,1).data]))
+   const original=[219,26,61,255],black=[0,0,0,255]
+   assert.deepEqual(await readPatches(),[original,original,original])
+   await batch.click()
+   assert.deepEqual(await readPatches(),[black,black,original])
+   await p.getByRole('button',{name:'Undo 2 regions'}).click()
+   assert.deepEqual(await readPatches(),[original,original,original])
+   assert.equal(await p.locator('#privacy-save').isDisabled(),true)
+
    await p.locator('#privacy-x').fill('20');await p.locator('#privacy-y').fill('15')
    await p.locator('#privacy-width').fill('10');await p.locator('#privacy-height').fill('12')
    await p.getByRole('button',{name:'Black out region'}).click()

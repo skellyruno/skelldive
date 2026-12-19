@@ -2,7 +2,9 @@
 const stopTexts=new Set(['stop','stop now','cancel','stop skelldive','stop skell dive','stop openskydive','stop open skydive','please stop'])
 const intentVerbs=new Set(('add align apply archive arrange change check choose circle clear click close compare continue copy create cut delete describe disable download draft drag draw edit enable explain export fill filter find fix focus format get give go help highlight insert launch list look make mark move navigate note open outline paste pause play point press put read redo refresh remove rename replace resize review run save scroll search select send set show sort star summarize switch take tell toggle translate turn type underline use undo wait write zoom').split(' '))
 const intentKey=text=>text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
-function reviewSpeech(text,{held=false,addressedOnly=true}={}){
+const intentFollowUps=new Set(['again','bigger','smaller','the other one','the first one','the second one',
+ 'the last one','the one on the left','the one on the right'])
+function reviewSpeech(text,{held=false,addressedOnly=true,hasHistory=false}={}){
  const raw=typeof text==='string'&&text.length<=2000?text.trim():''
  if(!raw)return {kind:'ignore'}
  if(stopTexts.has(intentKey(raw)))return {kind:'stop'}
@@ -12,7 +14,9 @@ function reviewSpeech(text,{held=false,addressedOnly=true}={}){
  const request=address?raw.slice(address[0].length):raw
  if(stopTexts.has(intentKey(request)))return {kind:'stop'}
  if(!/^\p{L}/u.test(request))return {kind:'ignore'}
- const words=intentKey(request).split(' ')
+ const key=intentKey(request)
+ if(hasHistory===true&&intentFollowUps.has(key))return {kind:'request',text:request}
+ const words=key.split(' ')
  if(words[0]==='and')words.shift()
  if(['ok','okay','yes','yeah'].includes(words[0]))words.shift()
  if(['then','now','instead','actually'].includes(words[0]))words.shift()

@@ -118,3 +118,5 @@ The Draft 1/3 file reviewer now reuses validation of identical trimmed steps wit
 A pending Practice template save updates the saved list without clearing a newer name or replacing the status of a newer draft. The originally submitted template is still saved only through the existing explicit action.
 
 Draft 1/3 import review now explains skipped files and workflow rows by position, with up to 20 safe reasons. It never displays skipped names, paths or command text, and clears the reasons when a batch is replaced or Practice closes. Combining and saving still include only compatible workflows.
+
+Draft 2 OpenSkydive `Sources/OpenSkydive/SpeechIntent.swift` (SHA-256 `59298912a10fafc9fa644ba927ef6198dfae3c32119b02e0462e2370a47bbb9e`) supplies exact short follow-ups such as “again” and “the other one.” Practice can simulate a prior turn without accessing real conversation history. Addressed mode still requires the full address; no microphone, action or model runs from this preview.

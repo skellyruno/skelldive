@@ -21,3 +21,15 @@ test('stops beat holding, while quoted and negated commands are not inferred',()
  assert.deepEqual(reviewSpeech('chat in the room',{held:true}),{kind:'request',text:'chat in the room'})
  assert.equal(reviewSpeech('x'.repeat(2001)).kind,'ignore')
 })
+
+test('exact follow-ups require an addressed transcript and explicit simulated history',()=>{
+ const opts={hasHistory:true}
+ for(const word of ['Again.','the other one','Smaller!']){
+  assert.equal(reviewSpeech('SkellDive, '+word).kind,'ignore')
+  assert.equal(reviewSpeech(word,opts).kind,'ignore')
+  assert.deepEqual(reviewSpeech('SkellDive, '+word,opts),{kind:'request',text:word})
+ }
+ assert.equal(reviewSpeech('SkellDive, not the other one',opts).kind,'ignore')
+ assert.equal(reviewSpeech('SkellDive, “again”',opts).kind,'ignore')
+ assert.equal(reviewSpeech('SkellDive, stop',opts).kind,'stop')
+})

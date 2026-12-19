@@ -548,9 +548,9 @@ $('handoff').onclick=()=>{
 }
 
 function clearSpeechReview(){
- $('speech-text').value='';$('speech-review-mode').value='address';$('speech-review-result').textContent=''
+ $('speech-text').value='';$('speech-review-mode').value='address';$('speech-review-history').checked=false;$('speech-review-result').textContent=''
 }
-$('speech-text').oninput=$('speech-review-mode').onchange=()=>$('speech-review-result').textContent=''
+$('speech-text').oninput=$('speech-review-mode').onchange=$('speech-review-history').onchange=()=>$('speech-review-result').textContent=''
 $('speech-review').onclick=()=>{
  const fixed=fixedSpeech($('speech-text').value)
  if(fixed){
@@ -558,7 +558,7 @@ $('speech-review').onclick=()=>{
    $('speech-review-result').textContent=label+'. Preview only. No approval or action.'
    return
  }
- const result=reviewSpeech($('speech-text').value,{held:$('speech-review-mode').value==='held'})
+ const result=reviewSpeech($('speech-text').value,{held:$('speech-review-mode').value==='held',hasHistory:$('speech-review-history').checked})
  $('speech-review-result').textContent=result.kind==='stop'?'Stop phrase. Nothing was running or stopped.':
    result.kind==='request'?'Would request review: '+result.text:'Ignored by the draft’s transcript rule.'
 }

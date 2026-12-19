@@ -1,0 +1,156 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SkellDive</title><link rel="icon" href="data:image/png;base64,EMBLEM">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080c0a;color:#afffc3;font:15px/1.55 'Segoe UI',sans-serif;--g:#55ff36;--b:#22392b}main{width:min(1050px,94vw);margin:auto}header,nav,form,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{padding:20px 0;border-bottom:1px solid var(--b)}img{width:48px;image-rendering:pixelated}strong{font-size:23px;letter-spacing:-1px;color:var(--g)}small,label,.tag{font:12px/1.7 Consolas,monospace;letter-spacing:1px;color:#88bc96}.push{margin-left:auto}button,input,select,.file{font:inherit;color:inherit;background:#101b14;border:1px solid #294331;padding:10px 15px;border-radius:9px;max-width:100%}button,.file{cursor:pointer}button:hover,.file:hover,button.active{color:var(--g);border-color:var(--g)}:focus-visible{outline:2px solid var(--g)}nav{padding:20px 0}nav button{background:none;border-color:transparent}section{background:radial-gradient(ellipse at top right,#16351e,transparent 57%),#0d1510;border:1px solid var(--b);border-radius:19px;padding:clamp(16px,4vw,40px)}h1{font-size:clamp(27px,4vw,44px);letter-spacing:-1.5px;line-height:1.1;color:var(--g);margin:14px 0}p{max-width:78ch;color:#9dcdab}form{margin-top:22px}#q{flex:1;min-width:175px;background:#070f09;padding:16px;font-size:17px}#go{background:var(--g);color:#092004;font-weight:bold;padding:16px 25px}#chips{margin:14px 0 0}#chips button{font-size:13px}#result{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65} .window-row{padding:8px 0;overflow-wrap:anywhere}.window-row span{flex:1 1 240px}#board{margin-top:20px;padding:14px;border:1px solid var(--b);border-radius:12px} #board.purple{background:#22132c} #board [aria-pressed=true]{border-color:var(--g)} #boardTitle{overflow-wrap:anywhere} #boardCanvas{position:relative;min-height:115px} #boardHint{position:absolute;pointer-events:none;max-width:95%;padding:4px 8px;background:#234a32;border:1px solid #79d463;border-radius:8px;font-size:13px;z-index:1} #boardHint.fallback{position:static;display:inline-block;margin-top:9px} #boardFields{margin:10px 0}article{border-bottom:1px solid var(--b);padding:16px 4px}h3{margin:0 0 6px;color:var(--g)}footer{padding:20px 0;color:#7fb48b}#model{width:200px}.file input{width:1px;opacity:0}#privacy-panel{flex:1 1 100%;min-width:0;max-width:100%}#privacy-canvas{display:block;max-width:100%;height:auto;touch-action:none;border:1px solid var(--b)}#privacy-edit{margin:8px 0}#privacy-edit input{width:88px}#privacy-status{overflow-wrap:anywhere}.studio-single-file{min-width:0;max-width:100%}.studio-single-file input{display:block;max-width:min(100%,270px);padding:7px}.studio-single-file small{display:block;margin-top:4px}.studio-compare{flex:1 1 100%;min-width:0}.studio-compare label{min-width:0;max-width:100%}.studio-compare input{display:block;max-width:min(260px,82vw);padding:7px}button:disabled{opacity:.5}#status{color:var(--g)}#text-privacy-panel textarea{display:block;width:100%;resize:vertical;background:#070f09;color:#c2ffd1;border:1px solid var(--b);border-radius:9px;padding:9px;font:14px/1.45 Consolas,monospace}#text-privacy-panel textarea[readonly]{background:#0e1a12}#text-privacy-panel .row{margin:10px 0}.flow-lane{display:flex;flex-wrap:wrap;gap:10px;list-style-position:inside;padding:0;color:#9dcdab}.flow-lane li{padding:6px 9px;border:1px solid var(--b);border-radius:7px}.flow-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:8px;margin-bottom:20px}.flow-tools button{text-align:left;min-width:0}.flow-tools span{display:block;font-size:13px;color:#a4ceb1}.flow-tools button[aria-current=true]{border-color:var(--g)}#flow-task{flex:1;min-width:min(100%,200px)}[hidden]{display:none!important}
+</style>
+<main><header><img alt="" src="data:image/png;base64,EMBLEM"><strong>SkellDive</strong><small class="push" id="status">● LOCAL</small><button id="clear">Clear</button><button id="quit">Exit</button></header>
+<nav aria-label="Workspace tools"><button id="workflow-home">Workflow</button><button>Knowledge</button><button>Desktop</button><button>Practice</button><button>Studio</button><button>Local AI</button></nav>
+<section><span class="tag" id="tag"></span><h1 id="heading"></h1><p id="desc"></p>
+<div id="unified-workflow" hidden>
+<ol class="flow-lane"><li>Describe what you want</li><li>Choose a tool</li><li>Review before acting</li><li>Use or save the result</li></ol>
+<label for="flow-task">What do you want to do?</label>
+<div class="row"><input id="flow-task" type="text" maxlength="2000" autocomplete="off" placeholder="Compare my WAVs, inspect a window, or find a guide"><button type="button" hidden id="flow-chat">Chat locally</button><button id="flow-suggest" type="button">Suggest a tool</button></div>
+<p id="flow-route" role="status">Choose a tool below or ask for a suggestion. Nothing starts until you choose.</p>
+<div id="flow-conversation" hidden>
+<div id="flow-turns" aria-label="Recent conversation"></div>
+<p id="flow-answer" role="status"></p>
+<div class="row"><button id="flow-stop" hidden>Stop reply</button><select id="flow-voice" aria-label="Installed local voice" hidden></select><button id="flow-read" hidden>Read aloud</button><button id="flow-reuse" hidden>Use reply as draft</button><button id="flow-copy" hidden>Copy answer</button><button id="flow-forget">Clear chat</button></div>
+</div>
+<div id="flow-tools" class="flow-tools"></div>
+<details id="quick-settings" hidden><summary>Floating bar shortcut and setup</summary>
+<p>Use the tray to show the bar or move it to another display. Ctrl+Enter starts a local chat. Escape closes the reply. Hiding the bar clears the bar draft and chat context.</p>
+<dl>
+<dt>Ctrl+Shift+M</dt><dd>Switch between icon and typing panel. Your draft stays editable.</dd>
+<dt>Ctrl+D</dt><dd>Start or stop a local recording in the focused bar. It ends after 20 seconds.</dd>
+<dt>Ctrl+Alt+V</dt><dd>Hold to talk in the bar. Release V to transcribe, then review.</dd>
+<dt>Escape twice</dt><dd>Stop panel work and microphone input. Actions already confirmed cannot be undone.</dd>
+<dt>Ctrl+W · Ctrl+,</dt><dd>Hide the bar · Open settings</dd>
+</dl><p></p>
+<p>Current shortcut · <strong id="current-shortcut"></strong></p>
+<div class="row"><input readonly id="key-record" aria-label="Record shortcut" placeholder="Press a key combination">
+<button id="key-apply">Apply shortcut</button><button id="key-reset">Restore default</button></div>
+<p id="key-status" role="status">Hold two of Ctrl, Alt and Shift with Space, a letter, a digit or F1–F12.</p>
+</details>
+<details id="offline-files-panel" hidden><summary>Offline chat and voice setup</summary>
+<p>Check whether the portable chat and speech files were unpacked. This does not run a model or open the microphone.</p>
+<div class="row"><button id="offline-files-check" type="button">Check bundled files</button>
+<button id="offline-files-skip" type="button">Try Practice without setup</button></div>
+<p id="offline-files-chat" role="status">Chat: not checked.</p>
+<p id="offline-files-voice" role="status">Voice: not checked.</p>
+<p id="offline-files-note" role="status"></p>
+</details>
+<details id="recent-tasks"><summary>Recent requests in this window</summary>
+<p>See completed local chats and guide searches, including the outcome and elapsed time. Restore brings back editable text without running it. Forget removes the list.</p>
+<div class="row"><input id="task-filter" aria-label="Filter recent requests" type="search"><button id="task-forget">Forget recent requests</button></div>
+<div id="task-list"></div></details>
+<details id="app-notes">
+<summary>Notes for an app or project</summary>
+<p>Saved locally as plain text. Choose a note to add it to your draft. Nothing goes to chat automatically.</p>
+<div class="row"><input id="notes-name" maxlength="256" aria-label="App or project" placeholder="App or project">
+<input id="notes-line" maxlength="200" aria-label="New note" placeholder="One short note">
+<button id="notes-add">Save note</button></div>
+<small>Up to 10 apps and 5 notes per app</small>
+<div id="notes-list"></div><p role="status" id="notes-status"></p>
+</details>
+<details id="voice-note" hidden><summary>Record a local voice note</summary>
+<p>Record up to 20 seconds. Transcribe offline adds words to your editable request. Review them before choosing Chat or a tool.</p>
+<div class="row"><select id="voice-device" aria-label="Recording device"><option value="">Default microphone</option></select>
+<button type="button" id="voice-refresh">Refresh inputs</button>
+<button type="button" id="voice-start">Record microphone</button>
+<button type="button" id="voice-stop" disabled>Stop recording</button>
+<button type="button" id="voice-transcribe" hidden>Transcribe offline</button><button type="button" id="voice-clear">Discard recording</button></div>
+<p id="voice-devices-status" role="status"></p>
+<p id="voice-status" role="status">Ready.</p>
+<label>Or review a short WAV or WebM (up to 20 seconds, 4 MiB)
+<input type="file" accept=".wav,.webm" id="voice-import"></label>
+<meter id="voice-level" min="0" max="1" value="0" aria-label="Microphone level" hidden></meter>
+<audio id="voice-playback" controls hidden style="max-width:100%"></audio>
+<a id="voice-save" download="SkellDive-voice-note.webm" hidden>Save recording</a>
+</details>
+<details><summary>What’s included from the drafts?</summary>
+<ul>
+<li>Opensky: floating bar and reusable Practice templates.</li>
+<li>OpenSkydive: Practice board, transcript review and WAV speech boundaries.</li>
+<li>Opendive: workflow-file review, board checks, screenshot and text privacy.</li>
+<li>LocalDive: command parsing and local model availability check.</li>
+<li>Freefall: metadata-only support report and local privacy rules.</li>
+<li>Altitude: recent local-model conversation context.</li>
+<li>SkellDive: Skelly guides, reviewed window inspection, WAV A/B and VST3 checks.</li>
+</ul>
+<p>These are the parts already connected. Some original desktop replay, microphone and platform features are still separate or unverified.</p>
+</details></div>
+<p id="flow-return" hidden><button id="flow-back" type="button">Back to workflow</button> <span id="flow-step"></span></p>
+<div class="row" id="setup"><datalist id="installed"></datalist><input list="installed" id="model" placeholder="Local model name" aria-label="Installed Ollama model"><button id="detect">Check local models</button><small id="model-check" role="status">Not checked. This does not run a model.</small><select id="mode" aria-label="Agent mode"><option value="ask">Local controls</option><option value="screen">Screen preview</option><option value="voice">Voice preview</option><option value="live">Live screen</option><option value="voice-live">Live voice</option></select></div>
+<form><input id="q" autocomplete="off" aria-label="Request" autofocus><button id="go">Search</button><button type="button" id="request-cancel" hidden>Cancel request</button></form>
+<div class="row" id="chips"></div><div class="row" id="work"><button id="save">Export steps</button><label class="file">Load steps<input id="import" type="file" accept=".json"></label><button id="handoff">Review in Desktop</button></div><div id="studio" class="row"><label class="studio-single-file">Choose WAV or VST3<input type="file" id="file" accept=".wav,.vst3" aria-describedby="studio-single-help"><small id="studio-single-help">Selection starts a local, read-only check.</small></label><small>READ ONLY · FILES CLEAR WHEN YOU LEAVE STUDIO</small><div class="row studio-compare"><label>A · Reference WAV <input type="file" id="studio-a" accept=".wav"></label><label>B · Candidate WAV <input type="file" id="studio-b" accept=".wav"></label><button id="studio-compare">Compare WAVs</button><button id="studio-speech">Find regions in A</button></div><button id="studio-cancel" hidden>Cancel analysis</button>
+<details id="privacy-panel"><summary>Redact a support screenshot</summary>
+<p>Choose a PNG and black out sensitive areas yourself before sharing. Closing this panel clears the preview. No capture or upload.</p>
+<label class="file">Choose screenshot<input id="privacy-file" type="file" accept=".png,image/png"></label>
+<button id="privacy-clear" type="button">Clear screenshot</button>
+<canvas id="privacy-canvas" aria-label="Screenshot redaction preview" hidden></canvas>
+<div id="privacy-edit" class="row" hidden>
+<label>X <input id="privacy-x" type="number" step="1" min="0"></label><label>Y <input id="privacy-y" type="number" step="1" min="0"></label>
+<label>Width <input id="privacy-width" type="number" step="1" min="1"></label><label>Height <input id="privacy-height" type="number" step="1" min="1"></label>
+<button id="privacy-add" type="button">Black out region</button><button id="privacy-undo" type="button" disabled>Undo region</button>
+<button id="privacy-save" type="button" disabled>Save redacted PNG</button>
+<button id="privacy-cancel" type="button" hidden>Cancel PNG export</button>
+<div class="row" style="flex-basis:100%">
+<label class="file">Choose matching OCR TSV<input type="file" id="privacy-tsv" accept=".tsv,text/tab-separated-values"></label>
+<label>Text to find <input id="privacy-query" type="search" maxlength="128"></label>
+<button id="privacy-find" type="button" disabled>Find text</button>
+<div id="privacy-matches" class="row" style="flex-basis:100%"></div>
+<p id="privacy-ocr-status" role="status">Optional: use a Tesseract TSV from this exact PNG. Matches are suggestions only.</p>
+</div></div><p id="privacy-status" role="status">No screenshot selected.</p>
+</details>
+<details id="still-panel" class="studio-compare"><summary>Compare two screenshots</summary>
+<p>Compare two same-size PNGs locally. This shows visible pixel changes, not whether a task succeeded.</p>
+<div class="row"><label>Before PNG<input id="still-before" type="file" accept=".png,image/png"></label>
+<label>After PNG<input id="still-after" type="file" accept=".png,image/png"></label>
+<label><input id="still-noise" type="checkbox" checked> Ignore small color differences (12/255)</label>
+<button id="still-compare" type="button" disabled>Compare screenshots</button>
+<button id="still-cancel" type="button" hidden>Cancel comparison</button>
+<button id="still-clear" type="button">Clear screens</button>
+<button id="still-save" type="button" hidden>Save pixel comparison</button>
+<label id="still-group-label" hidden>Changed area <select id="still-group" aria-label="Changed area"></select></label><button id="still-refine" type="button" hidden>Use changed area as region</button></div>
+<label><input id="still-region" type="checkbox"> Compare only a region</label>
+<div id="still-region-inputs" class="row" hidden>
+<label>X <input id="still-x" type="number" min="0" max="4095" step="1" value="0"></label>
+<label>Y <input id="still-y" type="number" min="0" max="4095" step="1" value="0"></label>
+<label>Width <input id="still-width" type="number" min="1" max="4096" step="1"></label>
+<label>Height <input id="still-height" type="number" min="1" max="4096" step="1"></label>
+</div><p id="still-status" role="status">Choose two screenshots.</p></details>
+<details id="text-privacy-panel" style="flex:1 1 100%;min-width:0"><summary>Redact support text</summary>
+<p>Paste a short log or note to remove common credentials and URL details. Review the copy yourself: names, paths and unknown secrets can remain. Closing this panel clears the text. Nothing is sent.</p>
+<label for="privacy-text">Text to review</label>
+<textarea id="privacy-text" rows="5" maxlength="65536" spellcheck="false" autocomplete="off"></textarea>
+<label for="privacy-exact">Extra exact text to remove (optional, one value per line)</label>
+<textarea id="privacy-exact" rows="2" maxlength="4096" spellcheck="false" autocomplete="off"></textarea>
+<div class="row"><button type="button" id="privacy-preview-text">Preview redaction</button>
+<button type="button" id="privacy-download-text" disabled>Save reviewed text</button>
+<button type="button" id="privacy-clear-text">Clear text</button></div>
+<p id="privacy-text-status" role="status"></p>
+<label for="privacy-text-output">Review this copy before sharing</label>
+<textarea id="privacy-text-output" rows="5" readonly spellcheck="false"></textarea>
+</details></div>
+<div id="board" hidden><details id="speech-review-panel"><summary>Try a voice transcript</summary>
+<p>Preview stop, clear, new conversation, yes, no and follow-up phrases in 14 languages. No microphone, model or action is used.</p>
+<label for="speech-text">Transcript text</label>
+<input id="speech-text" type="text" maxlength="2000" autocomplete="off" placeholder="SkellDive, can you show the mixer?">
+<label>Input mode <select id="speech-review-mode"><option value="address">Addressed to SkellDive</option><option value="held">Simulated push-to-talk</option></select></label>
+<label><input id="speech-review-history" type="checkbox"> Simulate a previous conversation turn</label>
+<button type="button" id="speech-review">Review transcript</button>
+<p id="speech-review-result" role="status" aria-live="polite"></p></details><small>PRACTICE BOARD · NO DESKTOP ACCESS</small><div class="row" id="boardCoach" hidden><small id="coachProgress" role="status"></small><button id="coachBack">Previous hint</button><button id="coachNext">Skip hint</button></div><div id="boardCanvas"><h3 id="boardTitle">Untitled</h3><div class="row"><button id="boardSelect" aria-pressed="false">Title</button><button id="boardStar" aria-pressed="false">Star</button><button id="boardColor" aria-pressed="false">Color</button><button id="boardReset">Reset board</button><button id="boardShowHint" aria-pressed="false">Show coach hint</button></div><div id="boardHint" role="status" hidden></div><svg id="boardArrow" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none"><defs><marker id="board-arrow-tip" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#afffc3"/></marker></defs><line stroke="#afffc3" stroke-width="2" marker-end="url(#board-arrow-tip)"/></svg></div><p>Try a named-input workflow on this simulated board. It never controls Windows.</p><div class="row"><button type="button" id="boardRecord" aria-pressed="false">Record board clicks</button>
+<button type="button" id="boardCheck" hidden>Add state checks</button>
+<button type="button" id="boardUndo" hidden>Undo step</button>
+<output id="boardRecording"></output><button id="boardDemo">Load example</button><button id="boardPrepare">Prepare board run</button><button id="boardRun" hidden>Run on board</button></div><div class="row" id="boardFields"></div>
+<h3 id="board-library-title" tabindex="-1">Practice template library</h3><div id="boardLibrary" class="row"><label class="file">Review draft workflow files<input id="legacy-workflows" type="file" multiple accept=".json,application/json"></label><label id="legacy-pick-label" hidden>Reviewed draft workflow <select id="legacy-pick"><option value="">None selected</option></select></label><button id="legacy-load" hidden disabled>Load for practice</button>
+<button id="legacy-export-combined" type="button" hidden disabled>Download combined library</button>
+<button id="legacy-save-ready" type="button" hidden disabled>Save all compatible</button>
+<button id="board-export-templates" type="button" disabled>Export saved templates</button>
+<label>Template name <input id="boardSaveName" maxlength="48"></label>
+<button id="boardSave">Save template</button>
+<label>Filter saved templates <input id="board-template-filter" type="search" maxlength="48"></label>
+<label>Saved templates <select id="boardSaved"><option value="">None selected</option></select></label>
+<button id="boardLoad" disabled>Load template</button><button id="boardDelete" disabled>Delete template</button>
+</div><div id="legacy-status" role="status"></div><details id="legacy-issues" hidden><summary>Why some entries were skipped</summary><p>File and workflow numbers follow the order in the review. Original names and command text aren’t shown here.</p><ul id="legacy-issue-list"></ul><p id="legacy-issue-more" hidden></p></details><div id="boardStatus" role="status"></div><p id="boardEvidence" hidden></p></div></section><div id="result" aria-live="polite"></div><footer><small>SKELLY &nbsp; / &nbsp; WINDOWS PREVIEW</small> &nbsp; · &nbsp; Esc clears a pending review</footer></main>
+<script src="/controls.js"></script><script src="/shortcuts.js"></script><script src="/practice-syntax.js"></script><script src="/practice.js"></script><script src="/practice_verify.js"></script><script src="/practice_annotation.js"></script><script src="/context_window.js"></script><script src="/legacy_practice.js"></script><script src="/image_privacy.js"></script><script src="/image_privacy_ui.js"></script><script src="/speech_intent.js"></script><script src="/text_privacy.js"></script><script src="/unified_workflow.js"></script><script src="/voice_capture.js"></script><script src="/ui.js"></script></html>

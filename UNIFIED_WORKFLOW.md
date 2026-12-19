@@ -126,3 +126,5 @@ The Draft 4-inspired screenshot comparison now supports an explicit local JSON r
 Studio can use a previous LocalDive-inspired comparison’s change bounds to fill the editable next region. It neither starts a comparison nor saves anything automatically. The report is invalidated when the selection changes; repeated refinement is offered only for a smaller region.
 
 The Draft 1/3 batch reviewer reads UTF-8 JSON without silently replacing invalid bytes in template names. A Windows UTF-8 BOM is accepted; malformed input is skipped with a file-position reason. A valid sibling file can still be reviewed and explicitly imported.
+
+The unified Workflow now routes explicit WAV A/B and speech-boundary requests to Studio’s first local WAV input, with a distinct suggestion for each. This connects the Draft 2/4 speech-region tools without reading a file, opening a picker, or starting analysis on selection. If both modes are requested, Studio remains the suggestion without choosing an input target.

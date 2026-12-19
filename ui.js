@@ -612,7 +612,8 @@ for(const tool of WORKFLOW_TOOLS){
    const panel=recommendStudioPanel(draft)
    if(panel){
     for(const entry of STUDIO_PANELS)$(entry.id).open=entry.id===panel.id
-    $(panel.id).querySelector('summary').focus()
+    const target=$(panel.id)
+    ;(target.querySelector('summary')||target).focus()
    }
   }
   if(tool.tab===2){

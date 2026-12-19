@@ -13,10 +13,10 @@ test('all established tool routes are reachable with no duplicate IDs',()=>{
 
 test('opens a single review panel only for a specific Studio request',()=>{
  for(const [q,id] of [['compare before and after PNGs','still-panel'],
-  ['black out a screenshot','privacy-panel'],['redact a support log','text-privacy-panel']]){
+  ['black out a screenshot','privacy-panel'],['redact a support log','text-privacy-panel'],['compare WAVs','studio-a'],['find WAV speech regions','studio-a']]){
   a.equal(recommendStudioPanel(q).id,id)
  }
- for(const q of ['help me with Studio','compare WAVs','redact and compare screenshots','list visible windows']){
+ for(const q of ['help me with Studio','compare WAVs and detect speech','redact and compare screenshots','list visible windows']){
   a.equal(recommendStudioPanel(q),null)
  }
 })
@@ -35,4 +35,11 @@ test('support report routes to a fixed local command rather than forwarding priv
  a.equal(recommendWorkflow('redact a support log for my support report').id,'studio')
  a.equal(recommendDesktopDestination('redact a support report'),null)
  a.equal(recommendDesktopDestination('inspect a window'),null)
+})
+
+test('audio suggestions distinguish A/B comparison from speech region measurements',()=>{
+ a.equal(recommendStudioPanel('audio A/B').title,'Compare reference and candidate WAVs')
+ a.equal(recommendStudioPanel('find speech boundaries').title,'Find speech regions in a selected WAV')
+ a.equal(recommendWorkflow('find speech boundaries').id,'studio')
+ a.equal(recommendStudioPanel('compare WAVs and detect speech'),null)
 })

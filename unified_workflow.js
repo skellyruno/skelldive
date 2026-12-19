@@ -12,6 +12,10 @@ const STUDIO_PANELS=Object.freeze([
  Object.freeze({id:'still-panel',title:'Compare two screenshots'}),
  Object.freeze({id:'text-privacy-panel',title:'Redact support text'})
 ])
+const STUDIO_AUDIO=Object.freeze([
+ Object.freeze({id:'studio-a',title:'Compare reference and candidate WAVs'}),
+ Object.freeze({id:'studio-a',title:'Find speech regions in a selected WAV'})
+])
 function recommendStudioPanel(text){
  const q=workflowQuery(text)
  const isImage=/\b(?:screenshots?|pngs?|images?)\b/.test(q)
@@ -22,6 +26,9 @@ function recommendStudioPanel(text){
  if((isImage&&wantsRedaction)||/\bscreenshot privacy\b/.test(q))return STUDIO_PANELS[0]
  if(isImage&&wantsComparison)return STUDIO_PANELS[1]
  if(isText&&wantsRedaction)return STUDIO_PANELS[2]
+ const wantsSpeech=/\b(?:speech (?:regions|boundaries)|detect speech)\b/.test(q)
+ const wantsAB=/\baudio a\/b\b/.test(q)||(wantsComparison&&/\bwavs?\b/.test(q))
+ if(wantsSpeech!==wantsAB)return STUDIO_AUDIO[wantsAB?0:1]
  return null
 }
 const PRACTICE_DESTINATIONS=Object.freeze([

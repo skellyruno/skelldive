@@ -24,8 +24,11 @@
    if(!f||!image)return
    try{
      if(f.size>TSV_LIMIT)throw Error('Choose a TSV no larger than 1 MiB.')
-     const contents=await f.text()
-     if(token!==ocrVersion||!image)return
+     const bytes=await f.arrayBuffer()
+     if(token!==ocrVersion||!image||!panel.open)return
+     let contents
+     try{contents=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
+     catch{throw Error('Choose a valid UTF-8 Tesseract TSV.')}
      words=parseScreenshotTsv(contents,image)
      find.disabled=!words.length
      if(words.length)clearSuggestions()
@@ -33,6 +36,9 @@
    }catch(e){if(token===ocrVersion)note.textContent=e.message||'Could not read the TSV.'}
  }
  query.oninput=clearSuggestions
+ query.onkeydown=e=>{
+   if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(!find.disabled)find.click()}
+ }
  find.onclick=()=>{
    clearSuggestions()
    const areas=findScreenshotText(words,query.value)

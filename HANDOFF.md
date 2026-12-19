@@ -4,6 +4,12 @@ See the Windows import update in UNIFIED_WORKFLOW.md for offline chat, voice, Pr
 
 The preceding portable Windows checkpoint is source commit 82216514870cb0ed26ac51cc300d116d3294cb26, ZIP SHA-256 53ebee49a81fb9b279a8b290525db404e8a80b55ee205ec21af78f1058e65e06. Use [the current capability ledger](UNIFIED_WORKFLOW.md) and [the Windows traces](benchmarks/windows/README.md) for the current state. The entries below that predate this build are historical.
 
+## Latest portable checkpoint: Studio review, 2026-12-19
+
+The commit introducing this checkpoint on draft PR #1 passed **882 Linux checks** (104 JavaScript, Node 24.24.0; 778 Python, Python 3.12.16 and pytest 8.4.2) and all eight Chromium 131 flows listed below. Studio coverage includes exact opaque PNG export without altering surrounding fixture pixels, cancellation with no late download, keyboard OCR review with undo, and rejection of malformed UTF-8 or mismatched TSV page records. The worker and review tests use synthetic files, not private screenshots.
+
+The original six-draft inner ZIP matched the inventory SHA-256 and passed CRC verification again. Full behavior parity is not established. No new Windows build: the pinned Whisper executable is still missing. Physical Windows and FL Studio were not tested. See [one workflow and capability ledger](UNIFIED_WORKFLOW.md).
+
 ## Verified consolidation checkpoint 2026-12-19
 
 Source `ea6be5445ffcf85ff55c94c7a1cb0629c527cc8a`, draft PR #1. Linux validation passed **873 checks** (97 JavaScript with Node 24.24.0; 776 Python with Python 3.12.16 and pytest 8.4.2) and eight Chromium 131 flows: draft import, image privacy, offline setup, launcher renderer, still comparison, Studio, unified Workspace, and Practice persistence. These use synthetic files or loopback and mocked platform bridges where applicable.

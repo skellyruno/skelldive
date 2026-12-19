@@ -23,3 +23,8 @@ test('low confidence, off-image, malformed and noncontiguous boxes cannot form p
  a.deepEqual(findScreenshotText(words,'first last'),[])
  a.deepEqual(findScreenshotText(words,'last next'),[])
 })
+
+test('TSV page verification requires the exact positional header record',()=>{
+ for(const bad of [page.slice(0,-1),page.replace('320','3.2e2'),page.replace('240',' 240'),page.replace('1\t1\t0','1\t1\t2')])
+  a.throws(()=>parseScreenshotTsv([h,bad,word('safe',10,1)].join('\n'),dim),/original size/)
+})

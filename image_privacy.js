@@ -68,7 +68,7 @@ function parseScreenshotTsv(tsv,{width,height}){
   if(!row)continue
   const c=row.split('\t')
   if(c[0]==='1'){
-   if(page||c[1]!=='1'||c[6]!=='0'||c[7]!=='0'||Number(c[8])!==width||Number(c[9])!==height)
+   if(page||c.length!==12||c[1]!=='1'||c.slice(2,8).some(v=>v!=='0')||c[8]!==String(width)||c[9]!==String(height))
     throw Error('Use a single-page TSV from this PNG at its original size.')
    page=true;continue
   }

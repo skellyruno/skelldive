@@ -96,6 +96,23 @@ class IndexTests(unittest.TestCase):
             index.search(f'chapter{i}')
         self.assertLessEqual(index._single.cache_info().currsize, 128)
 
+    def test_multi_term_rank_cache_preserves_order_multiplicity_and_fresh_lists(self):
+        source = '\n'.join(f'# SkellForge chapter{i}\nchorus note{i}' for i in range(150))
+        index = Index(source)
+        queries = ('skellforg skellforge chorus', 'chorus skellforge', 'chorus skellforge no_match',
+                   'chapter4 chapter3 chorus', 'chapter3 chapter4 chorus',
+                   ' '.join(f'chapter{i}' for i in range(10)))
+        for query in queries:
+            expected = legacy_search(index, query)
+            result = index.search(query)
+            self.assertEqual(result, expected)
+            result.clear()
+            self.assertEqual(index.search(query), expected)
+        self.assertEqual(index._ranked.cache_info().currsize, 4)
+        for i in range(150):
+            index.search(f'chorus chapter{i}')
+        self.assertEqual(index._ranked.cache_info().currsize, 128)
+
     def test_search_uses_last_complete_index_during_reload(self):
         from concurrent.futures import ThreadPoolExecutor
         from threading import Event

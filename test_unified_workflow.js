@@ -43,3 +43,14 @@ test('audio suggestions distinguish A/B comparison from speech region measuremen
  a.equal(recommendWorkflow('find speech boundaries').id,'studio')
  a.equal(recommendStudioPanel('compare WAVs and detect speech'),null)
 })
+
+test('single-file checks open the appropriate picker, while mixed tasks stay in general Studio',()=>{
+ for(const [q,title] of [['measure my WAV peak and RMS','Measure a single WAV'],['verify VST3 architecture','Inspect a Windows VST3 file']]){
+  a.equal(recommendWorkflow(q).id,'studio')
+  a.deepEqual(recommendStudioPanel(q),{id:'file',title})
+ }
+ for(const q of ['find speech boundaries and compare two screenshots','compare WAVs and redact the support log','inspect a VST3 and measure a WAV','redact a screenshot and a support log']){
+  a.equal(recommendWorkflow(q).id,'studio')
+  a.equal(recommendStudioPanel(q),null)
+ }
+})

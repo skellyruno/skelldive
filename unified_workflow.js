@@ -14,22 +14,34 @@ const STUDIO_PANELS=Object.freeze([
 ])
 const STUDIO_AUDIO=Object.freeze([
  Object.freeze({id:'studio-a',title:'Compare reference and candidate WAVs'}),
- Object.freeze({id:'studio-a',title:'Find speech regions in a selected WAV'})
+ Object.freeze({id:'studio-a',title:'Find speech regions in a selected WAV'}),
+ Object.freeze({id:'file',title:'Measure a single WAV'}),
+ Object.freeze({id:'file',title:'Inspect a Windows VST3 file'})
 ])
-function recommendStudioPanel(text){
+function studioDestinations(text){
  const q=workflowQuery(text)
  const isImage=/\b(?:screenshots?|pngs?|images?)\b/.test(q)
+ const isWav=/\bwavs?\b/.test(q)
  const wantsRedaction=/\b(?:redact|black\s*out|mask)\b/.test(q)
  const wantsComparison=/\b(?:compare|diff|differences? between|changed pixels?)\b/.test(q)
  const isText=/\b(?:logs?|support (?:texts?|notes?)|credentials?|pasted text)\b/.test(q)
- if(isImage&&wantsRedaction&&wantsComparison)return null
- if((isImage&&wantsRedaction)||/\bscreenshot privacy\b/.test(q))return STUDIO_PANELS[0]
- if(isImage&&wantsComparison)return STUDIO_PANELS[1]
- if(isText&&wantsRedaction)return STUDIO_PANELS[2]
  const wantsSpeech=/\b(?:speech (?:regions|boundaries)|detect speech)\b/.test(q)
- const wantsAB=/\baudio a\/b\b/.test(q)||(wantsComparison&&/\bwavs?\b/.test(q))
- if(wantsSpeech!==wantsAB)return STUDIO_AUDIO[wantsAB?0:1]
- return null
+ const wantsAB=/\baudio a\/b\b/.test(q)||(wantsComparison&&isWav)
+ const wantsMetrics=isWav&&!wantsAB&&!wantsSpeech&&/\b(?:analy[sz]e|measure|sample rate|duration|peak|rms)\b/.test(q)
+ const wantsVst=/\bvst3\b/.test(q)&&/\b(?:inspect|verify|check|exports?|architecture|binary)\b/.test(q)
+ return [
+  [(isImage&&wantsRedaction)||/\bscreenshot privacy\b/.test(q),STUDIO_PANELS[0]],
+  [isImage&&wantsComparison,STUDIO_PANELS[1]],
+  [isText&&wantsRedaction,STUDIO_PANELS[2]],
+  [wantsAB,STUDIO_AUDIO[0]],
+  [wantsSpeech,STUDIO_AUDIO[1]],
+  [wantsMetrics,STUDIO_AUDIO[2]],
+  [wantsVst,STUDIO_AUDIO[3]]
+ ].filter(([match])=>match).map(([,destination])=>destination)
+}
+function recommendStudioPanel(text){
+ const destinations=studioDestinations(text)
+ return destinations.length===1?destinations[0]:null
 }
 const PRACTICE_DESTINATIONS=Object.freeze([
  Object.freeze({id:'speech-review-panel',title:'Try a voice transcript'}),
@@ -50,7 +62,7 @@ function recommendDesktopDestination(text){
 function recommendWorkflow(text){
  const q=workflowQuery(text)
  let id='guides'
- if(recommendStudioPanel(q)||/\b(?:redact|black\s*out|screenshot privacy|compare wavs?|wav files?|inspect (?:a )?(?:windows )?vst3|vst3 (?:binary|file|exports?)|speech regions|audio a\/b)\b/.test(q))id='studio'
+ if(studioDestinations(q).length||/\b(?:redact|black\s*out|screenshot privacy|compare wavs?|wav files?|inspect (?:a )?(?:windows )?vst3|vst3 (?:binary|file|exports?)|speech regions|audio a\/b)\b/.test(q))id='studio'
  else if(recommendPracticeDestination(q)||/\b(?:rehearse|simulat(?:e|ion)|practice board|(?:merge|combine|import|export) (?:\w+ )?templates?|voice transcript)\b/.test(q))id='practice'
  else if(recommendDesktopDestination(q)||/\b(?:list (?:my |open )?windows|visible windows|inspect (?:this|my|a) window|focus (?:the |my |a )?window)\b/.test(q))id='desktop'
  else if(/\b(?:local (?:ai|model)|ollama|generated answer)\b/.test(q))id='answer'

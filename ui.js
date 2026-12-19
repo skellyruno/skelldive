@@ -325,8 +325,11 @@ $('legacy-workflows').onchange=async e=>{
  for(const [fileIndex,file] of files.entries()){
   try{
    if(file.size>65536){invalid++;issue('File '+(fileIndex+1)+': exceeds 64 KiB.');continue}
-   const raw=await file.text()
+   const bytes=await file.arrayBuffer()
    if(current!==legacyGeneration||tab!==2)return
+   let raw
+   try{raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
+   catch{invalid++;issue('File '+(fileIndex+1)+': invalid UTF-8. Re-export this draft as UTF-8 JSON.');continue}
    const review=reviewLegacyPractice(JSON.parse(raw),compileBoard,{allowDuplicateNames:true})
    reviews.push(review)
    review.entries.forEach((entry,i)=>{

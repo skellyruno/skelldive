@@ -124,3 +124,5 @@ Draft 2 OpenSkydive `Sources/OpenSkydive/SpeechIntent.swift` (SHA-256 `59298912a
 The Draft 4-inspired screenshot comparison now supports an explicit local JSON report: tolerance, selected rectangle, counts, change bounds, and possible-caret hint. It contains no screenshot bytes or filenames. Changing inputs, canceling, or leaving the panel invalidates the export. It reports visible differences only, not task success.
 
 Studio can use a previous LocalDive-inspired comparison’s change bounds to fill the editable next region. It neither starts a comparison nor saves anything automatically. The report is invalidated when the selection changes; repeated refinement is offered only for a smaller region.
+
+The Draft 1/3 batch reviewer reads UTF-8 JSON without silently replacing invalid bytes in template names. A Windows UTF-8 BOM is accepted; malformed input is skipped with a file-position reason. A valid sibling file can still be reviewed and explicitly imported.

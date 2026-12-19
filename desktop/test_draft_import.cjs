@@ -39,6 +39,17 @@ function makeWave(){
   await p.getByText('Why some entries were skipped',{exact:true}).click()
   await p.getByText('File 1, workflow 2: Step 1 is not supported in Practice.',{exact:true}).waitFor()
   assert.equal(await p.locator('#legacy-issue-list').getByText(/Private|passphrase|do not show/).count(),0)
+  // The decoder must not silently replace a corrupt byte in a workflow name.
+  const malformed=Buffer.concat([Buffer.from('{"Vocal'),Buffer.from([0xff]),Buffer.from('":["click Star"]}')])
+  const bom=Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),Buffer.from(JSON.stringify({Vocal:['click Title','type {{project}}','click Star','expect Starred']}))])
+  await file.setInputFiles([
+   {name:'broken.json',mimeType:'application/json',buffer:malformed},
+   {name:'bom.json',mimeType:'application/json',buffer:bom}
+  ])
+  await p.getByText(/2 file\(s\): 1 ready.*1 unreadable/).waitFor()
+  await p.getByText('Why some entries were skipped',{exact:true}).click()
+  await p.getByText('File 1: invalid UTF-8. Re-export this draft as UTF-8 JSON.',{exact:true}).waitFor()
+  assert.deepEqual(await p.getByLabel('Reviewed draft workflow').locator('option').allTextContents(),['None selected','Vocal'])
   await p.getByLabel('Reviewed draft workflow').selectOption({label:'Vocal'})
   await p.getByRole('button',{name:'Load for practice'}).click()
   await p.getByRole('button',{name:'Prepare board run'}).click()

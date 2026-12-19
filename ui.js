@@ -293,11 +293,12 @@ $('boardRun').onclick=()=>{
   })
   boardArrow=pendingArrow
   displayBoard()
-  const result=verifyPractice(freshBoard(),boardState,{assertions:plan.filter(s=>['expect','waitFor'].includes(s.kind)||(s.kind==='target'&&s.verb!=='click')).length,mutating:plan.some(s=>s.kind!=='expect')})
+  const checks=practiceCheckOrder(plan)
+  const result=verifyPractice(freshBoard(),boardState,checks)
   const message=result.status==='assertions-passed'
     ? result.assertions+' board check(s) passed.'
     : result.status==='changed'?'Verified board changes: '+result.changed.join(', ')+'.':marksEdited?(boardArrow?'Practice arrow shown.':'Practice marks cleared.'):'No board change verified.'
-  $('boardStatus').textContent=message+(elapsed?' Simulated wait '+elapsed+' ms.':'')+' No desktop action taken.'
+  $('boardStatus').textContent=message+(checks.changedAfterCheck?' No check ran after the final board action.':'')+(elapsed?' Simulated wait '+elapsed+' ms.':'')+' No desktop action taken.'
  }
  catch(e){$('boardStatus').textContent=e.message+' No desktop action taken.'}
 }

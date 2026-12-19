@@ -1,6 +1,6 @@
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-const {verifyPractice}=require('./practice_verify')
+const {verifyPractice,practiceCheckOrder}=require('./practice_verify')
 const board={title:'private title',selected:false,starred:false,accent:false}
 
 test('claims no success for a mutating workflow with no observable change or assertion',()=>{
@@ -13,4 +13,12 @@ test('reports changed field names, not title values',()=>{
   assert.deepEqual(verifyPractice(board,{...board,title:'another private title',starred:true}),
     {status:'changed',changed:['title','starred'],assertions:0})
   assert.equal(verifyPractice(board,{}, {assertions:2}).status,'unverified')
+})
+
+test('distinguishes checks before and after the final board action',()=>{
+  const expect={kind:'expect'},wait={kind:'wait'},click={kind:'target',verb:'click'}
+  assert.deepEqual(practiceCheckOrder([expect,click,wait]),{assertions:1,mutating:true,changedAfterCheck:true})
+  assert.deepEqual(practiceCheckOrder([click,{kind:'target',verb:'wait for'},wait]),{assertions:1,mutating:true,changedAfterCheck:false})
+  assert.deepEqual(practiceCheckOrder([wait,expect,wait]),{assertions:1,mutating:false,changedAfterCheck:false})
+  assert.deepEqual(practiceCheckOrder([click]),{assertions:0,mutating:true,changedAfterCheck:false})
 })

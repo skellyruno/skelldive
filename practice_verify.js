@@ -11,4 +11,17 @@ function verifyPractice(before, after, {assertions = 0, mutating = true} = {}) {
     changed, assertions
   }
 }
-if (typeof module !== 'undefined') module.exports = {verifyPractice}
+// Call only after a completed run; failed assertions must never enter this tally.
+function practiceCheckOrder(plan){
+  let assertions=0,lastCheck=-1,lastChange=-1
+  for(const [i,step] of plan.entries()){
+    const kind=step.kind
+    if(kind==='expect'||kind==='waitFor'||(kind==='target'&&['expect','wait for'].includes(step.verb))){
+      assertions++;lastCheck=i
+    }else if(['click','type','literal','arrow','clearMarks'].includes(kind)||(kind==='target'&&step.verb==='click')){
+      lastChange=i
+    }
+  }
+  return {assertions,mutating:lastChange>=0,changedAfterCheck:lastCheck>=0&&lastChange>lastCheck}
+}
+if (typeof module !== 'undefined') module.exports = {verifyPractice,practiceCheckOrder}

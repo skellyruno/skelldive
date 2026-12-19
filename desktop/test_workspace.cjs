@@ -69,8 +69,17 @@ const path=require('node:path')
   await p.getByRole('button',{name:'Run on board'}).click()
   const arrow=p.locator('#boardArrow')
   assert.equal(await arrow.isVisible(),true)
-  const endpoints=await arrow.locator('line').evaluate(n=>['x1','y1','x2','y2'].map(k=>Number(n.getAttribute(k))))
-  assert.notDeepEqual(endpoints.slice(0,2),endpoints.slice(2))
+  const edges=await arrow.locator('line').evaluate(line=>{
+   const area=document.querySelector('#boardCanvas').getBoundingClientRect()
+   function onEdge(id,x,y){
+    const rect=document.getElementById(id).getBoundingClientRect(),e=.5
+    return x>=rect.left-e&&x<=rect.right+e&&y>=rect.top-e&&y<=rect.bottom+e&&
+      Math.min(Math.abs(x-rect.left),Math.abs(x-rect.right),Math.abs(y-rect.top),Math.abs(y-rect.bottom))<=e
+   }
+   const [x1,y1,x2,y2]=['x1','y1','x2','y2'].map(k=>Number(line.getAttribute(k)))
+   return onEdge('boardSelect',x1+area.left,y1+area.top)&&onEdge('boardColor',x2+area.left,y2+area.top)
+  })
+  assert.equal(edges,true)
   await p.locator('#q').fill('clear marks')
   await p.getByRole('button',{name:'Prepare board run'}).click()
   await p.getByRole('button',{name:'Run on board'}).click()

@@ -155,25 +155,28 @@ choose(5)
 let boardState=freshBoard(), preparedBoard=null, showHint=false, coachStep=0, boardArrow=null
 function drawBoardArrow(){
  const svg=$('boardArrow')
- svg.hidden=!boardArrow
- svg.style.display=boardArrow?'':'none'
- if(!boardArrow||$('board').hidden)return
- const ids={title:'boardSelect',star:'boardStar',color:'boardColor'}
- const area=$('boardCanvas').getBoundingClientRect()
- const source=$(ids[boardArrow.from]).getBoundingClientRect()
- const target=$(ids[boardArrow.to]).getBoundingClientRect()
- if(!area.width||!area.height)return
- const cx=r=>r.left+r.width/2-area.left,cy=r=>r.top+r.height/2-area.top
- const points=[cx(source),cy(source),cx(target),cy(target)]
+ let points=null,area
+ if(boardArrow&&!$('board').hidden){
+  const ids={title:'boardSelect',star:'boardStar',color:'boardColor'}
+  area=$('boardCanvas').getBoundingClientRect()
+  if(area.width&&area.height){
+   const localRect=key=>{
+    const r=$(ids[key]).getBoundingClientRect()
+    return {x:r.left-area.left,y:r.top-area.top,width:r.width,height:r.height}
+   }
+   points=annotationConnector(localRect(boardArrow.from),localRect(boardArrow.to))
+  }
+ }
+ svg.style.display=points?'':'none'
+ if(!points)return
  svg.setAttribute('viewBox','0 0 '+area.width+' '+area.height)
  const line=svg.querySelector('line')
  for(const [i,key] of ['x1','y1','x2','y2'].entries())line.setAttribute(key,points[i])
 }
 function clearBoardArrow(){boardArrow=null;drawBoardArrow()}
 function displayBoard(){
- drawBoardArrow()
  $('boardTitle').textContent=boardState.title;$('board').classList.toggle('purple',boardState.accent)
- $('boardSelect').setAttribute('aria-pressed',String(boardState.selected));$('boardStar').setAttribute('aria-pressed',String(boardState.starred));$('boardColor').setAttribute('aria-pressed',String(boardState.accent));renderHint()
+ $('boardSelect').setAttribute('aria-pressed',String(boardState.selected));$('boardStar').setAttribute('aria-pressed',String(boardState.starred));$('boardColor').setAttribute('aria-pressed',String(boardState.accent));renderHint();drawBoardArrow()
 }
 function renderHint(){
  const hint=$('boardHint'),canvas=$('boardCanvas')

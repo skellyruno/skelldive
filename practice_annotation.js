@@ -26,4 +26,18 @@ function annotationCallout(board,size,anchor=null,obstacles=[]){
  }
  return {...best,clear:cost===0}
 }
-if(typeof module!=='undefined')module.exports={annotationCallout,annotationOverlap}
+// Draft 2 edge(of:toward:) connects rectangle boundaries, not label centers.
+function annotationConnector(source,target){
+ if(!annotationRect(source)||!annotationRect(target)||annotationOverlap(source,target)>0)return null
+ const center=r=>[r.x+r.width/2,r.y+r.height/2]
+ const from=center(source),to=center(target)
+ function edge(rect,[x,y],[otherX,otherY]){
+  const dx=otherX-x,dy=otherY-y
+  const factor=Math.max(Math.abs(dx)/(rect.width/2),Math.abs(dy)/(rect.height/2),1)
+  return [x+dx/factor,y+dy/factor]
+ }
+ const start=edge(source,from,to),end=edge(target,to,from)
+ if(Math.hypot(end[0]-start[0],end[1]-start[1])<1e-6)return null
+ return [...start,...end]
+}
+if(typeof module!=='undefined')module.exports={annotationCallout,annotationOverlap,annotationConnector}

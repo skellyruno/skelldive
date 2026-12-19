@@ -20,9 +20,18 @@ class SpeechBoundary {
     return null
   }
 }
+// Only validated integer PCM takes the two-channel fast path; it cannot decode NaN.
+function stereoPcmWindowRms(read, sampleBytes, stride, from, n){
+  let leftEnergy=0,rightEnergy=0
+  for(let p=from,to=from+n*stride;p<to;p+=stride){
+    const left=read(p),right=read(p+sampleBytes)
+    leftEnergy+=left*left;rightEnergy+=right*right
+  }
+  return Math.sqrt(Math.max(leftEnergy,rightEnergy)/n)
+}
 function speechRegions(wave){
   const {rate,frames,data,stride,read,channels,sampleBytes}=wave
-  const stereo=channels===2
+  const stereo=channels===2, fastStereo=stereo&&wave.float===false
   const maxWindow=Math.max(1,Math.floor(rate/100)), state=new SpeechBoundary(), regions=[]
   let count=0,spanSeconds=0,peakRms=0
   function save(start,end){
@@ -31,17 +40,21 @@ function speechRegions(wave){
   }
   for(let start=0;start<frames;start+=maxWindow){
     const n=Math.min(maxWindow,frames-start);let leftEnergy=0,rightEnergy=0
-    for(let i=0,p=data+start*stride;i<n;i++,p+=stride){
-      const value=read(p)
-      if(!Number.isFinite(value))throw Error('WAV contains non-finite samples.')
-      leftEnergy+=value*value
-      if(stereo){
-        const right=read(p+sampleBytes)
-        if(!Number.isFinite(right))throw Error('WAV contains non-finite samples.')
-        rightEnergy+=right*right
+    let rms
+    if(fastStereo)rms=stereoPcmWindowRms(read,sampleBytes,stride,data+start*stride,n)
+    else{
+      for(let i=0,p=data+start*stride;i<n;i++,p+=stride){
+        const value=read(p)
+        if(!Number.isFinite(value))throw Error('WAV contains non-finite samples.')
+        leftEnergy+=value*value
+        if(stereo){
+          const right=read(p+sampleBytes)
+          if(!Number.isFinite(right))throw Error('WAV contains non-finite samples.')
+          rightEnergy+=right*right
+        }
       }
+      rms=Math.sqrt(Math.max(leftEnergy,rightEnergy)/n)
     }
-    const rms=Math.sqrt(Math.max(leftEnergy,rightEnergy)/n)
     if(rms>peakRms)peakRms=rms
     const edge=state.observe(rms,n/rate,(start+n)/rate)
     if(edge?.edge==='ended')save(state.onset,edge.time)

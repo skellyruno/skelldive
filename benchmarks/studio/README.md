@@ -42,3 +42,14 @@ node benchmarks/studio/blackout_union.cjs /tmp/skelldive-blackout-before.cjs
 ```
 
 A 2048 × 2048 synthetic aligned pixel buffer on Linux (Node 24.24.0; three warmups then eleven alternating trials per version): one rectangle 2.602 → 0.478 ms; 24 overlapping rectangles 64.009 → 1.578 ms. All output bytes matched the original algorithm. This measures the pixel mask only; it excludes decode, display, encoding, disk and Windows.
+
+### WAV activity span scan
+
+Compare against 7e14c310 using `speech_scan.cjs /path/to/baseline/speech_boundary.js`.
+An optional fixture argument (`1i`, `1f`, `2i`, `2f`) isolates each combination
+in a fresh Node process. Linux Node 24.24.0, synthetic 60-second 48 kHz clips,
+three warmups and nine alternating timed pairs. All returned fields matched exactly.
+Median compute times (before → after): stereo PCM16 7.36 → 3.95 ms;
+mono PCM16 6.38 → 6.57 ms; mono float32 6.02 → 6.67 ms;
+stereo float32 7.44 → 7.88 ms. The fast path is only for parsed stereo
+integer PCM. These timings exclude I/O, rendering, and Windows.

@@ -48,3 +48,10 @@ test('CSV keeps absolute frame positions, with a clearly exclusive end',()=>{
  a.deepEqual(csv,['region,start_frame,end_frame_exclusive,sample_rate_hz,start_seconds,end_seconds',
   '1,401,2468,44100,0.009092971,0.055963719'])
 })
+
+test('validated stereo PCM fast path preserves all region results and reader errors',()=>{
+ const w={rate:1000,frames:379,data:2,stride:4,channels:2,sampleBytes:2,read:p=>
+   p<200||p>730?0:(p%4===0?.125:-.0625)}
+ a.deepEqual(speechRegions({...w,float:false}),speechRegions({...w,float:true}))
+ a.throws(()=>speechRegions({...w,float:false,read:()=>{throw Error('WAV contains nonzero sample padding.')}}),/padding/)
+})

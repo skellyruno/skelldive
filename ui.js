@@ -264,11 +264,13 @@ for(const k of ['Title','Star','Color'])$('board'+(k==='Title'?'Select':k)).oncl
    recordingSteps.push('click '+k)
    updateRecording()
  }
- boardState=applyBoard(boardState,{kind:'click',key:k.toLowerCase()});displayBoard()}
-function clearBoardPlan(){preparedBoard=null;$('boardRun').hidden=true;$('boardFields').replaceChildren();$('boardStatus').textContent=''}
+ clearBoardEvidence();boardState=applyBoard(boardState,{kind:'click',key:k.toLowerCase()});displayBoard()}
+function clearBoardEvidence(){const note=$('boardEvidence');note.textContent='';note.hidden=true}
+function clearBoardPlan(){clearBoardEvidence();preparedBoard=null;$('boardRun').hidden=true;$('boardFields').replaceChildren();$('boardStatus').textContent=''}
 $('boardReset').onclick=()=>{discardSteps();boardState=freshBoard();closeCoach();clearBoardArrow();clearBoardPlan();clearLegacyReview();clearSpeechReview();$('board-template-filter').value='';displayBoard()}
 $('boardDemo').onclick=()=>{field.value=demoWorkflow;clearBoardPlan();field.focus()}
 field.addEventListener('input',clearBoardPlan)
+$('boardFields').addEventListener('input',clearBoardEvidence)
 $('boardPrepare').onclick=()=>{
  clearBoardPlan()
  try{
@@ -282,6 +284,7 @@ $('boardPrepare').onclick=()=>{
  }catch(e){$('boardStatus').textContent=e.message}
 }
 $('boardRun').onclick=()=>{
+ clearBoardEvidence()
  if(!preparedBoard||field.value!==preparedBoard.source){clearBoardPlan();$('boardStatus').textContent='Prepare again after editing the steps.';return}
  const inputs=Object.fromEntries([...$('boardFields').querySelectorAll('input')].map(i=>[i.dataset.field,i.value]))
  try{
@@ -298,6 +301,7 @@ $('boardRun').onclick=()=>{
   displayBoard()
   const checks=practiceCheckOrder(plan)
   const result=verifyPractice(freshBoard(),boardState,checks)
+  const note=$('boardEvidence');note.textContent=practiceEvidence(plan,result);note.hidden=false
   const message=result.status==='assertions-passed'
     ? result.assertions+' board check(s) passed.'
     : result.status==='changed'?'Verified board changes: '+result.changed.join(', ')+'.':marksEdited?(boardArrow?'Practice arrow shown.':'Practice marks cleared.'):'No board change verified.'

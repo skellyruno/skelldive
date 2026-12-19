@@ -109,7 +109,7 @@ Draft 4 LocalDive `src/localdive/perception/change.py` (SHA-256 `1d9161bc6677e70
 
 Draft 5 Freefall `app/Sources/FreefallApp/AppState+Report.swift` (SHA-256 `5ee5a035dd30c24d818ab509ff9c6156a1cc9a1aa787a2b99a84dfc2656e1bb2`) provides a manual report handoff. SkellDive adapts it in Desktop → support report → Save support report, using only its existing fixed metadata schema. The preview cannot save automatically; the saved JSON contains no logs, prompts, account state, paths, or device identifiers. No upload or clipboard access is required.
 
-Draft 3 Opendive `src/core/verifier.ts` (SHA-256 `176a07a82cc131aec4453a8e4bc5885d8b2c9680a524c9ae466de26c41671c2d`) distinguishes a check after the last action from earlier evidence. Practice now reports when successful checks preceded the last simulated board action. A virtual wait does not invalidate a check. No live desktop result is verified.
+Draft 3 Opendive `src/core/verifier.ts` (SHA-256 `176a07a82cc131aec4453a8e4bc5885d8b2c9680a524c9ae466de26c41671c2d`) distinguishes a check after the last action from earlier evidence. Practice reports when successful checks preceded the last simulated board action, counts checks at the final state, and names changed fields without revealing bound values. Editing the run or changing the board clears the evidence. A virtual wait does not invalidate a check. No live desktop result is verified.
 
 The Draft 5 support report now has a path from the unified Workflow: describe that you want a support or diagnostic report, choose the Desktop tool, then select Review. The tool pre-fills only the fixed local command, retains the original draft on return, and does not generate or save the report until explicitly requested. Support-log redaction remains in Studio.
 

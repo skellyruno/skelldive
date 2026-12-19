@@ -11,17 +11,28 @@ function verifyPractice(before, after, {assertions = 0, mutating = true} = {}) {
     changed, assertions
   }
 }
+const isPracticeCheck=step=>step.kind==='expect'||step.kind==='waitFor'||
+  (step.kind==='target'&&['expect','wait for'].includes(step.verb))
+const isPracticeAction=step=>['click','type','literal','arrow','clearMarks'].includes(step.kind)||
+  (step.kind==='target'&&step.verb==='click')
 // Call only after a completed run; failed assertions must never enter this tally.
 function practiceCheckOrder(plan){
   let assertions=0,lastCheck=-1,lastChange=-1
   for(const [i,step] of plan.entries()){
-    const kind=step.kind
-    if(kind==='expect'||kind==='waitFor'||(kind==='target'&&['expect','wait for'].includes(step.verb))){
-      assertions++;lastCheck=i
-    }else if(['click','type','literal','arrow','clearMarks'].includes(kind)||(kind==='target'&&step.verb==='click')){
-      lastChange=i
-    }
+    if(isPracticeCheck(step)){assertions++;lastCheck=i}
+    else if(isPracticeAction(step))lastChange=i
   }
   return {assertions,mutating:lastChange>=0,changedAfterCheck:lastCheck>=0&&lastChange>lastCheck}
 }
-if (typeof module !== 'undefined') module.exports = {verifyPractice,practiceCheckOrder}
+// Clarify which successful checks describe the final board versus an earlier step.
+function practiceEvidence(plan,result){
+  const lastChange=plan.findLastIndex(isPracticeAction)
+  const finalChecks=plan.slice(lastChange+1).filter(isPracticeCheck).length
+  const count=result.assertions
+  const names={title:'title text',selected:'title selection',starred:'star',accent:'color'}
+  return [
+    'Final state changes: '+(result.changed.map(key=>names[key]).join(', ')||'none')+'.',
+    'Checks at final state: '+finalChecks+' of '+count+'.'
+  ].join(' ')
+}
+if (typeof module !== 'undefined') module.exports = {verifyPractice,practiceCheckOrder,practiceEvidence}

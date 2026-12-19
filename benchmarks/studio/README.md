@@ -33,3 +33,12 @@ The mono scanner no longer accumulates right-channel or cross-channel statistics
 | 32-bit float | 156.01 ms | 96.94 ms |
 
 Every measured report was field-for-field identical to baseline. These are not Windows, file-load, or end-to-end UI measurements.
+
+## Blackout bitmap mask
+
+```sh
+git show d904eb3477f0da817cea1425fccc4e46b8e89071:image_privacy.js > /tmp/skelldive-blackout-before.cjs
+node benchmarks/studio/blackout_union.cjs /tmp/skelldive-blackout-before.cjs
+```
+
+A 2048 × 2048 synthetic aligned pixel buffer on Linux (Node 24.24.0; three warmups then eleven alternating trials per version): one rectangle 2.602 → 0.478 ms; 24 overlapping rectangles 64.009 → 1.578 ms. All output bytes matched the original algorithm. This measures the pixel mask only; it excludes decode, display, encoding, disk and Windows.

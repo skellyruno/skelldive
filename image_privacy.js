@@ -22,12 +22,34 @@ function blackoutBitmap(bitmap,width,height,rects){
     !Array.isArray(rects)||rects.length<1||rects.length>MAX_AREAS)throw Error('Cannot redact those regions.')
  const boxes=rects.map(b=>clippedBox(b,width,height))
  if(boxes.some(b=>!b))throw Error('Each region must intersect the image.')
- for(const area of boxes)
-  for(let y=area.y;y<area.y+area.height;y++)
-   for(let x=area.x;x<area.x+area.width;x++){
-     const i=(y*width+x)*4
-     bitmap[i]=bitmap[i+1]=bitmap[i+2]=0;bitmap[i+3]=255
-   }
+ // Fill only the union of rectangles. Pack RGBA as one word where alignment permits.
+ const blackWord=new Uint32Array(Uint8Array.of(0,0,0,255).buffer)[0]
+ const packed=ArrayBuffer.isView(bitmap)&&bitmap.BYTES_PER_ELEMENT===1&&bitmap.byteOffset%4===0
+  ?new Uint32Array(bitmap.buffer,bitmap.byteOffset,width*height):null
+ function fill(row,left,right){
+  if(packed){packed.fill(blackWord,row+left,row+right);return}
+  for(let p=(row+left)*4,end=(row+right)*4;p<end;p+=4){
+   bitmap[p]=bitmap[p+1]=bitmap[p+2]=0;bitmap[p+3]=255
+  }
+ }
+ if(boxes.length===1){
+  const {x,y,width:w,height:h}=boxes[0]
+  for(let r=y;r<y+h;r++)fill(r*width,x,x+w)
+  return 1
+ }
+ boxes.sort((a,b)=>a.x-b.x)
+ const top=Math.min(...boxes.map(b=>b.y)),bottom=Math.max(...boxes.map(b=>b.y+b.height))
+ for(let y=top;y<bottom;y++){
+  const row=y*width
+  let left=-1,right=-1
+  for(const b of boxes){
+   if(y<b.y||y>=b.y+b.height)continue
+   if(b.x<=right){right=Math.max(right,b.x+b.width);continue}
+   if(left>=0)fill(row,left,right)
+   left=b.x;right=b.x+b.width
+  }
+  if(left>=0)fill(row,left,right)
+ }
  return boxes.length
 }
 

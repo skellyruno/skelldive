@@ -116,3 +116,5 @@ The Draft 5 support report now has a path from the unified Workflow: describe th
 The Draft 1/3 file reviewer now reuses validation of identical trimmed steps within one file. It still compiles every full workflow, reports the first unsupported step on each row, and keeps no cache between reviews. On a Linux Node microbenchmark of 64 workflows × 40 steps drawn from four repeated commands, reviewed results were identical and the median was 0.987 → 0.577 ms (51 alternating measurements after warmup). This measures parser work only, not app startup, file reading, or Windows performance.
 
 A pending Practice template save updates the saved list without clearing a newer name or replacing the status of a newer draft. The originally submitted template is still saved only through the existing explicit action.
+
+Draft 1/3 import review now explains skipped files and workflow rows by position, with up to 20 safe reasons. It never displays skipped names, paths or command text, and clears the reasons when a batch is replaced or Practice closes. Combining and saving still include only compatible workflows.

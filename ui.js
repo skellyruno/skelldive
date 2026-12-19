@@ -310,18 +310,29 @@ function clearLegacyReview(){
  $('legacy-save-ready').hidden=true;$('legacy-save-ready').disabled=true
  $('legacy-export-combined').hidden=true;$('legacy-export-combined').disabled=true
  $('legacy-status').textContent=''
+ $('legacy-issues').hidden=true;$('legacy-issues').open=false
+ $('legacy-issue-list').replaceChildren()
+ $('legacy-issue-more').hidden=true;$('legacy-issue-more').textContent=''
 }
 $('legacy-workflows').onchange=async e=>{
  const files=[...e.target.files];e.target.value='';if(!files.length)return
  clearLegacyReview();const current=legacyGeneration
  if(files.length>16){$('legacy-status').textContent='Choose up to 16 workflow files at a time.';return}
- const reviews=[]
- let invalid=0
- for(const file of files){
+ const reviews=[],issues=[]
+ const maxIssues=20
+ let invalid=0,issueCount=0
+ const issue=text=>{issueCount++;if(issues.length<maxIssues)issues.push(text)}
+ for(const [fileIndex,file] of files.entries()){
   try{
-   if(file.size>65536)throw Error()
-   reviews.push(reviewLegacyPractice(JSON.parse(await file.text()),compileBoard,{allowDuplicateNames:true}))
-  }catch{invalid++}
+   if(file.size>65536){invalid++;issue('File '+(fileIndex+1)+': exceeds 64 KiB.');continue}
+   const raw=await file.text()
+   if(current!==legacyGeneration||tab!==2)return
+   const review=reviewLegacyPractice(JSON.parse(raw),compileBoard,{allowDuplicateNames:true})
+   reviews.push(review)
+   review.entries.forEach((entry,i)=>{
+    if(entry.issue)issue('File '+(fileIndex+1)+', workflow '+(i+1)+': '+entry.issue+'.')
+   })
+  }catch{invalid++;issue('File '+(fileIndex+1)+': unreadable or unsupported workflow format.')}
   if(current!==legacyGeneration||tab!==2)return
  }
  const merged=combinePracticeReviews(reviews)
@@ -329,6 +340,14 @@ $('legacy-workflows').onchange=async e=>{
  $('legacy-status').textContent=files.length+' file(s): '+legacyReview.length+' ready · '+merged.duplicates+' duplicate(s) · '+merged.renamed+' renamed · '+merged.unsupported+' unsupported · '+invalid+' unreadable.'
   +(merged.overflow?' '+merged.overflow+' over the 64-template limit; those are not included.':'')
   +' Nothing saved or executed.'
+ $('legacy-issues').hidden=!issueCount
+ for(const description of issues){
+  const row=document.createElement('li');row.textContent=description;$('legacy-issue-list').append(row)
+ }
+ if(issueCount>maxIssues){
+  $('legacy-issue-more').hidden=false
+  $('legacy-issue-more').textContent=(issueCount-maxIssues)+' more skipped entries. Review smaller batches for details.'
+ }
  for(const [i,e] of legacyReview.entries())$('legacy-pick').append(new Option(e.name,String(i)))
  $('legacy-pick-label').hidden=!legacyReview.length;$('legacy-load').hidden=!legacyReview.length
  $('legacy-save-ready').hidden=!legacyReview.length;$('legacy-export-combined').hidden=!legacyReview.length;templateButtons()

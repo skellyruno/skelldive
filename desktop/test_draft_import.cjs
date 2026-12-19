@@ -36,6 +36,9 @@ function makeWave(){
   await file.setInputFiles({name:'workflows.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({Vocal:['click Title','type {{project}}','click Star','expect Starred'],Private:['type do not show this string']}))})
   await p.getByText(/1 file\(s\): 1 ready.*1 unsupported/).waitFor()
   assert.equal(await p.getByText('do not show this string').count(),0)
+  await p.getByText('Why some entries were skipped',{exact:true}).click()
+  await p.getByText('File 1, workflow 2: Step 1 is not supported in Practice.',{exact:true}).waitFor()
+  assert.equal(await p.locator('#legacy-issue-list').getByText(/Private|passphrase|do not show/).count(),0)
   await p.getByLabel('Reviewed draft workflow').selectOption({label:'Vocal'})
   await p.getByRole('button',{name:'Load for practice'}).click()
   await p.getByRole('button',{name:'Prepare board run'}).click()
@@ -60,6 +63,8 @@ function makeWave(){
   assert.equal(JSON.stringify(payload).includes('calculator'),false)
   await file.setInputFiles(draftFile('combined.json',payload))
   await p.getByText(/1 file\(s\): 3 ready.*0 duplicate/).waitFor()
+  assert.equal(await p.locator('#legacy-issues').isVisible(),false)
+  assert.equal(await p.locator('#legacy-issue-list li').count(),0)
   // A response to saving the first review cannot relabel the replacement review.
   let completeImport, captured, markHeld
   const importHeld=new Promise(resolve=>{markHeld=resolve})

@@ -143,8 +143,8 @@
  const button=by('still-compare'),status=by('still-status'),region=by('still-region')
  const keys=['x','y','width','height'],boxInputs=keys.map(k=>by('still-'+k))
  let worker=null,timer=null,report=null
- const cancel=by('still-cancel'),save=by('still-save')
- function clearReport(){report=null;save.hidden=true}
+ const cancel=by('still-cancel'),save=by('still-save'),refine=by('still-refine')
+ function clearReport(){report=null;save.hidden=true;refine.hidden=true}
  function stop(){
   if(worker)worker.terminate()
   worker=null;clearTimeout(timer);timer=null
@@ -169,6 +169,15 @@
  cancel.onclick=()=>finish('Comparison canceled. Both screenshots remain selected.')
  by('still-panel').addEventListener('toggle',e=>{if(!e.target.open)clear()})
  window.clearSkellStillComparison=clear
+ refine.onclick=()=>{
+  const bounds=report?.changeBounds
+  if(refine.hidden||!bounds||!by('still-panel').open)return
+  region.checked=true
+  boxInputs.forEach((input,i)=>{input.value=String(bounds[keys[i]])})
+  setRegion()
+  status.textContent='Changed area selected. Review the region, then compare again.'
+  boxInputs[0].focus()
+ }
  save.onclick=()=>{
   if(!report||!by('still-panel').open)return
   const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)+'\n'],{type:'application/json'}))
@@ -193,6 +202,7 @@
    report={schema:1,threshold,selection:box,changedPixels:count,comparedPixels:total,
     changeBounds:bounds,possibleCaret,scope:'Selected PNG pixels only; not action verification'}
    save.hidden=false
+   refine.hidden=!bounds||bounds.width*bounds.height>=total
    finish(count?`${count.toLocaleString()} of ${total.toLocaleString()} pixels changed (${(100*count/total).toFixed(2)}%)${box?' in the selected region':''}. Changed region: x ${bounds.x}, y ${bounds.y}, ${bounds.width} × ${bounds.height}.${possibleCaret?' The change may be a text caret; all pixels are included.':''}`:
     (threshold?'No changes above the selected tolerance.':'No pixel changes found.'))
   }

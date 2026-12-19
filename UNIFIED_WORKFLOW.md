@@ -122,3 +122,5 @@ Draft 1/3 import review now explains skipped files and workflow rows by position
 Draft 2 OpenSkydive `Sources/OpenSkydive/SpeechIntent.swift` (SHA-256 `59298912a10fafc9fa644ba927ef6198dfae3c32119b02e0462e2370a47bbb9e`) supplies exact short follow-ups such as “again” and “the other one.” Practice can simulate a prior turn without accessing real conversation history. Addressed mode still requires the full address; no microphone, action or model runs from this preview.
 
 The Draft 4-inspired screenshot comparison now supports an explicit local JSON report: tolerance, selected rectangle, counts, change bounds, and possible-caret hint. It contains no screenshot bytes or filenames. Changing inputs, canceling, or leaving the panel invalidates the export. It reports visible differences only, not task success.
+
+Studio can use a previous LocalDive-inspired comparison’s change bounds to fill the editable next region. It neither starts a comparison nor saves anything automatically. The report is invalidated when the selection changes; repeated refinement is offered only for a smaller region.

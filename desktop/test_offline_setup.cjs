@@ -27,8 +27,15 @@ function voiceWave(){
    window.testInputs=[{kind:'audioinput',deviceId:'interface',label:'Studio interface'}]
    window.micRequests=0
    window.stopRequests=0
+   window.spoken=[]
+   window.voiceCancels=0
+   window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}}
+   Object.defineProperty(window,'speechSynthesis',{value:{
+    getVoices:()=>[{name:'Local',lang:'en',voiceURI:'local',localService:true},{name:'Remote',lang:'en',voiceURI:'remote',localService:false}],
+    addEventListener(){},speak(utterance){window.spoken.push(utterance)},cancel(){window.voiceCancels++}
+   }})
    navigator.mediaDevices.enumerateDevices=async()=>window.testInputs
-   window.skellWorkspace={onIntake(){},requestMicrophone(){window.micRequests++;return false},stopLocal(){window.stopRequests++},
+   window.skellWorkspace={onIntake(){},onReply(){},clearLocal(){},async chat(){return {text:'Fixture response'}},requestMicrophone(){window.micRequests++;return false},stopLocal(){window.stopRequests++},
     transcribe(){
       if(window.finishTranscript)return Promise.resolve({text:'replacement transcript'})
       return new Promise(resolve=>{window.finishTranscript=resolve})
@@ -76,6 +83,21 @@ function voiceWave(){
   await transcribe.click()
   await page.getByText(/Review the transcript above/).waitFor()
   assert.equal(await page.getByLabel('What do you want to do?').inputValue(),'replacement transcript')
+  await page.locator('#flow-chat').click()
+  const read=page.locator('#flow-read')
+  await page.getByText('Fixture response',{exact:true}).waitFor()
+  assert.deepEqual(await page.locator('#flow-voice option').allTextContents(),['Local · en'])
+  await read.click()
+  assert.equal(await read.textContent(),'Stop reading')
+  await read.click() // cancel a queued utterance before its start event
+  assert.equal(await read.textContent(),'Read aloud')
+  await read.click()
+  await page.evaluate(()=>window.spoken[0].onerror())
+  assert.equal(await read.textContent(),'Stop reading','older cancellation cannot reset a newer utterance')
+  assert.ok(await page.evaluate(()=>window.spoken.every(u=>u.voice.localService)))
+  await page.getByRole('button',{name:'Clear chat'}).click()
+  assert.equal(await read.textContent(),'Read aloud')
+  assert.equal(await page.evaluate(()=>window.voiceCancels),2)
   assert.deepEqual(errors,[])
   assert.ok(posts.every(raw=>raw.kind==='ping'))
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))

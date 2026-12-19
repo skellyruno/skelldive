@@ -15,7 +15,13 @@ const tabs=[
 function btn(text,fn,parent=output){let b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b}
 function card(title,text=''){let a=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('div');h.textContent=title;p.textContent=text;a.append(h,p);output.append(a);return p}
 function post(body,signal,keepalive=false){return fetch('/api',{method:'POST',headers:{'X-Dive':token,'Content-Type':'application/json'},body:JSON.stringify(body),signal,keepalive}).then(r=>{if(!r.ok)throw Error();return r})}
-let localChat = false
+let localChat = false, reading
+function stopReading(){
+ if(!reading)return
+ reading=null
+ $('flow-read').textContent='Read aloud'
+ window.speechSynthesis.cancel()
+}
 function stopRequest(){
  if(localChat){
    localChat=false
@@ -24,7 +30,7 @@ function stopRequest(){
    $('flow-chat').disabled=false
    $('flow-answer').textContent='Reply stopped.'
  }
- window.speechSynthesis?.cancel()
+ stopReading()
  request?.abort()
  if(generationJob)post({kind:'cancel-generation',job:generationJob},undefined,true).catch(()=>{})
  generationJob=null
@@ -705,14 +711,20 @@ if(window.skellWorkspace?.chat){
  refreshVoices()
  read.onclick=()=>{
    const synth=window.speechSynthesis
-   if(synth.speaking){synth.cancel();return}
+   if(reading){stopReading();return}
    const voice=synth.getVoices().find(v=>v.localService&&v.voiceURI===voices.value)
    if(!voice){$('flow-route').textContent='No local voice available.';return}
    const utterance=new SpeechSynthesisUtterance(answer.textContent)
    utterance.voice=voice
-   utterance.onstart=()=>read.textContent='Stop reading'
-   utterance.onend=utterance.onerror=()=>read.textContent='Read aloud'
-   synth.speak(utterance)
+   reading=utterance
+   read.textContent='Stop reading'
+   const finished=()=>{
+     if(reading!==utterance)return
+     reading=null
+     read.textContent='Read aloud'
+   }
+   utterance.onend=utterance.onerror=finished
+   try{synth.speak(utterance)}catch{finished();$('flow-route').textContent='Local voice unavailable.'}
  }
  chat.onclick=async()=>{
    const q=task.value.trim()
